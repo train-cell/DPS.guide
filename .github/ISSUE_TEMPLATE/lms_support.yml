@@ -1,0 +1,22 @@
+name: LMS Compatibility / Connector Request
+description: Report an Open eClass or Moodle compatibility quirk or request a connector improvement
+title: "[LMS]: "
+labels: ["lms-connector"]
+body:
+  - type: dropdown
+    id: lms_type
+    attributes:
+      label: LMS Platform
+      options:
+        - Open eClass
+        - Moodle
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Behavior & error details
+      description: Describe the authentication/sync issue. Do NOT share credentials, tokens, or private course dumps.
+    validations:
+      required: true

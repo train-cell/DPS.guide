@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions (Q&A, LMS setups & study ideas)
+    url: https://github.com/train-cell/DPS.guide/discussions
+    about: Ask questions, discuss university LMS setups, or share ideas.
+  - name: Security Advisory
+    url: https://github.com/train-cell/DPS.guide/security/advisories/new
+    about: Report a vault, bridge, or credential vulnerability privately.

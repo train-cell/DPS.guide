@@ -1,0 +1,23 @@
+name: Feature Request
+description: Suggest a new study tool, platform enhancement, or AI tutor capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem / motivation
+      description: What student workflow or study need does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Local-first & privacy impact
+      description: Does this keep data local and respect opt-in AI boundaries?

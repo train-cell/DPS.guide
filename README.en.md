@@ -1,5 +1,14 @@
 # DPS.guide
 
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](package.json)
+[![Platforms](https://img.shields.io/badge/Platforms-PWA_%7C_Android_%7C_iOS-0E8A16?style=flat-square)](#platforms)
+[![Vault](https://img.shields.io/badge/Vault-AES--256--GCM-5319E7?style=flat-square)](#storage-and-data-protection)
+[![AI](https://img.shields.io/badge/AI-Ollama_%7C_Gemini_BYOK-4285F4?style=flat-square)](#ai-and-privacy)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+[![Discussions](https://img.shields.io/badge/GitHub-Discussions-6E5494?style=flat-square&logo=github)](https://github.com/train-cell/DPS.guide/discussions)
+
+**Language / Γλώσσα:** [🇬🇷 Ελληνικά](README.md) | 🇬🇧 English
+
 DPS.guide is a local study assistant for courses on **Open eClass** and **Moodle**.
 It synchronizes courses and files to your device, generates a study map and study
 guides, tracks progress, schedules, reminders and tutor chat. No DPS.guide
@@ -170,6 +179,14 @@ success does not replace a live connection check at every institution.
 
 The old specifications, orchestration prompts and handoff snapshots under
 `docs/` are historical material; see the [documentation index](docs/README.md).
+
+## Contributing & Community
+
+Contributions are welcome — from Open eClass/Moodle connectors and OCR/AI improvements to mobile UI and documentation!
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, test/lint checks, and privacy guidelines.
+- Open a [Bug Report, Feature Request, or LMS Compatibility Request](https://github.com/train-cell/DPS.guide/issues/new/choose) or join [GitHub Discussions](https://github.com/train-cell/DPS.guide/discussions).
+- Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) and report vulnerabilities privately per [SECURITY.md](SECURITY.md).
 
 ## License
 

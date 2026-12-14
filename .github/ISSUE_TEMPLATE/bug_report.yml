@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a reproducible bug in the PWA, Android/iOS app, LMS sync, or AI tutor
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug (Greek or English welcome).
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start with `pnpm mobile:start` (or Android/iOS app)
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - Platform (Windows/macOS PWA, Android APK, iOS IPA):
+        - Node / pnpm version (if PWA):
+        - LMS type (Open eClass / Moodle / Offline):
+        - AI backend (None / Ollama / Gemini BYOK):
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: NEVER include passwords, API keys, recovery keys, pairing codes, or private course files.

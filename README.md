@@ -1,5 +1,14 @@
 # DPS.guide
 
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](package.json)
+[![Platforms](https://img.shields.io/badge/Platforms-PWA_%7C_Android_%7C_iOS-0E8A16?style=flat-square)](#πλατφόρμες)
+[![Vault](https://img.shields.io/badge/Vault-AES--256--GCM-5319E7?style=flat-square)](#αποθήκευση-και-προστασία-δεδομένων)
+[![AI](https://img.shields.io/badge/AI-Ollama_%7C_Gemini_BYOK-4285F4?style=flat-square)](#ai-και-ιδιωτικότητα)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+[![Discussions](https://img.shields.io/badge/GitHub-Discussions-6E5494?style=flat-square&logo=github)](https://github.com/train-cell/DPS.guide/discussions)
+
+**Γλώσσα / Language:** 🇬🇷 Ελληνικά | [🇬🇧 Read in English](README.en.md)
+
 Το DPS.guide είναι τοπικός βοηθός μελέτης για μαθήματα σε **Open eClass** και **Moodle**. Συγχρονίζει μαθήματα και αρχεία στη συσκευή, δημιουργεί χάρτη ύλης και οδηγούς μελέτης, υποστηρίζει πρόοδο, πρόγραμμα, υπενθυμίσεις και συνομιλία με tutor. Δεν απαιτεί λογαριασμό DPS.guide ή κεντρικό server.
 
 ## Πλατφόρμες
@@ -114,6 +123,14 @@ pnpm audit --prod
 - `packages/adapters-capacitor`, `packages/adapters-node`: adapters πλατφόρμας.
 
 Οι παλιές προδιαγραφές, τα orchestration prompts και τα handoff snapshots κάτω από το `docs/` είναι ιστορικό υλικό· δες το [ευρετήριο τεκμηρίωσης](docs/README.md).
+
+## Συνεισφορά & Κοινότητα
+
+Οι συνεισφορές είναι ευπρόσδεκτες — από LMS connectors και βελτιώσεις OCR/AI tutor μέχρι mobile UI και τεκμηρίωση!
+
+- Διάβασε το [CONTRIBUTING.md](CONTRIBUTING.md) για οδηγίες ανάπτυξης, ελέγχους (`pnpm test`, `pnpm typecheck`, `pnpm lint`) και κανόνες ιδιωτικότητας.
+- Άνοιξε [Bug Report, Feature Request ή LMS Request](https://github.com/train-cell/DPS.guide/issues/new/choose) ή μπες στα [GitHub Discussions](https://github.com/train-cell/DPS.guide/discussions).
+- Δες επίσης τον [Κώδικα Δεοντολογίας](CODE_OF_CONDUCT.md) και την [Πολιτική Ασφαλείας](SECURITY.md).
 
 ## Άδεια
 
