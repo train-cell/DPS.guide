@@ -10,7 +10,6 @@ import type {
   KodikosSfalmatos,
   LlmAitimaJson,
   LlmAitimaKeimenou,
-  LlmPyli,
 } from '@dps/core';
 import { ftiaxe_ollama_llm } from '../src/ollama/ollama.js';
 
@@ -57,11 +56,19 @@ class Pylesi implements HttpPyli {
     }
     const apantisi = this.apantiseis[this.index];
     this.index += 1;
-    if (apantisi === undefined) {
+    if (apantisi === undefined || apantisi === null) {
       return apotyxia('DEN_VRETHIKE', 'δεν υπάρχει απάντηση');
     }
     return ok(apantisi);
   }
+}
+
+function soma_json_obj(a: HttpAitima | undefined): Record<string, unknown> {
+  const soma = a?.soma_json;
+  if (typeof soma !== 'object' || soma === null) {
+    throw new Error('λείπει το soma_json');
+  }
+  return soma as Record<string, unknown>;
 }
 
 function apantisi(katastasi: number, keimeno: string): HttpApantisi {
@@ -140,7 +147,7 @@ describe('parage_keimeno', () => {
 
     await llm.parage_keimeno(aitima({ systima: '' }));
 
-    expect(pylesi.kliseis[0]?.soma_json?.messages).toEqual([{ role: 'user', content: 'Περιέγραψε.' }]);
+    expect(soma_json_obj(pylesi.kliseis[0])['messages']).toEqual([{ role: 'user', content: 'Περιέγραψε.' }]);
   });
 
   it('κάνει το μοντέλο assistant στα μηνύματα του μοντέλου', async () => {
@@ -152,7 +159,7 @@ describe('parage_keimeno', () => {
       aitima({ systima: '', minimata: [{ rolos: 'montelo', keimeno: 'Προηγούμενο.' }] })
     );
 
-    expect(pylesi.kliseis[0]?.soma_json?.messages).toEqual([{ role: 'assistant', content: 'Προηγούμενο.' }]);
+    expect(soma_json_obj(pylesi.kliseis[0])['messages']).toEqual([{ role: 'assistant', content: 'Προηγούμενο.' }]);
   });
 
   it('περνάει το simatodotis όταν υπάρχει', async () => {
@@ -278,7 +285,7 @@ describe('parage_json', () => {
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) throw new Error('απέτυχε');
     expect(apotelesma.timi).toEqual({ arxeio_id: 'a', titlos: 'b' });
-    expect(pylesi.kliseis[0]?.soma_json?.format).toBe('json');
+    expect(soma_json_obj(pylesi.kliseis[0])['format']).toBe('json');
   });
 
   it('αποτυγχάνει όταν το JSON δεν ταιριάζει με το σχήμα', async () => {

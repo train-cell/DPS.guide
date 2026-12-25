@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
-/** Η απόλυτη διαδρομή του αρχείου εισόδου — τι δίνει ο Node στο `process.argv[1]`. */
-const DROMI_TOU_INDEX = '/Users/john_ak/antigarvity/DPS.guide/apps/cli/src/index.ts';
+/** Η απόλυτη διαδρομή του αρχείου εισόδου — υπολογίζεται δυναμικά ανεξαρτήτως ρίζας/CWD. */
+const DROMI_TOU_INDEX = fileURLToPath(new URL('./index.ts', import.meta.url));
 
 /** Κοινό αντικείμενο ψεύτικων — μοιράζεται ακόμη και μετά από επαναφόρτωση μονάδων. */
 const mocks = vi.hoisted(() => ({ trexe_entoles: vi.fn() }));
@@ -38,6 +39,16 @@ function synollektis(): { grammes: string[]; restore: () => void } {
 }
 
 describe('index — σημείο εισόδου διεργασίας', () => {
+  const arxikoArgv1 = process.argv[1];
+  const arxikoExitCode = process.exitCode;
+
+  afterEach(() => {
+    if (arxikoArgv1 !== undefined) {
+      process.argv[1] = arxikoArgv1;
+    }
+    process.exitCode = arxikoExitCode;
+  });
+
   it('δεν εκτελεί τον dispatcher όταν το αρχείο δεν τρέχει ως εισερχόμενο', async () => {
     const { grammes, restore } = synollektis();
     const mod = await farei_index();

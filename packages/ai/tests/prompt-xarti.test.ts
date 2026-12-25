@@ -58,12 +58,17 @@ describe('prompt_xarti (P2)', () => {
   });
 
   it('το xristis δεν περιέχει ποτέ πλήρες κείμενο σελίδων', () => {
+    const eisodos = eisodos_xarti();
+    const prwto = eisodos.perigrammata[0];
+    if (prwto === undefined) {
+      throw new Error('λείπει το πρώτο περίγραμμα');
+    }
     const perigramma_me_kimeno = {
-      ...eisodos_xarti().perigrammata[0],
+      ...prwto,
       keimeno_selidon: 'ΜΗΣΕΝΔΕΤΙΚΟ ΚΕΙΜΕΝΟ ΣΕΛΙΔΑΣ',
     };
     const aitisi = prompt_xarti({
-      ...eisodos_xarti(),
+      ...eisodos,
       perigrammata: [perigramma_me_kimeno],
     });
     expect(aitisi.xristis).not.toContain('ΜΗΣΕΝΔΕΤΙΚΟ ΚΕΙΜΕΝΟ ΣΕΛΙΔΑΣ');

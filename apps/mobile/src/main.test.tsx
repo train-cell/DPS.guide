@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { waitFor } from '@testing-library/react';
 
 /** Πλαστικό `Capacitor`: ο browser δεν είναι native πλατφόρμα. */
 const capacitor = vi.hoisted(() => ({ isNativePlatform: () => false }));
@@ -26,6 +27,11 @@ describe('main.tsx — είσοδος εφαρμογής', () => {
     stiliServiceWorker();
     document.body.innerHTML = '<div id="root"></div>';
     await import('./main.js');
+    const root = document.getElementById('root');
+    expect(root).not.toBeNull();
+    await waitFor(() => {
+      expect(root?.innerHTML.length ?? 0).toBeGreaterThan(0);
+    }, { timeout: 2000 });
   });
 
   it('πετάει όταν λείπει το #root (production)', async () => {

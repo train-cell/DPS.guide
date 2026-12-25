@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MnimiApothiki } from '@dps/core/testing';
-import type { Apotelesma, Arxeio, Mathima, Selida, XartisMathimatos } from '@dps/core';
-import { ok, apotyxia } from '@dps/core';
+import type { Arxeio, XartisMathimatos } from '@dps/core';
+import { ok } from '@dps/core';
 import {
   ftiaxe_arxeio_id,
   parade_json,
@@ -13,6 +13,7 @@ import {
   grapse_arxeia,
   diavase_keimeno,
   diavase_xarti,
+  type SximaJSON,
 } from './apothiki-json.js';
 
 const apothiki = new MnimiApothiki();
@@ -40,46 +41,54 @@ describe('grapse_json', () => {
 });
 
 describe('diavase_json', () => {
+  const passSchema: SximaJSON<unknown> = { safeParse: (v: unknown) => ({ success: true, data: v }) };
+  const nullSchema: SximaJSON<null> = { safeParse: () => ({ success: true, data: null }) };
+  const failSchema: SximaJSON<unknown> = { safeParse: () => ({ success: false, error: new Error('bad') }) };
+
   it('επιτυχία', async () => {
     await apothiki.grapse_keimeno('a.json', JSON.stringify({ a: 1 }));
-    const res = await diavase_json(apothiki, 'a.json', { safeParse: (v: unknown) => ({ success: true, data: v }) } as any, 'a.json');
+    const res = await diavase_json(apothiki, 'a.json', passSchema, 'a.json');
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.timi).toEqual({ a: 1 });
   });
 
   it('μη έγκυρο JSON', async () => {
     await apothiki.grapse_keimeno('b.json', '{invalid}');
-    const res = await diavase_json(apothiki, 'b.json', { safeParse: () => ({ success: true, data: null }) } as any, 'b.json');
+    const res = await diavase_json(apothiki, 'b.json', nullSchema, 'b.json');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
   });
 
   it('δεν ταιριάζει με το σχήμα', async () => {
     await apothiki.grapse_keimeno('c.json', JSON.stringify({ a: 1 }));
-    const res = await diavase_json(apothiki, 'c.json', { safeParse: () => ({ success: false, error: new Error('bad') }) } as any, 'c.json');
+    const res = await diavase_json(apothiki, 'c.json', failSchema, 'c.json');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
   });
 });
 
 describe('diavase_json_lista', () => {
+  const passSchema: SximaJSON<unknown> = { safeParse: (v: unknown) => ({ success: true, data: v }) };
+  const nullSchema: SximaJSON<null> = { safeParse: () => ({ success: true, data: null }) };
+  const failSchema: SximaJSON<unknown> = { safeParse: () => ({ success: false, error: new Error('bad') }) };
+
   it('επιτυχία', async () => {
     await apothiki.grapse_keimeno('d.json', JSON.stringify([{ a: 1 }, { a: 2 }]));
-    const res = await diavase_json_lista(apothiki, 'd.json', { safeParse: (v: unknown) => ({ success: true, data: v }) } as any, 'd.json');
+    const res = await diavase_json_lista(apothiki, 'd.json', passSchema, 'd.json');
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.timi.length).toBe(2);
   });
 
   it('δεν είναι λίστα', async () => {
     await apothiki.grapse_keimeno('e.json', JSON.stringify({ a: 1 }));
-    const res = await diavase_json_lista(apothiki, 'e.json', { safeParse: () => ({ success: true, data: null }) } as any, 'e.json');
+    const res = await diavase_json_lista(apothiki, 'e.json', nullSchema, 'e.json');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
   });
 
   it('στοιχείο δεν ταιριάζει', async () => {
     await apothiki.grapse_keimeno('f.json', JSON.stringify([{ a: 1 }, 'όχι']));
-    const res = await diavase_json_lista(apothiki, 'f.json', { safeParse: () => ({ success: false, error: new Error('bad') }) } as any, 'f.json');
+    const res = await diavase_json_lista(apothiki, 'f.json', failSchema, 'f.json');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
   });

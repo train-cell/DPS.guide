@@ -19,6 +19,16 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**', 'apps/*/src/**'],
+      exclude: [
+        ...configDefaults.exclude,
+        '**/*.test.ts',
+        '**/*.test.tsx',
+        '**/testing/**',
+        '**/test-fixtures/**',
+        'packages/mock-eclass/**',
+        'packages/ai/src/mock/**',
+        '**/__mocks__/**',
+      ],
       reportsDirectory: './coverage',
     },
   },

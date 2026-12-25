@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { Apotelesma, Selida } from '@dps/core';
+import { describe, expect, it } from 'vitest';
 import { exagage_docx, exagage_pptx } from '../src/office/index.js';
 import { ENCODERS, store_zip } from './office.test.js';
 
@@ -44,7 +43,7 @@ const DOCX_T_NESTED = docx(p_tou('Π').replace('<w:t>', '<w:t xml:space="preserv
 const DOCX_T_ATTRS_ONLY = docx(p_tou('Π').replace('<w:t>Π</w:t>', '<w:t xml:space="preserve"></w:t>'));
 
 /** `<w:p>` attributes — `pPr` δεν υπάρχει (L131 false). */
-const DOCX_P_ATTRS = docx(p_tou('Π').replace('<w:p>', '<w:p w:id="1">'));
+const _DOCX_P_ATTRS = docx(p_tou('Π').replace('<w:p>', '<w:p w:id="1">'));
 
 /** `<a:t>` `{ '#text': ... }` — L61 false, L63 true. */
 function slide_xml(keimeno: string, runs: number): string {

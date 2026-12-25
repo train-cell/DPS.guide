@@ -701,6 +701,7 @@ describe('parage_keimeno', () => {
     await llm.parage_keimeno({
       systima: 'Είσαι tutor.',
       minimata: [{ rolos: 'xristis', keimeno: 'γράψε' }],
+      ekdosi_prompt: 'p4',
       thermokrasia: 0.1,
     });
 

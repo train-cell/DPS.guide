@@ -117,7 +117,7 @@ vi.mock('@capacitor/filesystem', () => {
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'android' } }));
 
 vi.mock('../src/storage/private-directory.js', async (importOriginal) => {
-  const original = await importOriginal();
+  const original = await importOriginal<typeof import('../src/storage/private-directory.js')>();
   return {
     ...original,
     ensurePrivateDataDirectory: vi.fn(original.ensurePrivateDataDirectory),
@@ -524,7 +524,6 @@ describe('σφάλματα', () => {
 
   it('lista: αναδρομική αποτυχία → AGNOSTO (L295)', async () => {
     vi.mocked(Filesystem.readdir).mockImplementationOnce(async () => {
-      const prothema = 'PLI101/';
       return {
         files: [{ name: 'upokatalogos', type: 'directory', size: 0, mtime: 0, ctime: 0, uri: 'file://PLI101/upokatalogos' }],
       } as never;
@@ -569,6 +568,6 @@ describe('σφάλματα', () => {
   it('dimiourgise_apothiki_pyli (L329)', () => {
     const pyli = dimiourgise_apothiki_pyli('DPS.guide');
     expect(pyli).toBeInstanceOf(CapacitorApothiki);
-    expect((pyli as { riza: string }).riza).toBe('DPS.guide');
+    expect((pyli as unknown as { riza: string }).riza).toBe('DPS.guide');
   });
 });

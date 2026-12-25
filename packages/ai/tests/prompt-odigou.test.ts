@@ -133,7 +133,7 @@ describe('prompt_odigou (P3)', () => {
 
   it('δίνει σφάλμα για άγνωστο τρόπο εξέτασης', () => {
     expect(() =>
-      prompt_odigou({ ...eisodos_odigou(), tropos: 'mi_egkyros_tropos' as any })
+      prompt_odigou({ ...eisodos_odigou(), tropos: 'mi_egkyros_tropos' as unknown as never })
     ).toThrow('P3: άγνωστος τρόπος εξέτασης «mi_egkyros_tropos»');
   });
 

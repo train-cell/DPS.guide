@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import type { Sfalma } from '@dps/core';
+import type { MystikaPyli, Sfalma } from '@dps/core';
 import { MnimiMystika } from '../src/mystika/mnimi-mystika.js';
 import { PerivallonMystika } from '../src/mystika/perivallon-mystika.js';
 import { KeyringMystika } from '../src/mystika/keyring-mystika.js';
@@ -79,19 +79,19 @@ describe('PerivallonMystika', () => {
   });
 
   it('vale fails with MI_YPOSTIRIZOMENO (env is read-only)', async () => {
-    const mystika = new PerivallonMystika();
+    const mystika: MystikaPyli = new PerivallonMystika();
     const sfalma = await pare_sfalma(await mystika.vale('eclass_onoma_xristi', 'fwtakis').catch((l: unknown) => l));
     expect(sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
   });
 
   it('svise is a documented no-op', async () => {
-    const mystika = new PerivallonMystika();
+    const mystika: MystikaPyli = new PerivallonMystika();
     await expect(mystika.svise('eclass_kodikos')).resolves.toBeUndefined();
   });
 
   it('error messages never contain secret values', async () => {
     process.env.ECLASS_PASSWORD = KRATIMENO_MYSTIKO;
-    const mystika = new PerivallonMystika();
+    const mystika: MystikaPyli = new PerivallonMystika();
     const sfalma = await pare_sfalma(await mystika.vale('eclass_kodikos', KRATIMENO_MYSTIKO).catch((l: unknown) => l));
     expect(sfalma.minima).not.toContain(KRATIMENO_MYSTIKO);
   });

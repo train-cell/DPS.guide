@@ -56,5 +56,5 @@ for (const [path, data] of Object.entries(cov)) {
   }
 }
 
-// keep the json artifact for the gate
-writeFileSync('/tmp/coverage-final.json', JSON.stringify(cov));
+// Keep coverage report inside local coverage directory (never write to shared /tmp).
+writeFileSync('coverage/coverage-summary-dump.json', JSON.stringify(cov));

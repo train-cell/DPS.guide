@@ -2,15 +2,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { AddressInfo } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import { rmSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, realRm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NodeKatevasmaPyli, dimiourgise_katevasma_pyli } from '../src/storage/index.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal();
-  return { ...original, rm: vi.fn(), realRm: original.rm };
+  const original = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...original, rm: vi.fn(original.rm) };
 });
+
+const { rm: realRm } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
 
 beforeEach(() => {
   vi.mocked(rm).mockImplementation(async (...args: Parameters<typeof realRm>) => realRm(...args));
@@ -345,18 +347,16 @@ describe('NodeKatevasmaPyli', () => {
 
   it('σώμα με cancel() που ρίχνει σφάλμα (L114)', async () => {
     const elegktis = vi.spyOn(global, 'fetch');
-    elegktis.mockImplementation(async () => ({
-      status: 404,
-      headers: {
-        get: () => null,
-        getSetCookie: () => [],
-      },
-      body: {
-        cancel: async () => {
-          throw new Error('δεν γίνεται');
-        },
-      },
-    }));
+    elegktis.mockImplementation(async () =>
+      new Response(
+        new ReadableStream({
+          cancel() {
+            throw new Error('δεν γίνεται');
+          },
+        }),
+        { status: 404 }
+      )
+    );
 
     const apotelesma = await pyli.katevase(diefthinsi('/den-vrethike'), 'kali.bin', {});
 

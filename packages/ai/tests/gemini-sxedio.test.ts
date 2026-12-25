@@ -35,12 +35,16 @@ describe('gemini_sxima — πλήρης μετατροπή', () => {
     const sisma = gemini_sxima(
       z.object({ tmimata: z.array(z.object({ titlos: z.string() })) })
     );
-    const tmimata = sisma['properties']['tmimata'];
+    const properties = sisma['properties'];
+    if (typeof properties !== 'object' || properties === null) {
+      throw new Error('λείπουν τα properties');
+    }
+    const tmimata = (properties as Record<string, unknown>)['tmimata'];
     if (typeof tmimata !== 'object' || tmimata === null) {
       throw new Error('λείπει το tmimata');
     }
     expect(tmimata).toMatchObject({ type: 'ARRAY' });
-    const items = tmimata['items'];
+    const items = (tmimata as Record<string, unknown>)['items'];
     if (typeof items !== 'object' || items === null) {
       throw new Error('λείπουν τα items');
     }

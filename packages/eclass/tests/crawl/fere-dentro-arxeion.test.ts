@@ -270,7 +270,7 @@ describe('fere_dentro_arxeion (L15)', () => {
 
   it('σφάλμα στην ρίζα -> επιστρέφει το σφάλμα (L79/L81)', async () => {
     const apotyxi_stratigiki: SyndesiStratigiki = {
-      async syndesi(perivallon: AuthPerivallon): Promise<Apotelesma<void>> {
+      async syndesi(_perivallon: AuthPerivallon): Promise<Apotelesma<void>> {
         return {
           ok: false,
           sfalma: { kodikos: 'AUTH_APOTYXIA', minima: 'Αποτυχία σύνδεσης' },

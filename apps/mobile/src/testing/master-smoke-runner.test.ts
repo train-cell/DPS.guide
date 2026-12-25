@@ -54,6 +54,7 @@ import {
 import RythmiseisProgrammatos, {
   DedomenaMathimatosMeleti,
   DraftProgrammatos,
+  type RythmiseisProgrammatosProps,
 } from '../programma/programma.js';
 import { PROEDAFO_TEMPLATE } from '../programma/programma-vohthia.js';
 import {
@@ -292,9 +293,8 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
       const mathima: Mathima = {
         kodikos: 'PLI201',
         titlos: 'Δομές Δεδομένων',
-        tomeas: 'Πληροφορική',
         katastasi_sygxronismou: 'Συγχρονισμένο',
-        eclass_url: 'https://thales.cs.unipi.gr/courses/PLI201/',
+        url: 'https://thales.cs.unipi.gr/courses/PLI201/',
         epilegmeno: true,
       };
 
@@ -571,7 +571,7 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
           createElement(
             MemoryRouter,
             null,
-            createElement(RythmiseisProgrammatos, {
+            createElement<RythmiseisProgrammatosProps>(RythmiseisProgrammatos, {
               arxikaMathimata,
               arxikoDraft,
             })
@@ -1087,7 +1087,7 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
       const html = renderToStaticMarkup(
         createElement(Mnemonika, {
           arxikoiOroi: ['Αλγόριθμος', 'Βάση', 'Γράφος'],
-          arxikoThema: 'Επιστήμη Υπολογιστών',
+          thema: 'Επιστήμη Υπολογιστών',
         })
       );
 

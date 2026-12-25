@@ -10,7 +10,7 @@ import { MiYpostirimenoEclassPyli } from './eclass-eksodon.js';
 import { MiOrismenoMonteloLlmPyli } from './llm-choris-montelou.js';
 import { KonsoladaKatagrafi } from './katagrafi-konsolada.js';
 import { MONTELO_ME_ORISMENO } from './llm-choris-montelou.js';
-import { DIADROMI_MATHIMATON, epilegmena_mathimata, fere_mathimata_apo_ryza } from './mathimata-apo-ryza.js';
+import { epilegmena_mathimata, fere_mathimata_apo_ryza } from './mathimata-apo-ryza.js';
 import { DpsEclassPyli } from '@dps/eclass';
 import type { ParastatesEntolhs } from '../entoles/grammatikopoio-entolhs.js';
 

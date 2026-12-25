@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import type { Apotelesma, ApothikiPyli, EclassPyli, HttpApantisi, KatagrafiPyli, KomvosArxeiou, Mathima } from '@dps/core';
+import type { Apotelesma, ApothikiPyli, EclassPyli, HttpApantisi, KatagrafiPyli, KodikosSfalmatos, KomvosArxeiou, Mathima } from '@dps/core';
 import { ok, apotyxia } from '@dps/core';
 import { FakeHttp, MnimiApothiki } from '@dps/core/testing';
 import {
@@ -44,6 +44,8 @@ class FakeKatagrafi implements KatagrafiPyli {
 }
 
 class MockCrawlPyliError implements EclassPyli {
+  public dentro_apotelesma: KomvosArxeiou[] = [];
+
   async syndesi(): Promise<Apotelesma<void>> {
     return ok(undefined);
   }
@@ -69,7 +71,7 @@ class MockApothikiError implements ApothikiPyli {
 
   async diavase_keimeno(_diadromi: string): Promise<Apotelesma<string>> {
     if (this.fail_methods.includes('diavase_keimeno')) {
-      return apotyxia(this.toApotelesma, 'Δεν γίνεται ανάγνωση');
+      return apotyxia(this.toApotelesma as KodikosSfalmatos, 'Δεν γίνεται ανάγνωση');
     }
     return ok('[]');
   }
@@ -80,15 +82,23 @@ class MockApothikiError implements ApothikiPyli {
 
   async grapse_keimeno(_diadromi: string, _periexomeno: string): Promise<Apotelesma<void>> {
     if (this.fail_methods.includes('grapse_keimeno')) {
-      return apotyxia(this.toApotelesma, 'Δεν γίνεται εγγραφή');
+      return apotyxia(this.toApotelesma as KodikosSfalmatos, 'Δεν γίνεται εγγραφή');
     }
     return ok(undefined);
   }
 
   async grapse_dyadiko(_diadromi: string, _dedomena: Uint8Array): Promise<Apotelesma<void>> {
     if (this.fail_methods.includes('grapse_dyadiko')) {
-      return apotyxia(this.toApotelesma, 'Δεν γίνεται εγγραφή δυαδικού');
+      return apotyxia(this.toApotelesma as KodikosSfalmatos, 'Δεν γίνεται εγγραφή δυαδικού');
     }
+    return ok(undefined);
+  }
+
+  async lista(_fakelos: string): Promise<Apotelesma<string[]>> {
+    return ok([]);
+  }
+
+  async diagrafi(_diadromi: string): Promise<Apotelesma<void>> {
     return ok(undefined);
   }
 }

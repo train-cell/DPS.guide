@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { MnimiApothiki } from '@dps/core/testing';
 import type { Apotelesma, Arxeio, ApothikiPyli, KatevasmaPyli, KomvosArxeiou } from '@dps/core';
-import { apotyxia, ok } from '@dps/core';
+import { apotyxia } from '@dps/core';
 import { ArgiosLlm, FakeEclassPyli, FakeKatevasmaPyli, KatagrafiDiamnemata, StatheriRologi } from '../testing/voirtheia.js';
 import { sygxronismos } from '../bhmata/sygxronismos.js';
 import type { EisodosPipeline } from '../porte.js';

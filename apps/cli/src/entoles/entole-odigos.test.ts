@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Apotelesma, OdigosMeta } from '@dps/core';
+import type { OdigosMeta } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
-import { odigos } from '@dps/pipeline';
 import { trexe_odigos } from './entole-odigos.js';
 import type { EisodosPipeline } from '@dps/pipeline';
 

@@ -200,11 +200,11 @@ const AKYRO = ENCODERS.encode('αυτό δεν είναι αρχείο zip κα�
 
 const PARAGRAPHOI_DOCX: ReadonlyArray<ParagraphosDocx> = [
   { kefalida: 1, keimeno: 'Άλγεβρα' },
-  { keimeno: 'Η άλγεβρα Boole μελετά πύλες και λογική.' },
+  { kefalida: null, keimeno: 'Η άλγεβρα Boole μελετά πύλες και λογική.' },
   { kefalida: 2, keimeno: 'Θεωρία Boolean' },
-  { keimeno: 'Οι πίνακες αληθείας περιγράφουν συναρτήσεις.' },
+  { kefalida: null, keimeno: 'Οι πίνακες αληθείας περιγράφουν συναρτήσεις.' },
   { kefalida: 3, keimeno: 'Παραδείγματα' },
-  { keimeno: 'Τα παραδείγματα δείχνουν απλούς υπολογισμούς.' },
+  { kefalida: null, keimeno: 'Τα παραδείγματα δείχνουν απλούς υπολογισμούς.' },
 ];
 const DOCX = docx_zip(PARAGRAPHOI_DOCX);
 

@@ -1,12 +1,17 @@
 import { apotyxia, ok } from '@dps/core';
-import type { Apotelesma, LlmAitimaJson, LlmAitimaKeimenou, LlmPyli } from '@dps/core';
+import type {
+  Apotelesma,
+  KatagrafiPyli,
+  LlmAitimaJson,
+  LlmAitimaKeimenou,
+  LlmPyli,
+} from '@dps/core';
 import type {
   AnoixeSelidaZitima,
   ApotelesmaErgaleiou,
   ErgaleiaTutor,
   ErotisiAskisis,
   FtiaxeErotisiZitima,
-  KatagrafiPyli,
   VresEnnoiaZitima,
 } from '../src/tutor/index.js';
 import { ftiaxe_ergaleia_tutor } from '../src/tutor/index.js';

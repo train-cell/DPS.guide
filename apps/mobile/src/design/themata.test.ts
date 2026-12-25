@@ -78,13 +78,15 @@ if (typeof globalThis.localStorage === 'undefined') {
 import {
   THEMATA,
   THEMATA_IDS,
-  APOTHEKE_KLEIDI_THEMATOS,
+  PROEPILEGMENTO_THEMA_ID,
   einai_egkyro_thema,
   pare_trexon_thema,
   thete_thema,
   arxikopoiisi_thematos,
   type ThemaId,
 } from './themata.js';
+
+const LEGACY_LOCALSTORAGE_KEY = 'dps-theme';
 
 const THEMATA_CSS = readFileSync(fileURLToPath(new URL('./themata.css', import.meta.url)), 'utf8');
 const NAVIGASI_CSS = readFileSync(fileURLToPath(new URL('../navigasi/navigasi.css', import.meta.url)), 'utf8');
@@ -144,9 +146,9 @@ describe('Themata - λειτουργίες ενεργοποίησης και α�
 
   beforeEach(() => {
     arxikoThemaDom = document.documentElement.getAttribute('data-theme');
-    arxikoStorage = localStorage.getItem(APOTHEKE_KLEIDI_THEMATOS);
+    arxikoStorage = localStorage.getItem(LEGACY_LOCALSTORAGE_KEY);
     document.documentElement.removeAttribute('data-theme');
-    localStorage.removeItem(APOTHEKE_KLEIDI_THEMATOS);
+    localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
   });
 
   afterEach(() => {
@@ -156,27 +158,28 @@ describe('Themata - λειτουργίες ενεργοποίησης και α�
       document.documentElement.removeAttribute('data-theme');
     }
     if (arxikoStorage) {
-      localStorage.setItem(APOTHEKE_KLEIDI_THEMATOS, arxikoStorage);
+      localStorage.setItem(LEGACY_LOCALSTORAGE_KEY, arxikoStorage);
     } else {
-      localStorage.removeItem(APOTHEKE_KLEIDI_THEMATOS);
+      localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
     }
   });
 
   it('η pare_trexon_thema επιστρέφει "midnight" ως προεπιλογή όταν δεν έχει οριστεί τίποτα', () => {
+    expect(PROEPILEGMENTO_THEMA_ID).toBe('midnight');
     expect(pare_trexon_thema()).toBe('midnight');
   });
 
   it('η thete_thema εφαρμόζει το data-theme στο DOM χωρίς μη κρυπτογραφημένη αποθήκευση', () => {
     thete_thema('unistudents');
     expect(document.documentElement.getAttribute('data-theme')).toBe('unistudents');
-    expect(localStorage.getItem(APOTHEKE_KLEIDI_THEMATOS)).toBeNull();
+    expect(localStorage.getItem(LEGACY_LOCALSTORAGE_KEY)).toBeNull();
     expect(pare_trexon_thema('unistudents')).toBe('unistudents');
   });
 
   it('η thete_thema για emerald ενημερώνει μόνο το DOM', () => {
     thete_thema('emerald');
     expect(document.documentElement.getAttribute('data-theme')).toBe('emerald');
-    expect(localStorage.getItem(APOTHEKE_KLEIDI_THEMATOS)).toBeNull();
+    expect(localStorage.getItem(LEGACY_LOCALSTORAGE_KEY)).toBeNull();
     expect(pare_trexon_thema('emerald')).toBe('emerald');
   });
 
@@ -198,21 +201,17 @@ describe('Themata - λειτουργίες ενεργοποίησης και α�
   });
 
   it('η thete_thema δεν αλλάζει τίποτα όταν δεν υπάρχει document', () => {
-    const arxiko = (globalThis as any).document;
-    // @ts-expect-error - intentional test of the missing-document branch
-    (globalThis as any).document = undefined;
+    const arxiko = Reflect.get(globalThis, 'document') as unknown;
+    Object.defineProperty(globalThis, 'document', { value: undefined, configurable: true, writable: true });
     try {
       expect(() => thete_thema('light')).not.toThrow();
     } finally {
-      if (arxiko !== undefined) {
-        // @ts-expect-error - επαναφορά όπως πριν
-        (globalThis as any).document = arxiko;
-      }
+      Object.defineProperty(globalThis, 'document', { value: arxiko, configurable: true, writable: true });
     }
   });
 
   it('η arxikopoiisi_thematos χρησιμοποιεί την ασφαλή προεπιλογή μέχρι να φορτωθούν οι κρυπτογραφημένες ρυθμίσεις', () => {
-    localStorage.setItem(APOTHEKE_KLEIDI_THEMATOS, 'emerald');
+    localStorage.setItem(LEGACY_LOCALSTORAGE_KEY, 'emerald');
     const apotelesma = arxikopoiisi_thematos();
     expect(apotelesma).toBe('midnight');
     expect(document.documentElement.getAttribute('data-theme')).toBe('midnight');
@@ -276,20 +275,6 @@ describe('navigasi.css - Responsive Mobile Frame για desktop', () => {
   it('διαθέτει notch στο πάνω μέρος μέσω pseudo-element', () => {
     expect(NAVIGASI_CSS).toContain('ion-app::before');
     expect(NAVIGASI_CSS).toContain('border-radius: 20px');
-  });
-
-  it('η thete_thema δεν αλλάζει τίποτα όταν δεν υπάρχει document', () => {
-    const arxiko = (globalThis as any).document;
-    // @ts-expect-error - intentional test of the missing-document branch
-    (globalThis as any).document = undefined;
-    try {
-      expect(() => thete_thema('light')).not.toThrow();
-    } finally {
-      if (arxiko !== undefined) {
-        // @ts-expect-error - επαναφορά όπως πριν
-        (globalThis as any).document = arxiko;
-      }
-    }
   });
 });
 

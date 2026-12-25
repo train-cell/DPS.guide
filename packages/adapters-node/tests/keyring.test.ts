@@ -4,7 +4,7 @@ import { phortose_keyring, orise_keyring_gia_elegxo } from '../src/mystika/keyri
 
 /** Φορτώνει το keyring με το δοσμένο module (εναλλακτική δομή). */
 async function phortose_me_modula(modula: unknown): Promise<KeyringFortoma | null> {
-  vi.doMock('@napi-rs/keyring', () => modula);
+  vi.doMock('@napi-rs/keyring', () => modula as Record<string, unknown>);
   vi.resetModules();
   const mod = await import('../src/mystika/keyring.js');
   return mod.phortose_keyring();
@@ -12,7 +12,7 @@ async function phortose_me_modula(modula: unknown): Promise<KeyringFortoma | nul
 
 describe('phortose_keyring', () => {
   it('κάνει cache το forge όταν του δωθεί', async () => {
-    const fortoma = (): any => ({ apodoxi: true });
+    const fortoma = (() => ({ apodoxi: true })) as unknown as KeyringFortoma;
     orise_keyring_gia_elegxo(fortoma);
     expect(await phortose_keyring()).toBe(fortoma);
   });
@@ -30,7 +30,7 @@ describe('phortose_keyring', () => {
   });
 
   it('Entry δεν έχει μεθόδους → null (δεν φτάνει στην κλήση)', async () => {
-    const Entry = function (): any {
+    const Entry = function (): Record<string, never> {
       return {};
     };
     const fortoma = (await phortose_me_modula({ Entry })) as KeyringFortoma | null;
@@ -60,7 +60,7 @@ describe('phortose_keyring', () => {
   });
 
   it('δεν φορτώνει ξανά το module όταν έχει cache', async () => {
-    const fortoma = (): any => ({ apodoxi: true });
+    const fortoma = (() => ({ apodoxi: true })) as unknown as KeyringFortoma;
     vi.doMock('@napi-rs/keyring', () => {
       throw new Error('δεν φορτώνεται');
     });

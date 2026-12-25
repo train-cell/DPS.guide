@@ -454,7 +454,8 @@ describe('CapacitorEidopoiiseis — action types (P3)', () => {
   it('χωρίς rologi χρησιμοποιεί το προεπιλεγμένο ρολόι (L40)', async () => {
     const z = psefthiko_pugi();
     const e = new CapacitorEidopoiiseis(z.pugi);
-    expect(kodikos(await e.programmatise([aitima('en-1')]))).toBe('ok');
+    const mellon = new Date(Date.now() + 60 * 60 * 1000);
+    expect(kodikos(await e.programmatise([{ ...aitima('en-1'), otan: mellon }]))).toBe('ok');
   });
 
   it('dimiourgise_eidopoiseis χτίζει τον προσαρμογέα (L341)', () => {

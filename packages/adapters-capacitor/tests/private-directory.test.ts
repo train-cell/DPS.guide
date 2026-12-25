@@ -74,6 +74,11 @@ vi.mock('@capacitor/filesystem', () => ({
         }
       }
     }),
+    readFile: vi.fn(async (options: { path: string; directory?: string }) => {
+      const path = key(options.directory, options.path);
+      if (!h.files.has(path)) throw notFound();
+      return { data: h.files.get(path) ?? '' };
+    }),
     copy: vi.fn(async (options: { from: string; to: string; directory?: string; toDirectory?: string }) => {
       const source = key(options.directory, options.from);
       const destination = key(options.toDirectory ?? options.directory, options.to);
@@ -221,12 +226,12 @@ describe('ensurePrivateDataDirectory', () => {
   it('migration: το αρχείο υπάρχει ήδη → continue (L92 true)', async () => {
     seedLegacyVault();
     h.directories.add('LIBRARY_NO_CLOUD:DPS.guide');
-    h.files.set('LIBRARY_NO_CLOUD:DPS.guide/.dps-vault/header.json', 'υπάρχουσα');
+    h.files.set('LIBRARY_NO_CLOUD:DPS.guide/.dps-vault/header.json', 'encrypted-vault-header');
     const { ensurePrivateDataDirectory } = await import('../src/storage/private-directory.js');
 
     await ensurePrivateDataDirectory('DPS.guide');
 
-    expect(h.files.get('LIBRARY_NO_CLOUD:DPS.guide/.dps-vault/header.json')).toBe('υπάρχουσα');
+    expect(h.files.get('LIBRARY_NO_CLOUD:DPS.guide/.dps-vault/header.json')).toBe('encrypted-vault-header');
     expect(h.calls.filter((k) => k.startsWith('copy:'))).toEqual([]);
   });
 

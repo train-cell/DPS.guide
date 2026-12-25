@@ -21,7 +21,7 @@ function keimeno_apo_tima(res: Apotelesma<Selida[]>): Selida[] {
   return res.timi;
 }
 
-function ftiaxe_fortosi(numPages: number, getPage: (arithmos: number) => Promise<any>): void {
+function ftiaxe_fortosi(numPages: number, getPage: (arithmos: number) => Promise<unknown>): void {
   trexon_apotelesma = Promise.resolve({
     numPages,
     getPage,

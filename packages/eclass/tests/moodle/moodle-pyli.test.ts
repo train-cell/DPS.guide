@@ -16,8 +16,11 @@ function httpWith(routes: Record<string, HttpApantisi | Apotelesma<HttpApantisi>
     for (const [pattern, response] of Object.entries(routes)) {
       if (request.url.includes(pattern)) {
         const result = typeof response === 'function' ? response(request) : response;
-        const resolved = (await Promise.resolve(result)) as Apotelesma<HttpApantisi>;
-        return resolved.ok === false ? resolved : ok(resolved as HttpApantisi);
+        const resolved = (await Promise.resolve(result)) as Apotelesma<HttpApantisi> | HttpApantisi;
+        if (typeof resolved === 'object' && resolved !== null && 'ok' in resolved) {
+          return resolved as Apotelesma<HttpApantisi>;
+        }
+        return ok(resolved as HttpApantisi);
       }
     }
     return ok({ katastasi: 200, kefalides: {}, teliko_url: request.url, keimeno: '' });
@@ -25,13 +28,10 @@ function httpWith(routes: Record<string, HttpApantisi | Apotelesma<HttpApantisi>
   return { http: { aitima }, aitima };
 }
 
-function makeConnector(overrides?: Partial<Parameters<typeof MoodlePyli>[0]>) {
-  const { http, aitima } = httpWith(() => ({
-    katastasi: 200,
-    kefalides: {},
-    teliko_url: BASE_URL,
-    keimeno: '',
-  }));
+function makeConnector(overrides?: Partial<ConstructorParameters<typeof MoodlePyli>[0]>) {
+  const { http, aitima } = httpWith({
+    '': { katastasi: 200, kefalides: {}, teliko_url: BASE_URL, keimeno: '' },
+  });
   const connector = new MoodlePyli({
     http,
     base_url: BASE,
@@ -61,7 +61,8 @@ const LOGIN_FORM_NO_ACTION = `<form method="post">
   <button type="submit" name="loginbtn" value="Log in">Log in</button></form>`;
 
 /** Φτιάχνει connector με routes και το συνδέει (form path). */
-async function authenticated(routes: Record<string, unknown>) {
+type Routes = Parameters<typeof httpWith>[0];
+async function authenticated(routes: Routes) {
   const { http, aitima } = httpWith(routes);
   const connector = new MoodlePyli({ http, base_url: BASE, username: 'student', password: 'password' });
   const login = await connector.syndesi();
@@ -70,20 +71,20 @@ async function authenticated(routes: Record<string, unknown>) {
 }
 
 /** Φτιάχνει connector με routes και token (token path) — χωρίς σύνδεση. */
-function tokenConnector(routes: Record<string, unknown>) {
+function tokenConnector(routes: Routes) {
   const { http, aitima } = httpWith(routes);
   const connector = new MoodlePyli({ http, base_url: BASE, username: 'student', password: 'password', webservice_token: 'token' });
   return { connector, http, aitima };
 }
 
 /** Φτιάχνει connector με routes και token (token path) — με επιτυχημένη σύνδεση. */
-async function authenticatedToken(routes: Record<string, unknown>) {
+async function authenticatedToken(routes: Routes) {
   const { connector, http, aitima } = await authenticatedTokenNoCheck(routes);
   return { connector, http, aitima };
 }
 
 /** Φτιάχνει connector με routes και token — χωρίς επαλήθευση σύνδεσης. */
-function authenticatedTokenNoCheck(routes: Record<string, unknown>) {
+function authenticatedTokenNoCheck(routes: Routes) {
   const { connector, http, aitima } = tokenConnector(routes);
   (connector as unknown as { authenticated: boolean }).authenticated = true;
   return { connector, http, aitima };
@@ -557,7 +558,7 @@ describe('MoodlePyli', () => {
   describe('request', () => {
     it('dyadiko typos apantisis', async () => {
       const { connector } = makeConnector();
-      const request = connector as unknown as { request: (input: Parameters<typeof connector.request>[0]) => Promise<Apotelesma<HttpApantisi>> };
+      const request = connector as unknown as { request: (input: { methodos: string; url: string; typos_apantisis: string }) => Promise<Apotelesma<HttpApantisi>> };
       const result = await request.request({
         methodos: 'GET',
         url: BASE_URL,
@@ -568,7 +569,7 @@ describe('MoodlePyli', () => {
     it('με cookie', async () => {
       const { connector } = makeConnector();
       (connector as unknown as { cookieJar: CookieDiaxeiristis }).cookieJar.apothikefse('MoodleSession', 'sess_id');
-      const request = connector as unknown as { request: (input: Parameters<typeof connector.request>[0]) => Promise<Apotelesma<HttpApantisi>> };
+      const request = connector as unknown as { request: (input: { methodos: string; url: string; typos_apantisis: string }) => Promise<Apotelesma<HttpApantisi>> };
       const result = await request.request({
         methodos: 'GET',
         url: BASE_URL,
@@ -578,7 +579,7 @@ describe('MoodlePyli', () => {
     });
     it('μη έγκυρη διεύθυνση', async () => {
       const { connector } = makeConnector();
-      const request = connector as unknown as { request: (input: Parameters<typeof connector.request>[0]) => Promise<Apotelesma<HttpApantisi>> };
+      const request = connector as unknown as { request: (input: { methodos: string; url: string; typos_apantisis: string }) => Promise<Apotelesma<HttpApantisi>> };
       const result = await request.request({
         methodos: 'GET',
         url: 'not-a-url',
@@ -588,7 +589,7 @@ describe('MoodlePyli', () => {
     });
     it('μη origin διεύθυνση', async () => {
       const { connector } = makeConnector();
-      const request = connector as unknown as { request: (input: Parameters<typeof connector.request>[0]) => Promise<Apotelesma<HttpApantisi>> };
+      const request = connector as unknown as { request: (input: { methodos: string; url: string; typos_apantisis: string }) => Promise<Apotelesma<HttpApantisi>> };
       const result = await request.request({
         methodos: 'GET',
         url: 'https://other.example.edu/',

@@ -119,13 +119,15 @@ describe('T4 tropos εξέτασης & ύφος', () => {
   });
 
   it('δίνει κενό κείμενο όταν λείπει ο τρόπος', () => {
-    expect(enotita_tropou_tis_xristis(undefined).ok).toBe(true);
-    if (enotita_tropou_tis_xristis(undefined).ok) {
-      expect(enotita_tropou_tis_xristis(undefined).timi).toBe('');
+    const apotelesma_undef = enotita_tropou_tis_xristis(undefined);
+    expect(apotelesma_undef.ok).toBe(true);
+    if (apotelesma_undef.ok) {
+      expect(apotelesma_undef.timi).toBe('');
     }
-    expect(enotita_tropou_tis_xristis(null).ok).toBe(true);
-    if (enotita_tropou_tis_xristis(null).ok) {
-      expect(enotita_tropou_tis_xristis(null).timi).toBe('');
+    const apotelesma_null = enotita_tropou_tis_xristis(null);
+    expect(apotelesma_null.ok).toBe(true);
+    if (apotelesma_null.ok) {
+      expect(apotelesma_null.timi).toBe('');
     }
   });
 

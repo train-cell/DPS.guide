@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { Selida } from '@dps/core';
-import { ELAXISTES_LEKSEIS_SELIDAS } from '@dps/core';
 import { MAGIKA_ZIP } from './koines.js';
 import { arxizei_me, ftiaxe_selida, katharise_keimeno, metisese_lekseis } from './koines.js';
 

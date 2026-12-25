@@ -198,7 +198,7 @@ describe('fere_mathimata (L15)', () => {
 
   it('αποτυχία αιτήματος μέσω ektelesi_me_session -> επιστρέφει το σφάλμα (L29/L30)', async () => {
     const apotyxi_stratigiki: SyndesiStratigiki = {
-      async syndesi(perivallon: AuthPerivallon): Promise<Apotelesma<void>> {
+      async syndesi(_perivallon: AuthPerivallon): Promise<Apotelesma<void>> {
         return {
           ok: false,
           sfalma: { kodikos: 'AUTH_APOTYXIA', minima: 'Αποτυχία σύνδεσης' },

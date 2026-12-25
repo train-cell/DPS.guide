@@ -45,7 +45,7 @@ describe('fortise_json_arxeio', () => {
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error('απέτυχε');
     expect(r.sfalma.kodikos).toBe('DEN_VRETHIKE');
-    expect(r.sfalma.aitia?.code).toBe('ENOENT');
+    expect((r.sfalma.aitia as { code?: string } | undefined)?.code).toBe('ENOENT');
   });
 
   it('δίνει MI_EGKYRO_SXIMA όταν το JSON δεν είναι έγκυρο', async () => {
@@ -60,7 +60,6 @@ describe('fortise_json_arxeio', () => {
 
   it('δίνει MI_EGKYRO_SXIMA όταν η ανάγνωση πετάει άλλη', async () => {
     // ένα αρχείο που δεν μπορεί να αναγνωστεί (διαδρομή με μη-υπάρχοντα φάκελο)
-    const diadromi = path.join(riza_prosorini, 'adoxo.json');
     await fs.mkdir(path.join(riza_prosorini, 'fakelos'), { recursive: true });
     await fs.chmod(path.join(riza_prosorini, 'fakelos'), 0o000);
     const r = await fortise_json_arxeio(path.join(riza_prosorini, 'fakelos', 'den.mpfr'));

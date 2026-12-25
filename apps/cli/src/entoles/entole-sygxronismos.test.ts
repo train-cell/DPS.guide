@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Apotelesma, Mathima } from '@dps/core';
+import type { Mathima } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
-import { sygxronismos } from '@dps/pipeline';
 import { trexe_sygxronismos } from './entole-sygxronismos.js';
 import type { EisodosPipeline, Metriti } from '@dps/pipeline';
 

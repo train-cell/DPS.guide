@@ -400,7 +400,6 @@ describe('CasSyndesi (L14)', () => {
 
   it('pare_idiotita: τιμή χωρίς εισαγωγικά', async () => {
     const stratigiki = new CasSyndesi({ onoma_xristi: 'u', kodikos: 'p' });
-    // eslint-disable-next-line
     const form = (stratigiki as unknown as { analysi_cas_formas: (html: string, f: string) => Record<string, unknown> });
     const res = form.analysi_cas_formas(
       '<form action="/cas/login"><input name=usr value=v1></form>',
@@ -425,10 +424,10 @@ describe('CasSyndesi (L14)', () => {
     }));
 
     const stratigiki = new CasSyndesi({ onoma_xristi: 'u', kodikos: 'p' });
-    const res = await stratigiki.syndesi({ http, cookie_diaxeiristis });
+    const res = await stratigiki.syndesi({ http, base_url: VASIKO_URL_ECLASS, cookie_diaxeiristis });
 
     expect(res.ok).toBe(true);
-    expect(http.kliseis[0].url).toBe(`${VASIKO_URL_ECLASS}/modules/auth/cas.php`);
+    expect(http.kliseis[0]!.url).toBe(`${VASIKO_URL_ECLASS}/modules/auth/cas.php`);
   });
 
   it('form action σχετική (χωρίς /) -> συνθέτει με base_url', async () => {

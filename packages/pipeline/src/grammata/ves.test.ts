@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MnimiApothiki } from '@dps/core/testing';
-import type { Apotelesma, Mathima } from '@dps/core';
-import { ok, apotyxia } from '@dps/core';
+import type { Mathima } from '@dps/core';
+import { apotyxia } from '@dps/core';
 import {
   fere_mathimata,
   fere_episkeptes_mathimata,
@@ -18,7 +18,7 @@ function apotheke(): EisodosPipeline['apothiki'] {
   return new MnimiApothiki();
 }
 
-function mathima(): Mathima {
+function _mathima(): Mathima {
   return { kodikos: 'M1', titlos: 'Μαθημα', url: '', epilegmeno: true };
 }
 

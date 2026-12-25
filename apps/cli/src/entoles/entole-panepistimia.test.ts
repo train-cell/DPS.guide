@@ -1,12 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { Apotelesma, Mathima } from '@dps/core';
+import { describe, expect, it } from 'vitest';
 import type { EisodosPipeline } from '@dps/pipeline';
 import { trexe_panepistimia } from './entole-panepistimia.js';
-
-vi.mock('@dps/core', async () => ({
-  ...(await vi.importActual('@dps/core')),
-  fere_ola_ta_panepistimia: () => [] as readonly Mathima[],
-}));
 
 function parastates(): EisodosPipeline {
   return {
@@ -35,14 +29,25 @@ function parastates(): EisodosPipeline {
   } as unknown as EisodosPipeline;
 }
 
-describe('trexe_panepistimia — κενή λίστα', () => {
-  it('χωρίς όρο και χωρίς πανεπιστήμια δίνει μήνυμα χωρίς κενό μοντέλο', async () => {
+describe('trexe_panepistimia — πραγματικός κατάλογος (0 mocks)', () => {
+  it('χωρίς όρο επιστρέφει τον πραγματικό κατάλογο ελληνικών πανεπιστημίων', async () => {
     const apotelesma = await trexe_panepistimia(parastates(), []);
+    expect(apotelesma.ok).toBe(true);
+    if (!apotelesma.ok) return;
+    expect(apotelesma.timi.eidos).toBe('plirofories');
+    if (apotelesma.timi.eidos === 'plirofories') {
+      expect(apotelesma.timi.minima).toContain('Πανεπιστήμιο Πειραιώς');
+    }
+  });
+
+  it('με ανύπαρκτο όρο αναζήτησης δίνει σαφές μήνυμα κενού αποτελέσματος', async () => {
+    const apotelesma = await trexe_panepistimia(parastates(), ['__anuparkto_idryma_xyz__']);
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) return;
     expect(apotelesma.timi).toEqual({
       eidos: 'plirofories',
-      minima: `Δεν βρέθηκαν πανεπιστήμια με όρο αναζήτησης: "". Μπορείς να χρησιμοποιήσεις προσαρμοσμένο URL με τη ρύθμιση ECLASS_BASE_URL.`,
+      minima:
+        'Δεν βρέθηκαν πανεπιστήμια με όρο αναζήτησης: "__anuparkto_idryma_xyz__". Μπορείς να χρησιμοποιήσεις προσαρμοσμένο URL με τη ρύθμιση ECLASS_BASE_URL.',
     });
   });
 });

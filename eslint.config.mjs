@@ -7,6 +7,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
+      '**/coverage-*/**',
       '**/build/**',
       'pnpm-lock.yaml',
       '**/*.css',
@@ -53,13 +54,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/cli/**', 'scripts/**'],
+    files: ['apps/cli/**', 'scripts/**', 'apps/mobile/scripts/**'],
     rules: {
       'no-console': 'off',
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'spikes/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'apps/mobile/scripts/**/*.mjs', 'spikes/**/*.mjs'],
     languageOptions: {
       globals: {
         AbortSignal: 'readonly',
@@ -76,6 +77,7 @@ export default tseslint.config(
   {
     files: [
       'scripts/**/*.mjs',
+      'apps/mobile/scripts/**/*.mjs',
       '*.mjs',
       'vitest.config.ts',
       'apps/mobile/*.config.ts',

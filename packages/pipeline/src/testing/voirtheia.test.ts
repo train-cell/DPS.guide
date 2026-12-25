@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ApotelesmaErgaleiou, UlikoTutor } from '@dps/ai';
-import type { Apotelesma } from '@dps/core';
+import { ApotelesmaErgaleiou } from '@dps/ai';
 import {
   ArgiosLlm,
   FakeEclassPyli,

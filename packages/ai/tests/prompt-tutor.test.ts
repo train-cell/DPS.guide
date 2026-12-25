@@ -82,7 +82,7 @@ describe('prompt_tutor (P4)', () => {
   it('περιορίζει το ιστορικό στις MEGISTO_MIKOS_ISTORIKOU τελευταίες στροφές', () => {
     const megisto = MEGISTO_MIKOS_ISTORIKOU + 5;
     const istoriko = Array.from({ length: megisto }, (_, i) => ({
-      rolos: (i % 2 === 0 ? 'xristis' : 'montelo') as const,
+      rolos: i % 2 === 0 ? ('xristis' as const) : ('montelo' as const),
       keimeno: `στροφή-${i}`,
     }));
     const { xristis } = prompt_tutor({ ...eisodos_tutor('exigisi'), istoriko });
@@ -131,7 +131,7 @@ describe('prompt_tutor (P4)', () => {
 
   it('δίνει σφάλμα για άγνωστο τρόπο εξέτασης', () => {
     expect(() =>
-      prompt_tutor({ ...eisodos_tutor('exigisi'), tropos: 'mi_egkyros_tropos' as any })
+      prompt_tutor({ ...eisodos_tutor('exigisi'), tropos: 'mi_egkyros_tropos' as unknown as never })
     ).toThrow('P4: άγνωστος τρόπος εξέτασης «mi_egkyros_tropos»');
   });
 

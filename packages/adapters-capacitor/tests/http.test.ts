@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CapacitorHttp } from '@capacitor/core';
+import { CapacitorHttp, type HttpOptions } from '@capacitor/core';
 import type { HttpAitima } from '@dps/core';
 import {
   CapacitorHttpPyli,
@@ -56,8 +56,12 @@ function stise_apantiseis(
   }[]
 ): void {
   const ouras = [...apantiseis];
-  vi.mocked(CapacitorHttp.request).mockImplementation(async (opts: { url: string; headers: Record<string, string>; method: string }) => {
-    h.kliseis.push({ url: opts.url, kefalides: opts.headers, methodos: opts.method });
+  vi.mocked(CapacitorHttp.request).mockImplementation(async (opts: HttpOptions) => {
+    h.kliseis.push({
+      url: opts.url,
+      kefalides: opts.headers ?? {},
+      methodos: opts.method ?? 'GET',
+    });
     const epomeni = ouras.shift();
     if (epomeni === undefined) {
       throw new Error('η ουρά αποκρίσεων εξαντλήθηκε');
@@ -322,16 +326,16 @@ describe('CapacitorHttpPyli', () => {
   });
 
   it('ακύρωση μετά την εκκίνηση → AKYROTHIKE (L343/L347)', async () => {
-    vi.mocked(CapacitorHttp.request).mockImplementation(async (_opts, sima) => {
+    const elegktis = new AbortController();
+    vi.mocked(CapacitorHttp.request).mockImplementation(async () => {
       await new Promise<void>((lysi) => {
         setTimeout(lysi, 50);
       });
-      if (sima.aborted) {
+      if (elegktis.signal.aborted) {
         throw new Error('ακυρώθηκε από τον καλούντα');
       }
       return { status: 200, url: 'https://thales.cs.unipi.gr/main/portfolio.php', headers: {}, data: '' };
     });
-    const elegktis = new AbortController();
     const pyli = new CapacitorHttpPyli();
     const p = pyli.aitima(aitima({ simatodotis: elegktis.signal }));
     await new Promise<void>((lysi) => {

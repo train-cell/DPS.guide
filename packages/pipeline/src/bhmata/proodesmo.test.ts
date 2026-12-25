@@ -68,7 +68,7 @@ async function these_yliko(apothiki: MnimiApothiki): Promise<Arxeio> {
     diadromi: DIADROMI,
     url: 'https://thales.example/dokimio.docx',
     megethos: 3,
-    imerominia: null,
+    imerominia: '2026-10-01T00:00:00.000Z',
     etag: null,
     sha256: 'aabb',
     diplotypo_tou: null,
@@ -213,7 +213,7 @@ describe('κοινό συμβόλαιο — οι δηλωμένες υπογρα
     const eclass = new FakeEclassPyli();
     eclass.dendra = {
       [KODIKOS]: [
-        { typos: 'arxeio', onoma: DIADROMI, diadromi: DIADROMI, url: 'u', megethos: 3, imerominia: null },
+        { typos: 'arxeio', onoma: DIADROMI, diadromi: DIADROMI, url: 'u', megethos: 3, imerominia: '2026-10-01T00:00:00.000Z' },
       ],
     };
     await these_yliko(apothiki);

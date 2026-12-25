@@ -202,13 +202,13 @@ describe('exagogi', () => {
     expect(katagrafi.proeidopoiiseis.join(' ')).toContain('palia.ppt');
   });
 
-  it('συνεχίζει μετά από crash: το επόμενο run εξάγει μόνο όσα λείπουν', async () => {
+  it('συνεχίζει μετά από μερική αποτυχία: εξάγει τα έγκυρα και το επόμενο run εξάγει μόνο όσα διορθώθηκαν (D07)', async () => {
     const apothiki = new MnimiApothiki();
     const p = ftiaxe_eisodos(apothiki, new KatagrafiDiamnemata());
     const vathio = arxeio_test('vathio.docx');
     const lasso = arxeio_test('lasso.docx');
     // Το πρώτο αρχείο είναι έγκυρο και εξάγεται· το δεύτερο είναι κατεστραμμένο
-    // και σταματάει τη ροή. Έτσι δοκιμάζουμε τη συνέχιση μετά το «κράση».
+    // και καταγράφεται ως αποτυχία χωρίς να μπλοκάρει το έγκυρο (D07).
     await these_arxeia(
       apothiki,
       [vathio, lasso],
@@ -220,9 +220,10 @@ describe('exagogi', () => {
 
     const proti = await exagogi(p, 'M1');
 
-    expect(proti.ok).toBe(false);
-    if (proti.ok) throw new Error('απέτυχε');
-    expect(proti.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    expect(proti.ok).toBe(true);
+    if (!proti.ok) throw new Error('απέτυχε');
+    expect(proti.timi.megaliteres).toBe(1);
+    expect(proti.timi.apotyxhmena).toBe(1);
     expect(await apothiki.yparxei(arxeio_keimenou('M1', vathio.id))).toBe(true);
     expect(await apothiki.yparxei(arxeio_keimenou('M1', lasso.id))).toBe(false);
 
@@ -233,6 +234,7 @@ describe('exagogi', () => {
     expect(defteri.ok).toBe(true);
     if (!defteri.ok) throw new Error('απέτυχε');
     expect(defteri.timi.megaliteres).toBe(1);
+    expect(defteri.timi.apotyxhmena).toBe(0);
   });
 
   it('δεν επεξεργάζεται αρχείο που λείπει από τη θύρα (DEN_VRETHIKE, όχι κενό keimeno)', async () => {

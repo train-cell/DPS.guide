@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Apotelesma, KleidiMystikou } from '@dps/core';
+import type { KleidiMystikou } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
-import { syndesi } from '@dps/pipeline';
 import { trexe_syndesi } from './entole-syndesi.js';
 import type { EisodosPipeline } from '@dps/pipeline';
-import type { KatastasiMystikou } from './mystika-katastaseis.js';
 
 /** Ψεύτικα βήματα του `@dps/pipeline` — το εργοστάσιο του vi.mock. */
 const bima = vi.hoisted(() => ({
@@ -16,7 +14,7 @@ vi.mock('@dps/pipeline', () => ({
   KLEIDIA_PIPELINE: ['eclass_onoma_xristi', 'eclass_kodikos', 'llm_api_key'],
 }));
 
-function mystika(): EisodosPipeline['mystika'] {
+function _mystika(): EisodosPipeline['mystika'] {
   return {
     vale: async () => {
       apotyxia('MI_YPOSTIRIZOMENO', 'δεν χρειάζεται στο test');

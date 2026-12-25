@@ -280,14 +280,22 @@ describe('apofasi_anakateuthinsis', () => {
       url: 'http://h.test/b',
       kratima_somatos: false,
     });
-    expect(apofasi_anakateuthinsis('HEAD', 302, '/b', 'http://h.test/a').methodos).toBe('HEAD');
+    const apofasiHead = apofasi_anakateuthinsis('HEAD', 302, '/b', 'http://h.test/a');
+    expect(apofasiHead.eidos).toBe('senenxisi');
+    if (apofasiHead.eidos === 'senenxisi') {
+      expect(apofasiHead.methodos).toBe('HEAD');
+    }
     expect(apofasi_anakateuthinsis('POST', 302, '/b', 'http://h.test/a')).toEqual({
       eidos: 'senenxisi',
       methodos: 'GET',
       url: 'http://h.test/b',
       kratima_somatos: false,
     });
-    expect(apofasi_anakateuthinsis('POST', 303, '/b', 'http://h.test/a').methodos).toBe('GET');
+    const apofasiPost303 = apofasi_anakateuthinsis('POST', 303, '/b', 'http://h.test/a');
+    expect(apofasiPost303.eidos).toBe('senenxisi');
+    if (apofasiPost303.eidos === 'senenxisi') {
+      expect(apofasiPost303.methodos).toBe('GET');
+    }
   });
 
   it('307/308 διατηρούν μέθοδο και σώμα', () => {
@@ -653,11 +661,11 @@ describe('anakateuthinsi (με ψεύτικο εκδότη)', () => {
 
   it('ακύρωση κατά την εκτέλεση → AKYROTHIKE (L351/L352)', async () => {
     const elegktis = new AbortController();
-    const ekdotis: EkdotisAitimaton = async (aitima) => {
+    const ekdotis: EkdotisAitimaton = async (_aitima, sima) => {
       await new Promise<void>((lysi) => {
         setTimeout(lysi, 30);
       });
-      if (aitima.sima.aborted) {
+      if (sima.aborted) {
         throw new Error('ακυρώθηκε');
       }
       return dimiourgise_apantisi(200, { url: 'http://127.0.0.1/teliko', keimeno: 'τελικό' });

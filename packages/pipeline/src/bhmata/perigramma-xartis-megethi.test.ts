@@ -164,7 +164,6 @@ describe('perigramma', () => {
 
   it('αποτυχία του μοντέλου → σφάλμα (ArgiosLlm)', async () => {
     const apothiki = new MnimiApothiki();
-    const argios = new ArgiosLlm();
     const arxeio = await these_arxeio_keimeno(apothiki, [
       selida(1, 'μια λίστα είναι μια ακολουθία στοιχείων', arxeio_test(DIADROMI).id),
     ]);

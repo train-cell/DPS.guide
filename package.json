@@ -16,6 +16,7 @@
     "test:smoke": "node scripts/test-lock.mjs vitest run apps/mobile/src/testing/master-smoke-runner.test.ts",
     "test:e2e": "playwright test --config apps/mobile/playwright.config.ts",
     "typecheck": "tsc --build && tsc --noEmit -p apps/mobile/tsconfig.node.json",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
     "mobile:dev": "node scripts/start-local.mjs",
     "mobile:start": "node scripts/start-local.mjs --production",
     "mobile:build": "pnpm --filter @dps/mobile build",

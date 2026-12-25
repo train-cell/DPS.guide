@@ -474,7 +474,7 @@ describe('odigos (lazy, βήμα 8)', () => {
   it('σφάλμα ανάγνωσης χάρτη → σφάλμα (L177, L178, L183)', async () => {
     const apothiki = new MnimiApothiki();
     const llm = new LigmaArchiou();
-    const arxeio = await these_yliko(apothiki, [selida(1, 'μια λίστα', arxeio_test(DIADROMI).id)]);
+    await these_yliko(apothiki, [selida(1, 'μια λίστα', arxeio_test(DIADROMI).id)]);
     const p = ftiaxe_eisodos(apothiki, llm, new KatagrafiDiamnemata());
 
     const apotelesma = await odigos_mathimatos(p, KODIKOS, 'en1');
@@ -587,7 +587,7 @@ function apantisi_tutor(keimeno: string): Record<string, unknown> {
 
   it('αποτυχία στροφής → σφάλμα (L104, L105, L110)', async () => {
     const apothiki = new MnimiApothiki();
-    const arxeio = await these_protosimos(apothiki);
+    await these_protosimos(apothiki);
     const p = ftiaxe_eisodos(apothiki, new ArgiosLlm(), new KatagrafiDiamnemata());
 
     const apotelesma = await srixi_tutor_mathimatos(p, KODIKOS, { enotita_id: 'en1', erotisi: 'Τι είναι λίστα;', leitourgia: 'exigisi' });
@@ -889,7 +889,7 @@ describe('trekse_oloklirosi', () => {
       { kodikos: 'M2', titlos: 'Άλλο', url: '/M2', epilegmeno: false },
     ]);
     if (!gram.ok) throw new Error('απέτυχε');
-    eclass.dendra = { M1: [{ typos: 'arxeio', onoma: DIADROMI, diadromi: DIADROMI, url: 'u', megethos: 3, imerominia: null }] };
+    eclass.dendra = { M1: [{ typos: 'arxeio', onoma: DIADROMI, diadromi: DIADROMI, url: 'u', megethos: 3, imerominia: '2026-10-01T00:00:00.000Z' }] };
     const llm = new LigmaArchiou();
     llm.orise({ ...PERIGRAMMA, arxeio_id: arxeio.id });
     llm.orise({ ...XARTIS, kodikos_mathimatos: KODIKOS });

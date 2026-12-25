@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Apotelesma, XartisMathimatos } from '@dps/core';
+import type { XartisMathimatos } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
-import { trekse_analysi } from '@dps/pipeline';
 import { trexe_analysi } from './entole-analysi.js';
 import type { EisodosPipeline } from '@dps/pipeline';
 

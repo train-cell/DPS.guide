@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Apotelesma } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
-import { trekse_oloklirosi } from '@dps/pipeline';
 import { trexe_run } from './entole-run.js';
 import type { EisodosPipeline } from '@dps/pipeline';
 

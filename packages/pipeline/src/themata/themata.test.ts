@@ -5,8 +5,8 @@ import { ArgiosLlm, FakeEclassPyli, FakeKatevasmaPyli, KatagrafiDiamnemata, Ligm
 import { ftiaxe_docx } from '../testing/fixtures-arxeia.js';
 import { antistoihisi_tematices_eotisis, ftiaxe_analysi_thematon, prompt_antistoihisis_thematos } from '../themata/themata.js';
 import type { EisodosPipeline, OcrPyli } from '../porte.js';
-import { arxeio_apodosis, arxeio_xarti, diadromi_thematon } from '../statheroi.js';
-import { ftiaxe_arxeio_id, grapse_json } from '../grammata/apothiki-json.js';
+import { arxeio_apodosis, arxeio_xarti } from '../statheroi.js';
+import { ftiaxe_arxeio_id } from '../grammata/apothiki-json.js';
 import { me_cache } from '@dps/ai';
 
 const KODIKOS = 'M1';
@@ -39,7 +39,7 @@ function ftiaxe_pdf_katorismeno(): Uint8Array {
   return new Uint8Array(dedomena);
 }
 
-function arxeio_test(diadromi: string): Arxeio {
+function _arxeio_test(diadromi: string): Arxeio {
   return {
     id: ftiaxe_arxeio_id(KODIKOS, diadromi),
     kodikos_mathimatos: KODIKOS,
@@ -53,7 +53,7 @@ function arxeio_test(diadromi: string): Arxeio {
   };
 }
 
-function selida(arithmos: number, keimeno: string, arxeio_id: string): Selida {
+function _selida(arithmos: number, keimeno: string, arxeio_id: string): Selida {
   const lekseis = keimeno.split(' ').filter((l) => l !== '').length;
   return { arxeio_id, arithmos, keimeno, lekseis, xoris_keimeno: lekseis < 5 };
 }
@@ -172,7 +172,7 @@ describe('antistoihisi_tematices_eotisis', () => {
 
 describe('ftiaxe_analysi_thematon', () => {
   /** Γράφει χάρτη και ένα έγκυρο `apodosi.json` σε νέο `MnimiApothiki`. */
-  async function these_eieis(apothiki: MnimiApothiki, llm: LigmaArchiou): Promise<void> {
+  async function these_eieis(apothiki: MnimiApothiki, _llm: LigmaArchiou): Promise<void> {
     await apothiki.grapse_keimeno(arxeio_xarti(KODIKOS), JSON.stringify(xartis_test(ENOTITES)));
   }
 

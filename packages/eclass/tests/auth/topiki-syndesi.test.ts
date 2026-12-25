@@ -324,14 +324,14 @@ describe('TopikiSyndesi (L14)', () => {
     }
   });
 
-  it('form action απόλυτο (http) -> χρησιμοποιείται ως έχει', async () => {
+  it('form action απόλυτο στο ίδιο origin -> χρησιμοποιείται ως έχει, ενώ άλλο origin απορρίπτεται', async () => {
     http.orise_apantisi('/main/login_form.php', (a: HttpAitima): HttpApantisi => {
       if (a.methodos === 'GET') {
         return {
           katastasi: 200,
           teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
           kefalides: {},
-          keimeno: '<form action="https://sso.unipi.gr/login" method="post"><input name="uname"></form>',
+          keimeno: `<form action="${VASIKO_URL_ECLASS}/main/custom_login.php" method="post"><input name="uname"><input type="password" name="pass"></form>`,
         };
       }
       return {
@@ -341,8 +341,8 @@ describe('TopikiSyndesi (L14)', () => {
         keimeno: '<html><body>OK</body></html>',
       };
     });
-    http.orise_apantisi('sso.unipi.gr/login', (a: HttpAitima): HttpApantisi => {
-      expect(a.url).toBe('https://sso.unipi.gr/login');
+    http.orise_apantisi('/main/custom_login.php', (a: HttpAitima): HttpApantisi => {
+      expect(a.url).toBe(`${VASIKO_URL_ECLASS}/main/custom_login.php`);
       return {
         katastasi: 200,
         teliko_url: `${VASIKO_URL_ECLASS}/main/portfolio.php`,
@@ -353,8 +353,18 @@ describe('TopikiSyndesi (L14)', () => {
 
     const stratigiki = new TopikiSyndesi({ onoma_xristi: 'u', kodikos: 'p' });
     const res = await stratigiki.syndesi({ http, base_url: VASIKO_URL_ECLASS, cookie_diaxeiristis });
-
     expect(res.ok).toBe(true);
+
+    // Διαφορετικό origin (π.χ. εξωτερικό SSO) απορρίπτεται ΠΡΙΝ το POST
+    http.orise_apantisi('/main/login_form.php', (): HttpApantisi => ({
+      katastasi: 200,
+      teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
+      kefalides: {},
+      keimeno: '<form action="https://sso.unipi.gr/login" method="post"><input name="uname"><input type="password" name="pass"></form>',
+    }));
+    const rejected = await stratigiki.syndesi({ http, base_url: VASIKO_URL_ECLASS, cookie_diaxeiristis });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) expect(rejected.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
   });
 
   it('form action σχετική (χωρίς /) -> συνθέτει με base_url', async () => {
@@ -364,7 +374,7 @@ describe('TopikiSyndesi (L14)', () => {
           katastasi: 200,
           teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
           kefalides: {},
-          keimeno: '<form action="login" method="post"><input name="uname"></form>',
+          keimeno: '<form action="login" method="post"><input name="uname"><input type="password" name="pass"></form>',
         };
       }
       return {
@@ -432,6 +442,7 @@ describe('TopikiSyndesi (L14)', () => {
             <form action="/main/login_form.php">
               <input type="text" name="onoma_xristi">
               <input type="text" name="epitheto">
+              <input type="password" name="pass">
             </form>
           `,
         };
@@ -451,7 +462,7 @@ describe('TopikiSyndesi (L14)', () => {
     expect(res.ok).toBe(true);
   });
 
-  it('response GET χωρίς keimeno -> συνεχίζει με κενό', async () => {
+  it('response GET χωρίς keimeno -> απορρίπτει χωρίς POST (MI_YPOSTIRIZOMENO)', async () => {
     http.orise_apantisi('/main/login_form.php', (): HttpApantisi => ({
       katastasi: 200,
       teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
@@ -463,22 +474,27 @@ describe('TopikiSyndesi (L14)', () => {
 
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.sfalma.kodikos).toBe('AUTH_APOTYXIA');
+      expect(res.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
     }
+    expect(http.kliseis.filter((k) => k.methodos === 'POST')).toHaveLength(0);
   });
 
   it('response POST χωρίς keimeno -> φόρμα σύνδεσης', async () => {
-    http.orise_apantisi('/main/login_form.php', (): HttpApantisi => ({
-      katastasi: 200,
-      teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
-      kefalides: {},
-      keimeno: '<form action="/main/login_form.php"><input type="password" name="pass"></form>',
-    }));
-    http.orise_apantisi('/main/login_form.php', (): HttpApantisi => ({
-      katastasi: 200,
-      teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
-      kefalides: {},
-    }));
+    http.orise_apantisi('/main/login_form.php', (a: HttpAitima): HttpApantisi => {
+      if (a.methodos === 'GET') {
+        return {
+          katastasi: 200,
+          teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
+          kefalides: {},
+          keimeno: '<form action="/main/login_form.php"><input type="password" name="pass"></form>',
+        };
+      }
+      return {
+        katastasi: 200,
+        teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
+        kefalides: {},
+      };
+    });
 
     const stratigiki = new TopikiSyndesi({ onoma_xristi: 'u', kodikos: 'p' });
     const res = await stratigiki.syndesi({ http, base_url: VASIKO_URL_ECLASS, cookie_diaxeiristis });
@@ -496,7 +512,7 @@ describe('TopikiSyndesi (L14)', () => {
       kefalides: {},
       keimeno: '<form action="/main/login_form.php"><input type="password" name="pass"></form>',
     }));
-    http.orise_apantisi('/main/login_form.php', (a: HttpAitima): HttpApantisi => ({
+    http.orise_apantisi('/main/login_form.php', (_a: HttpAitima): HttpApantisi => ({
       katastasi: 200,
       teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
       kefalides: {},
@@ -520,7 +536,7 @@ describe('TopikiSyndesi (L14)', () => {
           katastasi: 200,
           teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
           kefalides: {},
-          keimeno: '<form><input type="text" name="uname"></form>',
+          keimeno: '<form><input type="text" name="uname"><input type="password" name="pass"></form>',
         };
       }
       metritis += 1;
@@ -586,6 +602,7 @@ describe('TopikiSyndesi (L14)', () => {
           keimeno: `
             <form action="/main/login_form.php">
               <input type="text" name="uname">
+              <input type="password" name="pass">
               <button name="login">Είσοδος</button>
               <button type="reset">Cancel</button>
             </form>
@@ -617,7 +634,7 @@ describe('TopikiSyndesi (L14)', () => {
           katastasi: 200,
           teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
           kefalides: {},
-          keimeno: '<form action=/main/login_form.php><input name=usr></form>',
+          keimeno: '<form action=/main/login_form.php><input name=usr><input type=password name=pass></form>',
         };
       }
       expect(a.soma_forma).toMatchObject({ usr: 'u' });
@@ -636,23 +653,43 @@ describe('TopikiSyndesi (L14)', () => {
   });
 
   it('χωρίς base_url -> VASIKO_URL_ECLASS', async () => {
+    http.orise_apantisi('/main/login_form.php', (a: HttpAitima): HttpApantisi => {
+      if (a.methodos === 'GET') {
+        return {
+          katastasi: 200,
+          teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
+          kefalides: {},
+          keimeno: '<form action="/main/login_form.php"><input type="password" name="pass"></form>',
+        };
+      }
+      return {
+        katastasi: 200,
+        teliko_url: `${VASIKO_URL_ECLASS}/main/portfolio.php`,
+        kefalides: {},
+        keimeno: '<html><body>OK</body></html>',
+      };
+    });
+
+    const stratigiki = new TopikiSyndesi({ onoma_xristi: 'u', kodikos: 'p' });
+    const res = await stratigiki.syndesi({ http, base_url: VASIKO_URL_ECLASS, cookie_diaxeiristis });
+
+    expect(res.ok).toBe(true);
+    expect(http.kliseis[0]!.url).toBe(`${VASIKO_URL_ECLASS}/main/login_form.php`);
+  });
+
+  it('απορρίπτει same-origin SSO-only σελίδα ή φόρμα αναζήτησης χωρίς input password πριν από POST (D02)', async () => {
     http.orise_apantisi('/main/login_form.php', (): HttpApantisi => ({
       katastasi: 200,
       teliko_url: `${VASIKO_URL_ECLASS}/main/login_form.php`,
       kefalides: {},
-      keimeno: '<form action="/main/login_form.php"><input type="password" name="pass"></form>',
-    }));
-    http.orise_apantisi('/main/login_form.php', (): HttpApantisi => ({
-      katastasi: 200,
-      teliko_url: `${VASIKO_URL_ECLASS}/main/portfolio.php`,
-      kefalides: {},
-      keimeno: '<html><body>OK</body></html>',
+      keimeno: '<form action="/search.php"><input name="q"></form><a href="/sso">Είσοδος με SSO</a>',
     }));
 
     const stratigiki = new TopikiSyndesi({ onoma_xristi: 'u', kodikos: 'p' });
-    const res = await stratigiki.syndesi({ http, cookie_diaxeiristis });
+    const res = await stratigiki.syndesi({ http, base_url: VASIKO_URL_ECLASS, cookie_diaxeiristis });
 
-    expect(res.ok).toBe(true);
-    expect(http.kliseis[0].url).toBe(`${VASIKO_URL_ECLASS}/main/login_form.php`);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    expect(http.kliseis.filter((k) => k.methodos === 'POST')).toHaveLength(0);
   });
 });

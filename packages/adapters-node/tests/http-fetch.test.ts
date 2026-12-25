@@ -54,11 +54,9 @@ describe('NodeFetchHttpPyli — σώμα και κεφαλίδες', () => {
       methodos: 'GET',
       url: diefthinsi('/keimeno'),
       kefalides: {},
-      soma: null,
       akolouthise_anakateuthinseis: false,
       xronos_orio_ms: 5000,
       typos_apantisis: 'keimeno',
-      simatodotis: undefined,
     });
     expect(apotelesma.ok).toBe(true);
   });
@@ -73,7 +71,6 @@ describe('NodeFetchHttpPyli — σώμα και κεφαλίδες', () => {
       akolouthise_anakateuthinseis: false,
       xronos_orio_ms: 5000,
       typos_apantisis: 'keimeno',
-      simatodotis: undefined,
     });
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) {
@@ -92,7 +89,6 @@ describe('NodeFetchHttpPyli — σώμα και κεφαλίδες', () => {
       akolouthise_anakateuthinseis: false,
       xronos_orio_ms: 5000,
       typos_apantisis: 'keimeno',
-      simatodotis: undefined,
     });
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) {
@@ -107,11 +103,9 @@ describe('NodeFetchHttpPyli — σώμα και κεφαλίδες', () => {
       methodos: 'POST',
       url: diefthinsi('/form'),
       kefalides: {},
-      soma: null,
       akolouthise_anakateuthinseis: false,
       xronos_orio_ms: 5000,
       typos_apantisis: 'keimeno',
-      simatodotis: undefined,
     });
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) {
@@ -126,11 +120,9 @@ describe('NodeFetchHttpPyli — σώμα και κεφαλίδες', () => {
       methodos: 'GET',
       url: diefthinsi('/two-cookies'),
       kefalides: {},
-      soma: null,
       akolouthise_anakateuthinseis: false,
       xronos_orio_ms: 5000,
       typos_apantisis: 'keimeno',
-      simatodotis: undefined,
     });
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) {
@@ -150,7 +142,6 @@ describe('NodeFetchHttpPyli — σώμα και κεφαλίδες', () => {
       akolouthise_anakateuthinseis: false,
       xronos_orio_ms: 5000,
       typos_apantisis: 'keimeno',
-      simatodotis: undefined,
     });
     expect(apotelesma.ok).toBe(false);
     if (!apotelesma.ok) {

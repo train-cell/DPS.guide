@@ -1,29 +1,33 @@
 import { beforeAll, beforeEach, describe, it, expect, afterAll, vi } from 'vitest';
 import { rmSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, realRm, realReadFile, realReaddir, rm, symlink, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NodeFsApothiki } from '../src/storage/fs-apothiki.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal();
+  const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
     ...original,
-    rm: vi.fn(),
-    readFile: vi.fn(),
-    readdir: vi.fn(),
-    unlink: vi.fn(),
-    realRm: original.rm,
-    realReadFile: original.readFile,
-    realReaddir: original.readdir,
+    rm: vi.fn(original.rm),
+    readFile: vi.fn(original.readFile),
+    readdir: vi.fn(original.readdir),
+    unlink: vi.fn(original.unlink),
   };
 });
 
+const {
+  rm: realRm,
+  readFile: realReadFile,
+  readdir: realReaddir,
+  unlink: realUnlink,
+} = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+
 beforeEach(() => {
   vi.mocked(rm).mockImplementation((...args: Parameters<typeof realRm>) => realRm(...args));
-  vi.mocked(readFile).mockImplementation((...args: Parameters<typeof realReadFile>) => realReadFile(...args));
-  vi.mocked(readdir).mockImplementation((...args: Parameters<typeof realReaddir>) => realReaddir(...args));
-  vi.mocked(unlink).mockImplementation((...args: Parameters<typeof realRm>) => realRm(...args));
+  vi.mocked(readFile).mockImplementation(realReadFile);
+  vi.mocked(readdir).mockImplementation(realReaddir);
+  vi.mocked(unlink).mockImplementation((...args: Parameters<typeof realUnlink>) => realUnlink(...args));
 });
 
 let riza: string;
@@ -262,8 +266,8 @@ describe('NodeFsApothiki — σφάλματα και αναδρομική λίσ
     expect(diagrafi.ok).toBe(false);
     if (!diagrafi.ok) {
       expect(diagrafi.sfalma.kodikos).toBe('DEN_VRETHIKE');
+      expect(diagrafi.sfalma.minima).not.toContain(riza);
     }
-    expect(diagrafi.sfalma.minima).not.toContain(riza);
   });
 
   it('σφάλμα χωρίς κωδικό → AGNOSTO με σταθερό κώδικα (L16/L22/L27 false)', async () => {
@@ -418,7 +422,7 @@ describe('NodeFsApothiki — σφάλματα και αναδρομική λίσ
 
     const res = await apothiki.diagrafi('prosdita.txt');
 
-    vi.mocked(unlink).mockImplementation((...args: Parameters<typeof realRm>) => realRm(...args));
+    vi.mocked(unlink).mockImplementation((...args: Parameters<typeof realUnlink>) => realUnlink(...args));
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.sfalma.kodikos).toBe('AGNOSTO');

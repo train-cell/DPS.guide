@@ -31,7 +31,7 @@ class DummyStratigiki implements SyndesiStratigiki {
 
 /** Στρατηγική που δεν αποθηκεύει καθόλου cookies — για έλεγχο του κλάδου `if (cookie)`. */
 class KeniStratigiki implements SyndesiStratigiki {
-  async syndesi(perivallon: AuthPerivallon): Promise<Apotelesma<void>> {
+  async syndesi(_perivallon: AuthPerivallon): Promise<Apotelesma<void>> {
     return ok(undefined);
   }
 }
@@ -216,7 +216,7 @@ describe('ektelesi_me_session (L14)', () => {
     cookie_diaxeiristis.apothikefse('PHPSESSID', 'old_expired_session');
     let aitimata_metritis = 0;
 
-    http.orise_apantisi('/main/portfolio.php', (a: HttpAitima): HttpApantisi => {
+    http.orise_apantisi('/main/portfolio.php', (_a: HttpAitima): HttpApantisi => {
       aitimata_metritis += 1;
       if (aitimata_metritis === 1) {
         return {
@@ -246,9 +246,9 @@ describe('ektelesi_me_session (L14)', () => {
   });
 
   it('εκτελεστής-συνάρτηση (EktelestisAitimatos)', async () => {
-    const res = await ektelesi_me_session(perivallon, stratigiki, (kefalides): Promise<Apotelesma<HttpApantisi>> => {
+    const res = await ektelesi_me_session(perivallon, stratigiki, async (kefalides): Promise<Apotelesma<HttpApantisi>> => {
       expect(kefalides['user-agent']).toBeDefined();
-      return ok({
+      return ok<HttpApantisi>({
         katastasi: 200,
         teliko_url: `${VASIKO_URL_ECLASS}/main/portfolio.php`,
         kefalides: {},
