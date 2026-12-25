@@ -3,6 +3,7 @@ import {
   FwnitikiExetasiYpiresia,
   ypostirizetaiFwnitikiAnagnorisi,
 } from './fwnitiki-exetasi.js';
+import type { FwnitikiEpilogi } from './fwnitiki-exetasi.js';
 
 describe('FwnitikiExetasiYpiresia', () => {
   const arxikoWindow = globalThis.window;
@@ -243,7 +244,7 @@ describe('FwnitikiExetasiYpiresia', () => {
         glwssa: undefined,
         synexisKatagrafi: undefined,
         prosorinaApotelesmata: undefined,
-      });
+      } as unknown as FwnitikiEpilogi);
 
       const mockResultCallback = vi.fn();
       const xekinise = ypiresia.xekina(mockResultCallback);

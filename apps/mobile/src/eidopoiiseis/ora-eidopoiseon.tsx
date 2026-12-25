@@ -48,6 +48,10 @@ export interface OraEidopoiseonProps {
   readonly apotel: string | null;
   /** Ελεύθερο κείμενο ενότητας για τα μηνύματα — ποτέ κωδικός μαθήματος. */
   readonly onoma: string;
+  /** Προαιρετική εναλλαγή ιδιωτικών τίτλων (απόκρυψη μαθήματος/ενότητας - D13). */
+  readonly allaze_idiotikous_titlous?: (energo: boolean) => void;
+  /** Προαιρετικός συγχρονισμός υπενθυμίσεων από το κοινό πρόγραμμα μελέτης (D13). */
+  readonly sygxronise_plano?: () => void;
 }
 
 /** Εμφανίζει φόρτωση, κενό, σφάλμα ή δεδομένα — ποτέ λευκή οθόνη (οδηγός D). */
@@ -62,6 +66,8 @@ export function OraEidopoiseon({
   epanalipsi,
   apotel,
   onoma,
+  allaze_idiotikous_titlous,
+  sygxronise_plano,
 }: OraEidopoiseonProps) {
   const adiaEinaiGranted = einai_chorigimeni(adia ?? 'prompt');
 
@@ -122,15 +128,46 @@ export function OraEidopoiseon({
                 </option>
               ))}
             </select>
+            {allaze_idiotikous_titlous && (
+              <div className="odoni-xeiris">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={rytheseis.idiotikoiTitloi === true}
+                  aria-label="Ιδιωτικοί τίτλοι ειδοποιήσεων"
+                  className={`pilegma${rytheseis.idiotikoiTitloi === true ? ' pilegma-entono' : ''}`}
+                  data-testid="eidopoiseis-idiotikoi-titloi"
+                  onClick={() => allaze_idiotikous_titlous(!(rytheseis.idiotikoiTitloi === true))}
+                >
+                  {rytheseis.idiotikoiTitloi === true
+                    ? 'Ιδιωτικοί τίτλοι: Ενεργοί'
+                    : 'Ιδιωτικοί τίτλοι: Ανενεργοί'}
+                </button>
+              </div>
+            )}
+            <p className="karta-ypokeimeno" data-testid="eidopoiseis-browser-note">
+              Στον browser οι ειδοποιήσεις εκτελούνται μόνο όσο η σελίδα μένει ανοιχτή. Στις εφαρμογές iOS/Android προγραμματίζονται τοπικά στο λειτουργικό σύστημα.
+            </p>
           </div>
         }
       />
 
       <Karta
         titlos="Δοκιμή"
-        ypokeimeno="Στείλε μία υπενθύμιση τώρα για να ελέγξεις ότι λειτουργεί."
+        ypokeimeno="Στείλε μία υπενθύμιση τώρα ή συγχρόνισε τις υπενθυμίσεις του προγράμματος μελέτης."
         stoixeia={
           <div className="odoni-xeiris">
+            {sygxronise_plano && (
+              <button
+                type="button"
+                className="pilegma pilegma-entono"
+                data-testid="eidopoiseis-sync-planou"
+                disabled={!adiaEinaiGranted}
+                onClick={sygxronise_plano}
+              >
+                Προγραμματισμός από πλάνο
+              </button>
+            )}
             <button
               type="button"
               className="pilegma pilegma-entono"

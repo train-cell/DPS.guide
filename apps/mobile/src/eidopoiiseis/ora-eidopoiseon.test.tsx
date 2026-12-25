@@ -4,7 +4,7 @@ import { render, fireEvent, screen, cleanup } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Katastasi } from '../kathstasi/index.js';
 import type { EidopoiisiProgrammatismeni, RytheseisEidopoiseon } from './eidopoiiseis-typoi.js';
-import { OraEidopoiseon } from './ora-eidopoiseon.js';
+import { OraEidopoiseon, type OraEidopoiseonProps } from './ora-eidopoiseon.js';
 
 afterEach(cleanup);
 
@@ -40,6 +40,7 @@ interface Handlers {
   readonly dokimi: () => void;
   readonly akiro_oles: () => void;
   readonly epanalipsi: () => void;
+  readonly logs: string[];
 }
 
 function buildHandlers(): Handlers {
@@ -54,14 +55,23 @@ function buildHandlers(): Handlers {
   return { ...handlers, logs };
 }
 
-function renderOraEidopoiseon(handlers: Handlers, props: Partial<React.ComponentProps<typeof OraEidopoiseon>> = {}) {
+type OraOverrides = Partial<
+  Pick<OraEidopoiseonProps, 'katastasi' | 'adia' | 'rytheseis' | 'apotel' | 'onoma'>
+>;
+
+function renderOraEidopoiseon(handlers: Handlers, props: OraOverrides = {}) {
   return renderToStaticMarkup(
     <OraEidopoiseon
       katastasi={katastasi_dedomenon()}
       adia={'granted'}
       rytheseis={RYTHEISEIS}
+      apotel={null}
       onoma="Μαθήματα"
-      {...handlers}
+      allaze_lepta={handlers.allaze_lepta}
+      zitise_adeia={handlers.zitise_adeia}
+      dokimi={handlers.dokimi}
+      akiro_oles={handlers.akiro_oles}
+      epanalipsi={handlers.epanalipsi}
       {...props}
     />
   );
@@ -167,8 +177,13 @@ describe('OraEidopoiseon — κάρτα ειδοποιήσεων', () => {
         katastasi={katastasi_dedomenon()}
         adia={'granted'}
         rytheseis={RYTHEISEIS}
+        apotel={null}
         onoma="Μαθήματα"
-        {...handlers}
+        allaze_lepta={handlers.allaze_lepta}
+        zitise_adeia={handlers.zitise_adeia}
+        dokimi={handlers.dokimi}
+        akiro_oles={handlers.akiro_oles}
+        epanalipsi={handlers.epanalipsi}
       />
     );
 

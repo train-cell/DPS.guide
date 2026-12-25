@@ -140,6 +140,9 @@ export function TilemetriaProvoli({
         <p className="tilemetria-ypotitlos">
           Πλήρης παρατηρησιμότητα (Observability) και ανάλυση χρόνων εκτέλεσης σε πραγματικό χρόνο.
         </p>
+        <p className="karta-ypokeimeno" data-testid="tilemetria-plaintext-warning">
+          Προσοχή ιδιωτικότητας: η εξαγωγή JSON και η αντιγραφή στο πρόχειρο (clipboard) παράγουν μη κρυπτογραφημένο κείμενο. Παρότι τα μυστικά φιλτράρονται αυτόματα, έλεγξε το περιεχόμενο πριν το μοιραστείς.
+        </p>
       </header>
 
       {/* Στατιστικά Cards */}

@@ -10,12 +10,14 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { MEGISTOS_ARITHMOS_EIDOPOIISEON, type Programma, type RologiPyli } from '@dps/core';
 import { apo_apotelesma, fortosi } from '../kathstasi/index.js';
 import type { Katastasi } from '../kathstasi/index.js';
 import { OraEidopoiseon } from './ora-eidopoiseon.js';
 import { MINIMA_SFALMA, pare_proedries } from './eidopoiiseis-ypiresies.js';
 import { proedapes_eidopoiseis } from './eidopoiiseis-typoi.js';
 import type {
+  AitimaEidopoiisisPlanou,
   EidopoiisiProgrammatismeni,
   EidopoiisiYpiresies,
   KatastasiAdieas,
@@ -27,6 +29,41 @@ import type {
  */
 export const KHRISI_DOKIMIS_MS = 2 * 60 * 1000;
 
+/** Μετατρέπει το κοινό πρόγραμμα σε αιτήματα τοπικών ειδοποιήσεων (D13). */
+export function ftiaxe_aitimata_eidopoiseon_planou(
+  programma: Programma | null | undefined,
+  leptaProeidopoisis: number,
+  idiotikoiTitloi: boolean,
+  tora: Date = new Date(),
+): AitimaEidopoiisisPlanou[] {
+  if (!programma || programma.meres.length === 0) return [];
+  const aitimata: AitimaEidopoiisisPlanou[] = [];
+  for (const mera of programma.meres) {
+    if (aitimata.length >= MEGISTOS_ARITHMOS_EIDOPOIISEON) break;
+    const proti = mera.ergasies[0];
+    if (!proti) continue;
+    // Προγραμματισμός στις 18:00 τοπική ώρα ημέρας μελέτης, μείον τα λεπτά προειδοποίησης
+    const [etos, minas, imera] = mera.imerominia.split('-').map(Number);
+    if (!etos || !minas || !imera) continue;
+    const target = new Date(etos, minas - 1, imera, 18, 0, 0, 0);
+    const otan = new Date(target.getTime() - leptaProeidopoisis * 60 * 1000);
+    if (otan.getTime() <= tora.getTime()) continue;
+    const titlos = idiotikoiTitloi
+      ? 'Υπενθύμιση μελέτης DPS.guide'
+      : `Υπενθύμιση μελέτης · ${proti.kodikos_mathimatos}`;
+    const soma = idiotikoiTitloi
+      ? `Έχεις προγραμματισμένη συνεδρία μελέτης (${Math.round(proti.lepta)} λεπτά).`
+      : `${proti.titlos} (${Math.round(proti.lepta)} λεπτά)`;
+    aitimata.push({
+      kleidiEnotitas: `plan-${mera.imerominia}-${proti.kodikos_mathimatos}-${proti.enotita_id}`,
+      titlos,
+      soma,
+      otan,
+    });
+  }
+  return aitimata;
+}
+
 /** Ιδιότητες του δοχείου. */
 export interface RythisiesEidopoiseonProps {
   /** Η πύλα ειδοποιήσεων· χωρίς αυτή η οθόνη δείχνει φόρτωση, όχι λευκή οθόνη. */
@@ -34,6 +71,20 @@ export interface RythisiesEidopoiseonProps {
   /** Ελεύθερο κείμενο ενότητας για τα μηνύματα — ποτέ κωδικός μαθήματος. */
   readonly onoma?: string;
   readonly context?: { readonly courseTitle: string; readonly sectionTitle: string } | undefined;
+  /** Κοινό πρόγραμμα μελέτης από τον planner για πραγματικό προγραμματισμό υπενθυμίσεων (D13). */
+  readonly programma?: Programma | null | undefined;
+  /** Αποθηκευμένα λεπτά προειδοποίησης. */
+  readonly arxikaLepta?: number | undefined;
+  /** Αποθηκευμένη ρύθμιση ιδιωτικών τίτλων. */
+  readonly arxikoiIdiotikoiTitloi?: boolean | undefined;
+  /** Ρολόι για ντετερμινιστικό υπολογισμό ώρας υπενθυμίσεων. */
+  readonly rologi?: RologiPyli | undefined;
+  /** Callback αποθήκευσης αλλαγών ρυθμίσεων στο vault. */
+  readonly onAllagiRythmiseon?: (patch: {
+    readonly einaiEidopoieseis?: boolean;
+    readonly leptaEidopoiseon?: number;
+    readonly idiotikoiTitloiEidopoiseon?: boolean;
+  }) => Promise<void> | void;
   /** Επιτρέπει στα τεστ να δώσουν κατάσταση χωρίς πύλα (μόνο για tests). */
   readonly arxikiKatastasi?: Katastasi<EidopoiisiProgrammatismeni[]>;
 }
@@ -42,15 +93,32 @@ export default function RythisiesEidopoiseon({
   ypiresies,
   onoma = '',
   context,
+  programma,
+  arxikaLepta,
+  arxikoiIdiotikoiTitloi = false,
+  rologi,
+  onAllagiRythmiseon,
   arxikiKatastasi,
 }: RythisiesEidopoiseonProps) {
   const proedapes = proedapes_eidopoiseis();
   const [adia, setAdia] = useState<KatastasiAdieas | null>(null);
-  const [rytheseis, setRytheseis] = useState(proedapes);
+  const [rytheseis, setRytheseis] = useState(() => ({
+    ...proedapes,
+    leptaProeidopoisis: arxikaLepta !== undefined ? pare_proedries(arxikaLepta) : proedapes.leptaProeidopoisis,
+    idiotikoiTitloi: arxikoiIdiotikoiTitloi,
+  }));
   const [katastasi, setKatastasi] = useState<Katastasi<EidopoiisiProgrammatismeni[]>>(
     () => arxikiKatastasi ?? fortosi()
   );
   const [apotel, setApotel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRytheseis((palies) => ({
+      ...palies,
+      ...(arxikaLepta !== undefined ? { leptaProeidopoisis: pare_proedries(arxikaLepta) } : {}),
+      idiotikoiTitloi: arxikoiIdiotikoiTitloi,
+    }));
+  }, [arxikaLepta, arxikoiIdiotikoiTitloi]);
 
   const fortose = useCallback(() => {
     if (ypiresies === undefined) {
@@ -80,8 +148,15 @@ export default function RythisiesEidopoiseon({
   }, [ypiresies, fortose]);
 
   const allaze_lepta = useCallback((lepta: number) => {
-    setRytheseis((palies) => ({ ...palies, leptaProeidopoisis: pare_proedries(lepta) }));
-  }, []);
+    const kathara = pare_proedries(lepta);
+    setRytheseis((palies) => ({ ...palies, leptaProeidopoisis: kathara }));
+    void onAllagiRythmiseon?.({ leptaEidopoiseon: kathara });
+  }, [onAllagiRythmiseon]);
+
+  const allaze_idiotikous_titlous = useCallback((energo: boolean) => {
+    setRytheseis((palies) => ({ ...palies, idiotikoiTitloi: energo }));
+    void onAllagiRythmiseon?.({ idiotikoiTitloiEidopoiseon: energo });
+  }, [onAllagiRythmiseon]);
 
   const zitise_adeia = useCallback(() => {
     if (ypiresies === undefined) {
@@ -94,21 +169,51 @@ export default function RythisiesEidopoiseon({
         return;
       }
       setAdia(a.timi);
-      setRytheseis((palies) => ({ ...palies, einaiEnergies: a.timi === 'granted' }));
+      const energo = a.timi === 'granted';
+      setRytheseis((palies) => ({ ...palies, einaiEnergies: energo }));
+      await onAllagiRythmiseon?.({ einaiEidopoieseis: energo });
     })();
-  }, [ypiresies]);
+  }, [ypiresies, onAllagiRythmiseon]);
+
+  const sygxronise_plano = useCallback(() => {
+    if (ypiresies === undefined) return;
+    void (async () => {
+      const aitimata = ftiaxe_aitimata_eidopoiseon_planou(
+        programma,
+        rytheseis.leptaProeidopoisis,
+        rytheseis.idiotikoiTitloi === true,
+        rologi?.tora() ?? new Date(),
+      );
+      if (aitimata.length === 0) {
+        setApotel('Δεν υπάρχουν μελλοντικές συνεδρίες στο πρόγραμμα για υπενθύμιση.');
+        return;
+      }
+      if (!ypiresies.programmatise_planou) {
+        setApotel('Η πλατφόρμα δεν υποστηρίζει μαζικό προγραμματισμό πλάνου.');
+        return;
+      }
+      const res = await ypiresies.programmatise_planou(aitimata);
+      setApotel(
+        res.ok
+          ? `Προγραμματίστηκαν ${res.timi.length} τοπικές υπενθυμίσεις από το πλάνο σου.`
+          : res.sfalma.minima,
+      );
+      fortose();
+    })();
+  }, [ypiresies, programma, rytheseis.leptaProeidopoisis, rytheseis.idiotikoiTitloi, rologi, fortose]);
 
   const dokimi = useCallback(() => {
     if (ypiresies === undefined) {
       return;
     }
     void (async () => {
-      const otn = new Date(Date.now() + KHRISI_DOKIMIS_MS);
-      const a = await ypiresies.programmatise_dokimi(otn, rytheseis.leptaProeidopoisis, context);
+      const otn = new Date((rologi?.tora().getTime() ?? Date.now()) + KHRISI_DOKIMIS_MS);
+      const dokimiContext = rytheseis.idiotikoiTitloi === true ? undefined : context;
+      const a = await ypiresies.programmatise_dokimi(otn, rytheseis.leptaProeidopoisis, dokimiContext);
       setApotel(a.ok ? 'Η δοκιμαστική ειδοποίηση μπήκε σε αναμονή.' : MINIMA_SFALMA);
       fortose();
     })();
-  }, [ypiresies, rytheseis.leptaProeidopoisis, fortose, context]);
+  }, [ypiresies, rytheseis.leptaProeidopoisis, rytheseis.idiotikoiTitloi, rologi, fortose, context]);
 
   const akiro_oles = useCallback(() => {
     if (ypiresies === undefined) {
@@ -129,6 +234,8 @@ export default function RythisiesEidopoiseon({
           adia={null}
           rytheseis={proedapes}
           allaze_lepta={allaze_lepta}
+          allaze_idiotikous_titlous={allaze_idiotikous_titlous}
+          sygxronise_plano={sygxronise_plano}
           zitise_adeia={zitise_adeia}
           dokimi={dokimi}
           akiro_oles={akiro_oles}
@@ -146,6 +253,8 @@ export default function RythisiesEidopoiseon({
       adia={adia}
       rytheseis={rytheseis}
       allaze_lepta={allaze_lepta}
+      allaze_idiotikous_titlous={allaze_idiotikous_titlous}
+      sygxronise_plano={sygxronise_plano}
       zitise_adeia={zitise_adeia}
       dokimi={dokimi}
       akiro_oles={akiro_oles}

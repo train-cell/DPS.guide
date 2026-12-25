@@ -12,7 +12,10 @@ import {
 import { EikonidioPanepistimiou, PANEPISTIMIA_LISTA } from '../../design/eikonidia-panepistimion.js';
 import type { PanepistimioId } from '../../design/eikonidia-panepistimion.js';
 import { useVaultSecurity } from '../../vault/vault-gate.js';
-import { deliverEncryptedBackup } from '../../vault/backup-file.js';
+import { xrisiPeriballontosProairetika } from '../../periballon/provolos.js';
+import { anakalese_apothikevmena_diapistevtiria } from '../../ypiresies/profil.js';
+import { deliverEncryptedBackup, deliverPlaintextExport } from '../../vault/backup-file.js';
+import { dimiourgise_ypiresies_eidopoiseon } from '../../eidopoiiseis/sindesi.js';
 import { eksagoge_tilemetrias_json, me_tilemetria } from '../../tilemetria/tilemetria.js';
 import { TilemetriaProvoli } from './tilemetria-provoli.js';
 
@@ -43,19 +46,20 @@ export function pare_editable_rytheseis(rytheseis: Rytheseis): GrammataRythmiseo
 /** Οθόνη ρυθμίσεων: τιμές από την αποθήκευση, επεξεργάσιμες και αποθηκευμένες στη συσκευή. */
 export default function Rythisies() {
   const vaultSecurity = useVaultSecurity();
+  const periballon = xrisiPeriballontosProairetika();
   const apothiki = xrisiApothekisis();
+  const [anaklisiMinima, setAnaklisiMinima] = useState<string | null>(null);
   const { baseUrl, einaiEidopoieseis } = apothiki.rytheseis;
   const [grammata, setGrammata] = useState<GrammataRythmiseon>(() =>
     pare_editable_rytheseis(apothiki.rytheseis)
   );
   const [apothikefthike, setApothikefthike] = useState(false);
   const [trexonThema, setTrexonThema] = useState<ThemaId>(() => pare_trexon_thema(apothiki.rytheseis.themaId));
-  const [backupArxeio, setBackupArxeio] = useState<File | null>(null);
   const [backupMinima, setBackupMinima] = useState<string | null>(null);
   const [backupSeEkseliksi, setBackupSeEkseliksi] = useState(false);
   const [emfanisiTilemetrias, setEmfanisiTilemetrias] = useState(false);
   const [passphraseModal, setPassphraseModal] = useState<{
-    readonly mode: 'export' | 'restore';
+    readonly mode: 'export';
     readonly callback: (pass: string) => Promise<void>;
   } | null>(null);
   const [passphraseInput, setPassphraseInput] = useState('');
@@ -71,8 +75,17 @@ export default function Rythisies() {
   }
 
   async function apothikefse(vees: Rytheseis): Promise<void> {
-    await apothiki.allaxe_rytheseis(vees);
-    setApothikefthike(true);
+    try {
+      await apothiki.allaxe_rytheseis(vees);
+      setApothikefthike(true);
+    } catch (sfalmaWrite) {
+      setApothikefthike(false);
+      setBackupMinima(
+        sfalmaWrite instanceof Error
+          ? sfalmaWrite.message
+          : 'Η αποθήκευση των ρυθμίσεων απέτυχε.',
+      );
+    }
   }
 
   function allaze_gramma(allax: Partial<GrammataRythmiseon>): void {
@@ -81,42 +94,23 @@ export default function Rythisies() {
   }
 
   function allaze_eidopoieseis(): void {
+    const energo = !grammata.einaiEidopoieseis;
     const nees: GrammataRythmiseon = {
       ...grammata,
-      einaiEidopoieseis: !grammata.einaiEidopoieseis,
+      einaiEidopoieseis: energo,
     };
     setGrammata(nees);
     setApothikefthike(false);
     void apothikefse({ ...apothiki.rytheseis, ...nees });
+    if (!energo) {
+      void dimiourgise_ypiresies_eidopoiseon().akiro_ol().catch(() => undefined);
+    }
   }
 
   function allaxe_thema(themaId: ThemaId): void {
     thete_thema(themaId);
     setTrexonThema(themaId);
     void apothiki.allaxe_rytheseis({ ...apothiki.rytheseis, themaId });
-  }
-
-  function hasPromptMockOrDisabled(): {
-    readonly isMocked: boolean;
-    readonly promptFn?: ((msg?: string) => string | null) | undefined;
-  } {
-    if (typeof window === 'undefined') return { isMocked: false };
-    if (
-      typeof (process as unknown as { env?: { NODE_ENV?: string } }) !== 'undefined' &&
-      (process as unknown as { env?: { NODE_ENV?: string } }).env?.NODE_ENV === 'test'
-    ) {
-      if (
-        typeof window.prompt === 'function' &&
-        ('mock' in (window.prompt as unknown as Record<string, unknown>) ||
-          '_isMockFunction' in (window.prompt as unknown as Record<string, unknown>))
-      ) {
-        return { isMocked: true, promptFn: window.prompt };
-      }
-      if (window.prompt === undefined) {
-        return { isMocked: true };
-      }
-    }
-    return { isMocked: false };
   }
 
   async function executeBackupExport(kodikos: string): Promise<void> {
@@ -148,96 +142,17 @@ export default function Rythisies() {
     }
   }
 
-  async function executeBackupRestore(kodikos: string): Promise<void> {
-    if (vaultSecurity === null) {
-      setBackupMinima('Το vault δεν είναι διαθέσιμο.');
-      return;
-    }
-    if (backupArxeio === null) {
-      setBackupMinima('Επιλέξτε πρώτα αρχείο αντιγράφου ασφαλείας (.enc).');
-      return;
-    }
-    setBackupSeEkseliksi(true);
-    setBackupMinima(null);
-    try {
-      await me_tilemetria(
-        'epanastasi_backup',
-        async () => {
-          await vaultSecurity.restoreBackupFromFile(backupArxeio, kodikos);
-          setBackupMinima('Το αντίγραφο επαναφέρθηκε επιτυχώς.');
-          setBackupArxeio(null);
-        },
-        { arxeioOnoma: backupArxeio.name, arxeioMegethos: backupArxeio.size }
-      );
-    } catch (sfalmaEpanastasis) {
-      setBackupMinima(
-        sfalmaEpanastasis instanceof Error
-          ? sfalmaEpanastasis.message
-          : 'Αποτυχία επαναφοράς αντιγράφου ασφαλείας.'
-      );
-    } finally {
-      setBackupSeEkseliksi(false);
-    }
-  }
-
   async function exagogi_backup(): Promise<void> {
     if (vaultSecurity === null) {
       setBackupMinima('Το vault δεν είναι διαθέσιμο.');
       return;
     }
-    const check = hasPromptMockOrDisabled();
-    if (check.isMocked) {
-      const kodikos = check.promptFn ? check.promptFn('Εισάγετε κωδικό αντιγράφου ασφαλείας (τουλάχιστον 12 χαρακτήρες):') : '';
-      if (!kodikos) {
-        return;
-      }
-      if (kodikos.trim().length < 12) {
-        setBackupMinima('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.');
-        return;
-      }
-      await executeBackupExport(kodikos.trim());
-      return;
-    }
-
     setPassphraseInput('');
     setPassphraseError(null);
     setPassphraseModal({
       mode: 'export',
       callback: async (pass) => {
         await executeBackupExport(pass);
-      },
-    });
-  }
-
-  async function epanastasi_backup(): Promise<void> {
-    if (vaultSecurity === null) {
-      setBackupMinima('Το vault δεν είναι διαθέσιμο.');
-      return;
-    }
-    if (backupArxeio === null) {
-      setBackupMinima('Επιλέξτε πρώτα αρχείο αντιγράφου ασφαλείας (.enc).');
-      return;
-    }
-    const check = hasPromptMockOrDisabled();
-    if (check.isMocked) {
-      const kodikos = check.promptFn ? check.promptFn('Εισάγετε τον κωδικό του αντιγράφου ασφαλείας:') : '';
-      if (!kodikos) {
-        return;
-      }
-      if (kodikos.trim().length < 12) {
-        setBackupMinima('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.');
-        return;
-      }
-      await executeBackupRestore(kodikos.trim());
-      return;
-    }
-
-    setPassphraseInput('');
-    setPassphraseError(null);
-    setPassphraseModal({
-      mode: 'restore',
-      callback: async (pass) => {
-        await executeBackupRestore(pass);
       },
     });
   }
@@ -280,7 +195,29 @@ export default function Rythisies() {
               <Link to="/proedri" className="pilegma pilegma-entono" data-testid="rythisies-allagi-panepistimiou">
                 Αλλαγή Πανεπιστημίου / Επανασύνδεση →
               </Link>
+              <button
+                type="button"
+                className="pilegma"
+                data-testid="rythisies-anaklisi-lms"
+                onClick={() => {
+                  if (periballon === null) return;
+                  void anakalese_apothikevmena_diapistevtiria(
+                    periballon.apothiki,
+                    periballon.mystika,
+                    periballon.http,
+                  ).then((res) => {
+                    setAnaklisiMinima(
+                      res.ok
+                        ? 'Τα αποθηκευμένα στοιχεία LMS και cookies ανακλήθηκαν. Η τοπική ύλη παραμένει διαθέσιμη.'
+                        : res.sfalma.minima,
+                    );
+                  });
+                }}
+              >
+                Ανάκληση αποθηκευμένων στοιχείων LMS
+              </button>
             </div>
+            {anaklisiMinima !== null && <p role="status" className="karta-ypokeimeno">{anaklisiMinima}</p>}
             <label className="odoni-xeiris-zeugos" htmlFor="rythisies-gramma-base">
               Διεύθυνση eClass
             </label>
@@ -393,37 +330,20 @@ export default function Rythisies() {
                 onClick={() => {
                   const json = eksagoge_tilemetrias_json();
                   const blob = new Blob([json], { type: 'application/json' });
-                  deliverEncryptedBackup(blob, 'dps-telemetry-logs.json');
+                  void deliverPlaintextExport(
+                    blob,
+                    'dps-telemetry-logs.json',
+                    'Εξαγωγή μη κρυπτογραφημένων logs DPS.guide',
+                  );
                 }}
                 aria-label="Εξαγωγή Logs Τηλεμετρίας"
               >
                 Εξαγωγή Logs (JSON)
               </button>
             </div>
-            <div className="odoni-xeiris">
-              <label className="odoni-xeiris-zeugos" htmlFor="rythisies-backup-file">
-                Επαναφορά αντιγράφου (.enc)
-              </label>
-              <input
-                id="rythisies-backup-file"
-                data-testid="rythisies-backup-file"
-                type="file"
-                accept=".enc,.dpsbackup,application/octet-stream,application/vnd.dps-guide.backup"
-                className="pilegma"
-                onChange={(erevma) => setBackupArxeio(erevma.target.files?.[0] ?? null)}
-                aria-label="Αρχείο επαναφοράς backup"
-              />
-              <button
-                type="button"
-                className="pilegma pilegma-entono"
-                data-testid="rythisies-backup-restore"
-                disabled={backupSeEkseliksi}
-                onClick={() => void epanastasi_backup()}
-                aria-label="Επαναφορά Αντιγράφου Ασφαλείας"
-              >
-                {backupSeEkseliksi ? 'Επαναφορά…' : 'Επαναφορά Backup'}
-              </button>
-            </div>
+            <p className="karta-ypokeimeno" data-testid="rythisies-backup-restore-info">
+              Η επαναφορά αντιγράφου ασφαλείας επιτρέπεται μόνο από την αρχική οθόνη σε καθαρή εγκατάσταση, ώστε να προστατεύονται τα ενεργά δεδομένα σου.
+            </p>
             {backupMinima !== null && (
               <p role="status" className="karta-ypokeimeno">
                 {backupMinima}
@@ -451,7 +371,11 @@ export default function Rythisies() {
               <TilemetriaProvoli
                 onEksagwgi={(json) => {
                   const blob = new Blob([json], { type: 'application/json' });
-                  deliverEncryptedBackup(blob, 'dps-telemetry-logs.json');
+                  void deliverPlaintextExport(
+                    blob,
+                    'dps-telemetry-logs.json',
+                    'Εξαγωγή μη κρυπτογραφημένων logs DPS.guide',
+                  );
                 }}
               />
             )}
@@ -518,7 +442,7 @@ export default function Rythisies() {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id="passphrase-modal-titlos" className="streak-freeze-titlos">
-              {passphraseModal.mode === 'export' ? 'Εξαγωγή Αντιγράφου Ασφαλείας' : 'Επαναφορά Αντιγράφου Ασφαλείας'}
+              Εξαγωγή Αντιγράφου Ασφαλείας
             </h3>
             <p className="karta-ypokeimeno">
               Εισάγετε τον μυστικό κωδικό κρυπτογράφησης (τουλάχιστον 12 χαρακτήρες).

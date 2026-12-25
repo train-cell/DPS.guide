@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import type { RenderResult } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { VaultSecurityControls } from '../../vault/vault-gate.js';
 import { ParoxeApothekisis } from '../../apothiki/aperixirto.js';
@@ -17,20 +18,19 @@ vi.mock('../../vault/vault-gate.js', async (importOriginal) => {
   return { ...actual, useVaultSecurity: vi.fn() };
 });
 
-/** Η εξαγωγή backup κατεβάζει το αρχείο στο browser· στα tests μένει στην μνήμη. */
+/** Η εξαγωγή backup/plaintext κατεβάζει το αρχείο στο browser· στα tests μένει στην μνήμη. */
 vi.mock('../../vault/backup-file.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../vault/backup-file.js')>();
-  return { ...actual, deliverEncryptedBackup: vi.fn() };
+  return { ...actual, deliverEncryptedBackup: vi.fn(), deliverPlaintextExport: vi.fn() };
 });
 
 import { useVaultSecurity } from '../../vault/vault-gate.js';
-import { deliverEncryptedBackup } from '../../vault/backup-file.js';
+import { deliverEncryptedBackup, deliverPlaintextExport } from '../../vault/backup-file.js';
 
 const KLEIDI_BACKUP = 'protestiko-kleidi-vault-123';
-const ARXIO_BACKUP = new File(['test'], 'backup.enc', { type: 'application/octet-stream' });
 
 /** Εργαλειο Vault για την πλευρά όπου η υπηρεσία είναι διαθέσιμη. */
-function ergaleio_vault(): VaultSecurityControls {
+function ergaleio_vault() {
   return {
     biometricEnabled: false,
     biometricAvailable: false,
@@ -39,11 +39,11 @@ function ergaleio_vault(): VaultSecurityControls {
     createEncryptedBackup: vi.fn().mockResolvedValue(new Blob(['test'])),
     restoreBackupFromFile: vi.fn().mockResolvedValue(undefined),
     lockVault: vi.fn(),
-  };
+  } satisfies VaultSecurityControls;
 }
 
 /** Αποδίδει την οθόνη μέσα σε periballon αποθήκης με ρυθμισμένη useVaultSecurity. */
-function apostrophe_rythisies(): { unmount: () => void } {
+function apostrophe_rythisies(): RenderResult {
   return render(
     me_periballon_test(
       <MemoryRouter>
@@ -56,7 +56,7 @@ function apostrophe_rythisies(): { unmount: () => void } {
 }
 
 /** Αποδίδει την οθόνη με ρητό periballon· για περιπτώσεις που η αποθήκη έχει προσαρμοσμένη τιμή. */
-function apostrophe_rythisies_me(periballon: Periballon): { unmount: () => void } {
+function apostrophe_rythisies_me(periballon: Periballon): RenderResult {
   return render(
     me_periballon_test(
       <MemoryRouter>
@@ -71,30 +71,15 @@ function apostrophe_rythisies_me(periballon: Periballon): { unmount: () => void 
 describe('Rythisies — κάλυψη κλάδων', () => {
   const vaultSecurity = vi.mocked(useVaultSecurity);
   const deliver = vi.mocked(deliverEncryptedBackup);
+  const deliverPlaintext = vi.mocked(deliverPlaintextExport);
 
   afterEach(() => {
     cleanup();
     vaultSecurity.mockReset();
     vaultSecurity.mockReturnValue(null);
     deliver.mockClear();
+    deliverPlaintext.mockClear();
   });
-
-  /** Κάνει το prompt αόρατο· χρειάζεται για τον κλάδο του cond-expr όταν δεν υπάρχει prompt. */
-  function kanei_prompt_aneftiko(): () => void {
-    const original = window.prompt;
-    Object.defineProperty(window, 'prompt', {
-      value: undefined,
-      configurable: true,
-      writable: true,
-    });
-    return () => {
-      Object.defineProperty(window, 'prompt', {
-        value: original,
-        configurable: true,
-        writable: true,
-      });
-    };
-  }
 
   it('αποδίδει την οθόνη στις προεπιλογές χωρίς vault', async () => {
     vaultSecurity.mockReturnValue(null);
@@ -159,8 +144,7 @@ describe('Rythisies — κάλυψη κλάδων', () => {
     result.unmount();
   });
 
-  it('ο κωδικός μεγαλύτερος των 12 χαρακτήρων δημιουργεί backup', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(KLEIDI_BACKUP);
+  it('ο κωδικός μεγαλύτερος των 12 χαρακτήρων δημιουργεί backup μέσω του modal', async () => {
     vaultSecurity.mockReturnValue(ergaleio_vault());
     const result = apostrophe_rythisies();
     await waitFor(
@@ -168,20 +152,18 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-backup-export'));
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-export').disabled).toBe(true), {
-      timeout: 1000,
-    });
+    await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
+    fireEvent.change(result.getByTestId('backup-passphrase-input'), { target: { value: KLEIDI_BACKUP } });
+    fireEvent.click(result.getByTestId('backup-passphrase-submit'));
     await waitFor(
       () => expect(result.getByText('Το αντίγραφο ασφαλείας εξήχθη επιτυχώς.')).not.toBeNull(),
       { timeout: 1000 }
     );
     expect(deliver).toHaveBeenCalledWith(expect.any(Blob), expect.stringContaining('DPS.guide'));
-    promptSpy.mockRestore();
     result.unmount();
   });
 
-  it('ο κωδικός μικρότερος των 12 χαρακτήρων κρατάει το μήνυμα', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('σύντομο');
+  it('ο κωδικός μικρότερος των 12 χαρακτήρων εμφανίζει σφάλμα στο modal', async () => {
     vaultSecurity.mockReturnValue(ergaleio_vault());
     const result = apostrophe_rythisies();
     await waitFor(
@@ -189,134 +171,57 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-backup-export'));
+    await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
+    fireEvent.change(result.getByTestId('backup-passphrase-input'), { target: { value: 'σύντομο' } });
+    fireEvent.click(result.getByTestId('backup-passphrase-submit'));
     await waitFor(
       () =>
         expect(result.getByText('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.')).not.toBeNull(),
       { timeout: 1000 }
     );
-    promptSpy.mockRestore();
     result.unmount();
   });
 
-  it('η εξαγωγή πετάει Error και μη Error', async () => {
+  it('η εξαγωγή πετάει Error και μη Error μέσω του modal', async () => {
     const fake = ergaleio_vault();
     fake.createEncryptedBackup.mockRejectedValue(new Error('Δεν γίνεται κρυπτογράφηση'));
     vaultSecurity.mockReturnValue(fake);
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(KLEIDI_BACKUP);
     const result = apostrophe_rythisies();
     await waitFor(
       () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-backup-export'));
+    await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
+    fireEvent.change(result.getByTestId('backup-passphrase-input'), { target: { value: KLEIDI_BACKUP } });
+    fireEvent.click(result.getByTestId('backup-passphrase-submit'));
     await waitFor(
       () => expect(result.getByText('Δεν γίνεται κρυπτογράφηση')).not.toBeNull(),
       { timeout: 1000 }
     );
 
-    // η ίδια αναφορά αντικειμένου· η αλλαγή διαβάζεται από τον χειριστή
     fake.createEncryptedBackup.mockRejectedValue('Όχι Error');
     fireEvent.click(result.getByTestId('rythisies-backup-export'));
+    await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
+    fireEvent.change(result.getByTestId('backup-passphrase-input'), { target: { value: KLEIDI_BACKUP } });
+    fireEvent.click(result.getByTestId('backup-passphrase-submit'));
     await waitFor(
       () => expect(result.getByText('Αποτυχία δημιουργίας αντιγράφου ασφαλείας.')).not.toBeNull(),
       { timeout: 1000 }
     );
-    promptSpy.mockRestore();
     result.unmount();
   });
 
-  it('η επαναφορά απαιτεί αρχείο', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(KLEIDI_BACKUP);
+  it('δεν εκθέτει καταστροφική επαναφορά στις Ρυθμίσεις ενεργού vault', async () => {
     vaultSecurity.mockReturnValue(ergaleio_vault());
     const result = apostrophe_rythisies();
     await waitFor(
       () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
       { timeout: 1000 }
     );
-    // το αρχείο δεν έχει επιλεγεί ακόμη· το κουμπί παραμένει ενεργό και η χειριστική συνάρτηση
-    // βγάζει το μήνυμα "Επιλέξτε πρώτα αρχείο"
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(
-      () =>
-        expect(result.getByText('Επιλέξτε πρώτα αρχείο αντιγράφου ασφαλείας (.enc).')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    promptSpy.mockRestore();
-    result.unmount();
-  });
-
-  it('η επαναφορά δεν ζητά κωδικό όταν λείπει το αρχείο', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(null);
-    vaultSecurity.mockReturnValue(ergaleio_vault());
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    // επιλέγει αρχείο
-    const input = result.getByTestId('rythisies-backup-file');
-    fireEvent.change(input, { target: { files: [ARXIO_BACKUP] } });
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-      timeout: 1000,
-    });
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(() => expect(promptSpy).toHaveBeenCalled(), { timeout: 1000 });
-    promptSpy.mockRestore();
-    result.unmount();
-  });
-
-  it('η επαναφορά με κωδικό και αρχείο πετυχαίνει', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(KLEIDI_BACKUP);
-    vaultSecurity.mockReturnValue(ergaleio_vault());
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const input = result.getByTestId('rythisies-backup-file');
-    fireEvent.change(input, { target: { files: [ARXIO_BACKUP] } });
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-      timeout: 1000,
-    });
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(
-      () => expect(result.getByText('Το αντίγραφο επαναφέρθηκε επιτυχώς.')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    promptSpy.mockRestore();
-    result.unmount();
-  });
-
-  it('η επαναφορά πετάει Error και μη Error', async () => {
-    const fake = ergaleio_vault();
-    vaultSecurity.mockReturnValue(fake);
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(KLEIDI_BACKUP);
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const input = result.getByTestId('rythisies-backup-file');
-    fireEvent.change(input, { target: { files: [ARXIO_BACKUP] } });
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-      timeout: 1000,
-    });
-    // το restore πετάει Error
-    fake.restoreBackupFromFile.mockRejectedValue(new Error('Δεν γίνεται επαναφορά'));
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(
-      () => expect(result.getByText('Δεν γίνεται επαναφορά')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-
-    // η ίδια αναφορά αντικειμένου· η αλλαγή διαβάζεται από τον χειριστή
-    fake.restoreBackupFromFile.mockRejectedValue('Όχι Error');
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(
-      () => expect(result.getByText('Αποτυχία επαναφοράς αντιγράφου ασφαλείας.')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    promptSpy.mockRestore();
+    expect(result.queryByTestId('rythisies-backup-restore')).toBeNull();
+    expect(result.queryByTestId('rythisies-backup-file')).toBeNull();
+    expect(result.getByTestId('rythisies-backup-restore-info').textContent).toContain('καθαρή εγκατάσταση');
     result.unmount();
   });
 
@@ -330,7 +235,7 @@ describe('Rythisies — κάλυψη κλάδων', () => {
     );
     fireEvent.click(result.getByTestId('rythisies-kleidoma-vault'));
     await waitFor(
-      () => expect((result.getByTestId('rythisies-kleidoma-vault') as HTMLElement).disabled).toBe(false),
+      () => expect((result.getByTestId('rythisies-kleidoma-vault') as HTMLButtonElement).disabled).toBe(false),
       { timeout: 1000 }
     );
     result.unmount();
@@ -421,7 +326,7 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
       { timeout: 1000 }
     );
-    const input = result.getByTestId('rythisies-gramma-base');
+    const input = result.getByTestId('rythisies-gramma-base') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'https://eclass.example.unipi.gr' } });
     await waitFor(
       () => expect(input.value).toBe('https://eclass.example.unipi.gr'),
@@ -445,26 +350,7 @@ describe('Rythisies — κάλυψη κλάδων', () => {
     result.unmount();
   });
 
-  it('η εξαγωγή περνάει κενό κωδικό και κλάδο cond-expr', async () => {
-    vaultSecurity.mockReturnValue(ergaleio_vault());
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const apogoi = kanei_prompt_aneftiko();
-    fireEvent.click(result.getByTestId('rythisies-backup-export'));
-    // δεν υπάρχει κωδικός· η λειτουργία δεν μπαίνει σε κατάσταση εκτέλεσης
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-backup-export').disabled).toBe(false),
-      { timeout: 1000 }
-    );
-    apogoi();
-    result.unmount();
-  });
-
-  it('η εξαγωγή περνάει μικρό κωδικό', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('123456');
+  it('η εξαγωγή ανοίγει modal και ακυρώνεται χωρίς εξαγωγή', async () => {
     vaultSecurity.mockReturnValue(ergaleio_vault());
     const result = apostrophe_rythisies();
     await waitFor(
@@ -472,29 +358,10 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-backup-export'));
-    await waitFor(
-      () =>
-        expect(result.getByText('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    promptSpy.mockRestore();
-    result.unmount();
-  });
-
-  it('η επαναφορά απαιτεί vault', async () => {
-    vaultSecurity.mockReturnValue(null);
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(KLEIDI_BACKUP);
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(
-      () => expect(result.getByText('Το vault δεν είναι διαθέσιμο.')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    promptSpy.mockRestore();
+    await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
+    fireEvent.click(result.getByText('Ακύρωση'));
+    await waitFor(() => expect(result.queryByTestId('backup-passphrase-input')).toBeNull(), { timeout: 1000 });
+    expect(deliver).not.toHaveBeenCalled();
     result.unmount();
   });
 
@@ -506,8 +373,9 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-export-logs'));
-    await waitFor(() => expect(deliver).toHaveBeenCalledTimes(1), { timeout: 1000 });
-    expect(deliver.mock.calls[0][1]).toBe('dps-telemetry-logs.json');
+    await waitFor(() => expect(deliverPlaintext).toHaveBeenCalledTimes(1), { timeout: 1000 });
+    expect(deliverPlaintext.mock.calls[0]?.[1]).toBe('dps-telemetry-logs.json');
+    expect(deliver).not.toHaveBeenCalled();
     result.unmount();
   });
 
@@ -517,7 +385,7 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
       { timeout: 1000 }
     );
-    const input = result.getByTestId('rythisies-gramma-base');
+    const input = result.getByTestId('rythisies-gramma-base') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'https://eclass.example.unipi.gr' } });
     await waitFor(
       () => expect(input.value).toBe('https://eclass.example.unipi.gr'),
@@ -572,77 +440,14 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('tilemetria-export-btn'));
-    await waitFor(() => expect(deliver).toHaveBeenCalledTimes(1), { timeout: 1000 });
-    expect(deliver.mock.calls[0][1]).toBe('dps-telemetry-logs.json');
+    await waitFor(() => expect(deliverPlaintext).toHaveBeenCalledTimes(1), { timeout: 1000 });
+    expect(deliverPlaintext.mock.calls[0]?.[1]).toBe('dps-telemetry-logs.json');
+    expect(deliver).not.toHaveBeenCalled();
     result.unmount();
   });
 
-  it('η επαναφορά περνάει μικρό κωδικό', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('123456');
-    vaultSecurity.mockReturnValue(ergaleio_vault());
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const input = result.getByTestId('rythisies-backup-file');
-    fireEvent.change(input, { target: { files: [ARXIO_BACKUP] } });
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-      timeout: 1000,
-    });
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(
-      () => expect(result.getByText('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    promptSpy.mockRestore();
-    result.unmount();
-  });
-
-  it('η επαναφορά περνάει κενό prompt και κλάδο cond-expr', async () => {
-    vaultSecurity.mockReturnValue(ergaleio_vault());
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const input = result.getByTestId('rythisies-backup-file');
-    fireEvent.change(input, { target: { files: [ARXIO_BACKUP] } });
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-      timeout: 1000,
-    });
-    const apogoi = kanei_prompt_aneftiko();
-    fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-    await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-      timeout: 1000,
-    });
-    apogoi();
-    result.unmount();
-  });
-
-  it('δέχεται αλλαγή εισόδου χωρίς αρχείο', async () => {
-    vaultSecurity.mockReturnValue(ergaleio_vault());
-    const result = apostrophe_rythisies();
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
-      { timeout: 1000 }
-    );
-    const input = result.getByTestId('rythisies-backup-file');
-    fireEvent.change(input, { target: { files: undefined } });
-    // δεν επιλέχθηκε αρχείο· το κουμπί επαναφοράς παραμένει απενεργοποιημένο
-    await waitFor(
-      () => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false),
-      { timeout: 1000 }
-    );
-    result.unmount();
-  });
-
-  describe('Passphrase Modal (αντικατάσταση window.prompt)', () => {
+  describe('Passphrase Modal (χωρίς window.prompt)', () => {
     it('εμφανίζει masked modal, toggles visibility, ελέγχει >= 12 χαρακτήρες και εξάγει backup', async () => {
-      // Σε κανονικό περιβάλλον χωρίς mock prompt
-      const originalPrompt = window.prompt;
-      // @ts-expect-error test native unmocked prompt
-      window.prompt = function nativePrompt() {};
       vaultSecurity.mockReturnValue(ergaleio_vault());
 
       const result = apostrophe_rythisies();
@@ -682,46 +487,6 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       });
       expect(deliver).toHaveBeenCalledWith(expect.any(Blob), expect.stringContaining('DPS.guide'));
 
-      window.prompt = originalPrompt;
-      result.unmount();
-    });
-
-    it('ακυρώνει το modal και υποστηρίζει modal επαναφοράς', async () => {
-      const originalPrompt = window.prompt;
-      // @ts-expect-error test native unmocked prompt
-      window.prompt = function nativePrompt() {};
-      const fake = ergaleio_vault();
-      vaultSecurity.mockReturnValue(fake);
-
-      const result = apostrophe_rythisies();
-      await waitFor(() => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(), { timeout: 1000 });
-
-      // Άνοιγμα modal και ακύρωση
-      fireEvent.click(result.getByTestId('rythisies-backup-export'));
-      await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
-      fireEvent.click(result.getByText('Ακύρωση'));
-      await waitFor(() => expect(result.queryByTestId('backup-passphrase-input')).toBeNull(), { timeout: 1000 });
-
-      // Επαναφορά μέσω modal
-      const fileInput = result.getByTestId('rythisies-backup-file');
-      fireEvent.change(fileInput, { target: { files: [ARXIO_BACKUP] } });
-      await waitFor(() => expect(result.getByTestId('rythisies-backup-restore').disabled).toBe(false), {
-        timeout: 1000,
-      });
-
-      fireEvent.click(result.getByTestId('rythisies-backup-restore'));
-      await waitFor(() => expect(result.getByTestId('backup-passphrase-input')).not.toBeNull(), { timeout: 1000 });
-
-      const passInput = result.getByTestId('backup-passphrase-input');
-      fireEvent.change(passInput, { target: { value: KLEIDI_BACKUP } });
-      fireEvent.click(result.getByTestId('backup-passphrase-submit'));
-
-      await waitFor(() => expect(result.queryByTestId('backup-passphrase-input')).toBeNull(), { timeout: 1000 });
-      await waitFor(() => expect(result.getByText('Το αντίγραφο επαναφέρθηκε επιτυχώς.')).not.toBeNull(), {
-        timeout: 1000,
-      });
-
-      window.prompt = originalPrompt;
       result.unmount();
     });
   });

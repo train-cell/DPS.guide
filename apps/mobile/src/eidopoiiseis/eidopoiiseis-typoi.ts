@@ -24,6 +24,14 @@ export interface EidopoiisiProgrammatismeni {
   readonly id: number;
 }
 
+/** Αίτημα προγραμματισμού μίας υπενθύμισης από το κοινό πρόγραμμα (D13). */
+export interface AitimaEidopoiisisPlanou {
+  readonly kleidiEnotitas: string;
+  readonly titlos: string;
+  readonly soma: string;
+  readonly otan: Date;
+}
+
 /** Η δομική πύλα της οθόνης — πρόσοψη πάνω στον `CapacitorEidopoiiseis` του adapter. */
 export interface EidopoiisiYpiresies {
   /** Ελέγχει την άδεια χωρίς να ρωτήσει τον χρήστη. */
@@ -36,6 +44,10 @@ export interface EidopoiisiYpiresies {
     leptaProeidopoisis: number,
     context?: { readonly courseTitle: string; readonly sectionTitle: string }
   ): Promise<Apotelesma<EidopoiisiProgrammatismeni>>;
+  /** Προγραμματίζει υπενθυμίσεις από το κοινό πρόγραμμα (αντικαθιστώντας παλιές, deduplicated - D13). */
+  programmatise_planou?(
+    eisodoi: readonly AitimaEidopoiisisPlanou[]
+  ): Promise<Apotelesma<EidopoiisiProgrammatismeni[]>>;
   /** Ακυρώνει όλες τις εκκρεμείς υπενθυμίσεις. */
   akiro_ol(): Promise<Apotelesma<void>>;
   /** Οι εκκρεμείς υπενθυμίσεις. */
@@ -48,6 +60,8 @@ export interface RytheseisEidopoiseon {
   readonly einaiEnergies: boolean;
   /** Πόσα λεπτά πριν την έναρξη της ενότητας θέλει υπενθύμιση ο χρήστης. */
   readonly leptaProeidopoisis: number;
+  /** Αν οι ειδοποιήσεις αποκρύπτουν ονόματα μαθημάτων/ενοτήτων (D13). */
+  readonly idiotikoiTitloi?: boolean;
 }
 
 /** Η επιτρεπόμενη λίστα λεπτών προειδοποίησης που προσφέρει η οθόνη. */

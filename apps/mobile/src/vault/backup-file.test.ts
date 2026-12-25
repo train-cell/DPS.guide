@@ -9,7 +9,7 @@ const filesystem = vi.hoisted(() => ({
   share: vi.fn(async () => undefined),
 }));
 
-const capacitor = vi.hoisted(() => ({ isNativePlatform: () => true }));
+const capacitor = vi.hoisted(() => ({ isNativePlatform: (): boolean => true }));
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: capacitor,

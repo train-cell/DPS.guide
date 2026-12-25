@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 /** Mock the Capacitor core so the native plugin path can be switched on/off. */
-const capacitor = vi.hoisted(() => ({ isNativePlatform: () => false }));
+const capacitor = vi.hoisted(() => ({ isNativePlatform: (): boolean => false }));
 vi.mock('@capacitor/core', () => ({ Capacitor: capacitor }));
 
 const plugin = vi.hoisted(() => ({
@@ -23,6 +23,7 @@ import {
   prosarmogi_plugin,
 } from './sindesi.js';
 import { dimiourgise_fake_eidopoiiseis_pugi } from '../../test-fixtures/fake-eidopoiiseis-pugi.js';
+import type { LocalNotificationsPlugin } from '@capacitor/local-notifications';
 import type { EidopoiiseisPugi } from '@dps/adapters-capacitor';
 import { CapacitorEidopoiiseis } from '@dps/adapters-capacitor';
 
@@ -142,12 +143,22 @@ describe('sindesi — native plugin (Capacitor)', () => {
 });
 
 describe('sindesi — browser πηγή ειδοποιήσεων', () => {
-  let NotificationClass: typeof Notification;
+  interface FakeNotificationCtor {
+    permission: NotificationPermission | 'prompt';
+    requestPermission: () => Promise<NotificationPermission | 'prompt'>;
+    new (title: string, options?: { body?: string; tag?: string }): {
+      readonly title: string;
+      readonly options?: { body?: string; tag?: string } | undefined;
+    };
+  }
+  let NotificationClass: FakeNotificationCtor;
   beforeEach(() => {
     capacitor.isNativePlatform = () => false;
-    NotificationClass = class implements globalThis.Notification {
-      static permission = 'granted';
-      static async requestPermission() { return 'prompt'; }
+    NotificationClass = class {
+      static permission: NotificationPermission | 'prompt' = 'granted';
+      static async requestPermission(): Promise<NotificationPermission | 'prompt'> {
+        return 'prompt';
+      }
       constructor(public title: string, public options?: { body?: string; tag?: string }) {}
     };
     const original = globalThis.Notification;

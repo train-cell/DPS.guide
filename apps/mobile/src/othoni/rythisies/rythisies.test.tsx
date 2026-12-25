@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import Rythisies, { pare_editable_rytheseis } from './rythisies.js';
 import { proedapes_rytheseis } from '../../apothiki/index.js';
+import { YFOS_EXIGISIS_PROEPILOGI } from '@dps/ai';
 
 const ORISTO = dirname(fileURLToPath(import.meta.url));
 const ARXIKOS = readFileSync(join(ORISTO, 'rythisies.tsx'), 'utf8');
@@ -21,8 +22,7 @@ const APOTELEMATA = [
   'rythisies-eidopoiseis-othoni',
   'rythisies-kleidoma-vault',
   'rythisies-backup-export',
-  'rythisies-backup-restore',
-  'rythisies-backup-file',
+  'rythisies-backup-restore-info',
   'rythisies-export-logs',
 ] as const;
 
@@ -87,6 +87,7 @@ describe('Rythisies — τιμές από την αποθήκευση, όχι ha
       arxiExetastikis: '2027-01-11',
       templateLepton: [{ imera: 1, lepta: 60 }],
       overridesLepton: [{ imerominia: '2027-01-09', lepta: 45 }],
+      yfos_exigisis: YFOS_EXIGISIS_PROEPILOGI,
     });
     expect(pare).toEqual({
       baseUrl: 'https://eclass.example.unipi.gr',
@@ -117,11 +118,12 @@ describe('Rythisies — επεξεργασία και αποθήκευση', () 
     expect(ARXIKOS).toMatch(/await apothiki\.allaxe_rytheseis/);
   });
 
-  it('η οθόνη έχει επεξεργάσιμα πεδία κειμένου, επιλογέα αρχείου και κουμπί αποθήκευσης', () => {
+  it('η οθόνη έχει επεξεργάσιμο πεδίο διεύθυνσης και κουμπί αποθήκευσης χωρίς καταστροφικό restore input', () => {
     const html = apostrophes_rythisi();
-    expect((html.match(/<input/g) ?? []).length).toBe(2);
+    expect((html.match(/<input/g) ?? []).length).toBe(1);
     expect(html).toContain('rythisies-apothekeysto');
-    expect(html).toContain('rythisies-backup-file');
+    expect(html).not.toContain('rythisies-backup-file');
+    expect(html).not.toContain('rythisies-backup-restore"');
     expect(ARXIKOS).toContain('onSubmit={ypostiripse}');
   });
 
@@ -132,8 +134,6 @@ describe('Rythisies — επεξεργασία και αποθήκευση', () 
     expect(html).toContain('aria-label="Τοπικές ειδοποιήσεις"');
     expect(html).toContain('aria-label="Αποθήκευση ρυθμίσεων"');
     expect(html).toContain('aria-label="Εξαγωγή Αντιγράφου Ασφαλείας"');
-    expect(html).toContain('aria-label="Επαναφορά Αντιγράφου Ασφαλείας"');
-    expect(html).toContain('aria-label="Αρχείο επαναφοράς backup"');
   });
 
   it('οι ειδοποιήσεις είναι role=switch, όχι γυμνό checkbox', () => {
@@ -208,15 +208,15 @@ describe('Rythisies — περιορισμοί κώδικα', () => {
     expect(ARXIKOS).toContain('lockVault()');
   });
 
-  it('περιλαμβάνει εργαλεία εξαγωγής και επαναφοράς κρυπτογραφημένου backup (.enc)', () => {
+  it('περιλαμβάνει εργαλεία εξαγωγής κρυπτογραφημένου backup (.enc) και ενημέρωση για επαναφορά σε καθαρή εγκατάσταση', () => {
     const html = apostrophes_rythisi();
     expect(html).toContain('data-testid="rythisies-backup-export"');
-    expect(html).toContain('data-testid="rythisies-backup-restore"');
-    expect(html).toContain('data-testid="rythisies-backup-file"');
+    expect(html).toContain('data-testid="rythisies-backup-restore-info"');
     expect(html).toContain('Εξαγωγή Backup (.enc)');
-    expect(html).toContain('Επαναφορά Backup');
+    expect(html).toContain('καθαρή εγκατάσταση');
     expect(ARXIKOS).toContain('createEncryptedBackup');
-    expect(ARXIKOS).toContain('restoreBackupFromFile');
+    expect(ARXIKOS).not.toContain('restoreBackupFromFile');
+    expect(ARXIKOS).not.toContain('hasPromptMockOrDisabled');
     expect(ARXIKOS).toContain('deliverEncryptedBackup');
   });
 });

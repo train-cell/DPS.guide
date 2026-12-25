@@ -2,11 +2,12 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import type { Apotelesma, LlmPyli, PliroforiaParoxou } from '@dps/core';
+import type { Apotelesma, LlmPyli } from '@dps/core';
+import type { PliroforiaParoxou } from './rythisies-ai.js';
 import { ok, apotyxia } from '@dps/core';
 import { Capacitor } from '@capacitor/core';
 import { ftiaxe_gemini_llm, ftiaxe_ollama_llm } from '@dps/ai';
-import { ParoxosPeriballontos } from '../../periballon/provolos.js';
+import type { IdParoxouAi } from '../../ypiresies/ai-providers.js';
 import type { Periballon } from '../../periballon/periballon.js';
 import { ParoxeApothekisis } from '../../apothiki/aperixirto.js';
 import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-periballon.js';
@@ -86,7 +87,7 @@ const isNativeMock = vi.mocked(Capacitor.isNativePlatform);
 
 const KLEIDI_BACKUP = 'protestiko-kleidi-vault-123';
 
-function ergaleio_vault(overrides: Partial<VaultSecurityControls> = {}): VaultSecurityControls {
+function ergaleio_vault(overrides: Partial<VaultSecurityControls> = {}) {
   return {
     biometricEnabled: false,
     biometricAvailable: false,
@@ -96,7 +97,7 @@ function ergaleio_vault(overrides: Partial<VaultSecurityControls> = {}): VaultSe
     restoreBackupFromFile: vi.fn().mockResolvedValue(undefined),
     lockVault: vi.fn().mockResolvedValue(undefined),
     ...overrides,
-  };
+  } satisfies VaultSecurityControls;
 }
 
 let geminiApotelesma: Apotelesma<string> = ok('ping');
@@ -105,7 +106,7 @@ function kanonikes_timies(rytheseis: Record<string, unknown> = {}, onomaParoxou?
   const provider = onomaParoxou ?? (rytheseis.paroxosLlm as string) ?? 'gemini';
   vaultSecurityMock.mockReturnValue(null);
   isNativeMock.mockReturnValue(false);
-  entopiseMock.mockReturnValue(provider);
+  entopiseMock.mockReturnValue(provider as IdParoxouAi);
   paroxoi.list = [
     {
       id: 'gemini',
@@ -190,9 +191,11 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     kanonikes_timies({ onomaMontelou: 'llama3.2', paroxosLlm: 'ollama' });
     const result = apostrophe_rythisies();
     await perimene_apotelesma(result);
-    expect(result.getByTestId('paroxos-ollama').getAttribute('aria-pressed')).toBe('true');
-    expect(result.getByTestId('paroxos-gemini').getAttribute('aria-pressed')).toBe('false');
-    expect(result.getByTestId('ai-ollama-model-id')).not.toBeNull();
+    await waitFor(() => {
+      expect(result.getByTestId('paroxos-ollama').getAttribute('aria-pressed')).toBe('true');
+      expect(result.getByTestId('paroxos-gemini').getAttribute('aria-pressed')).toBe('false');
+      expect(result.getByTestId('ai-ollama-model-id')).not.toBeNull();
+    }, { timeout: 2000 });
     result.unmount();
   });
 
@@ -201,8 +204,10 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     isNativeMock.mockReturnValue(true);
     const result = apostrophe_rythisies();
     await perimene_apotelesma(result);
-    expect(result.getByTestId('paroxos-gemini').getAttribute('aria-pressed')).toBe('true');
-    expect(result.getByTestId('ai-montelo-select')).not.toBeNull();
+    await waitFor(() => {
+      expect(result.getByTestId('paroxos-gemini').getAttribute('aria-pressed')).toBe('true');
+      expect(result.getByTestId('ai-montelo-select')).not.toBeNull();
+    }, { timeout: 2000 });
     result.unmount();
   });
 
@@ -294,6 +299,9 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       async parage_keimeno(): Promise<Apotelesma<string>> {
         throw new Error('Δίκτυο');
       },
+      async parage_json<T>(): Promise<Apotelesma<T>> {
+        throw new Error('Δίκτυο');
+      },
     }));
     geminiApotelesma = ok('ping');
     fireEvent.click(result.getByTestId('ai-dokimi-syndesis'));
@@ -317,6 +325,9 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       montelo: 'llama3.2',
       async parage_keimeno(): Promise<Apotelesma<string>> {
         return ok('ping ok');
+      },
+      async parage_json<T>(): Promise<Apotelesma<T>> {
+        return ok('ping ok') as unknown as Apotelesma<T>;
       },
     }));
     geminiApotelesma = ok('ping');
@@ -470,12 +481,12 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     expect(deliverMock).toHaveBeenCalled();
     // σφάλμα Error και μη Error
     const fake = ergaleio_vault();
-    fake.createEncryptedBackup.mockRejectedValue(new Error('Δεν γίνεται κρυπτογράφηση'));
+    vi.mocked(fake.createEncryptedBackup).mockRejectedValue(new Error('Δεν γίνεται κρυπτογράφηση'));
     vaultSecurityMock.mockReturnValue(fake);
     fireEvent.change(input, { target: { value: KLEIDI_BACKUP } });
     fireEvent.click(result.getByText('Εξαγωγή encrypted backup'));
     await waitFor(() => expect(result.getByText('Δεν γίνεται κρυπτογράφηση')).not.toBeNull(), { timeout: 1000 });
-    fake.createEncryptedBackup.mockRejectedValue('Όχι Error');
+    vi.mocked(fake.createEncryptedBackup).mockRejectedValue('Όχι Error');
     fireEvent.change(input, { target: { value: KLEIDI_BACKUP } });
     fireEvent.click(result.getByText('Εξαγωγή encrypted backup'));
     await waitFor(

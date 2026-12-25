@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dps-guide-shell-v1';
+const CACHE_NAME = 'dps-guide-shell-v2';
 const SHELL_URL = new URL('./', self.registration.scope).href;
 async function cacheShellResponse(response) {
   if (!response || !response.ok) return;
@@ -26,6 +26,15 @@ self.addEventListener('install', (event) => {
         '/icon-512.png',
         '/apple-touch-icon.png',
       ]);
+      // Προαιρετικό precache του τοπικού PDF worker για άμεση offline εξαγωγή (D05/D14)
+      try {
+        const pdfWorkerResp = await fetch('/pdf/pdf-extract.worker.mjs');
+        if (pdfWorkerResp && pdfWorkerResp.ok) {
+          await cache.put('/pdf/pdf-extract.worker.mjs', pdfWorkerResp);
+        }
+      } catch {
+        // Αγνοείται αν δεν έχει γίνει ακόμη stage σε dev περιβάλλον
+      }
     }
     finally { await self.skipWaiting(); }
   })());
@@ -58,7 +67,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/ocr/') || url.pathname === '/manifest.webmanifest' || ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].includes(url.pathname)) {
+  if (
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/ocr/') ||
+    url.pathname.startsWith('/pdf/') ||
+    url.pathname === '/manifest.webmanifest' ||
+    ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].includes(url.pathname)
+  ) {
     event.respondWith((async () => {
       const cached = await caches.match(request);
       if (cached) return cached;

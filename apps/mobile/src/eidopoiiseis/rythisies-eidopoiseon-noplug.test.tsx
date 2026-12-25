@@ -4,7 +4,7 @@ import { cleanup, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { OraEidopoiseonProps } from './ora-eidopoiseon.js';
 import RythisiesEidopoiseon from './rythisies-eidopoiseon.js';
-import type { KatastasiSfalmatos } from '../kathstasi/index.js';
+import { sfalma } from '../kathstasi/index.js';
 
 /** Κρατάει τα props που δέχεται το παρουσιαστικό. */
 const captured: Record<string, unknown> = {};
@@ -30,7 +30,7 @@ describe('RythisiesEidopoiseon — guards χωρίς πύλα', () => {
     const { container } = render(
       <MemoryRouter>
         <RythisiesEidopoiseon
-          arxikiKatastasi={{ katastasi: 'sfalma', sfalma: { kodikos: 'X', minima: 'σφάλμα' } } as KatastasiSfalmatos}
+          arxikiKatastasi={sfalma({ kodikos: 'AGNOSTO', minima: 'σφάλμα' })}
         />
       </MemoryRouter>
     );

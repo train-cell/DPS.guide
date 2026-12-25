@@ -324,7 +324,7 @@ describe('RythisiesEidopoiseon — δοχείο με πύλα (RTL)', () => {
     const pugi: EidopoiisiYpiresies = {
       zitise_adia: async () => ({ ok: true, timi: 'granted' }),
       zitisi_adias: async () => ({ ok: true, timi: 'granted' }),
-      programmatise_dokimi: async () => ({ ok: true, timi: undefined }),
+      programmatise_dokimi: async () => ({ ok: true, timi: proedri('dps-dokimi', 1) }),
       akiro_ol: async () => ({ ok: true, timi: undefined }),
       lista: async () => ({ ok: true, timi: [proedri('en-1', 1)] }),
     };
@@ -357,7 +357,7 @@ describe('RythisiesEidopoiseon — δοχείο με πύλα (RTL)', () => {
     const pugi: EidopoiisiYpiresies = {
       zitise_adia: async () => ({ ok: true, timi: 'granted' }),
       zitisi_adias: async () => ({ ok: true, timi: 'granted' }),
-      programmatise_dokimi: async () => ({ ok: true, timi: undefined }),
+      programmatise_dokimi: async () => ({ ok: true, timi: proedri('dps-dokimi', 1) }),
       akiro_ol: async () => ({ ok: true, timi: undefined }),
       lista: async () => ({ ok: true, timi: [] }),
     };
@@ -375,7 +375,7 @@ describe('RythisiesEidopoiseon — δοχείο με πύλα (RTL)', () => {
     const pugi: EidopoiisiYpiresies = {
       zitise_adia: async () => ({ ok: true, timi: 'granted' }),
       zitisi_adias: async () => ({ ok: true, timi: 'granted' }),
-      programmatise_dokimi: async () => ({ ok: true, timi: undefined }),
+      programmatise_dokimi: async () => ({ ok: true, timi: proedri('dps-dokimi', 1) }),
       akiro_ol: async () => ({ ok: true, timi: undefined }),
       lista: async () => ({ ok: true, timi: [] }),
     };
@@ -393,7 +393,7 @@ describe('RythisiesEidopoiseon — δοχείο με πύλα (RTL)', () => {
     const pugi: EidopoiisiYpiresies = {
       zitise_adia: async () => ({ ok: true, timi: 'granted' }),
       zitisi_adias: async () => ({ ok: true, timi: 'granted' }),
-      programmatise_dokimi: async () => ({ ok: true, timi: undefined }),
+      programmatise_dokimi: async () => ({ ok: true, timi: proedri('dps-dokimi', 1) }),
       akiro_ol: async () => ({ ok: true, timi: undefined }),
       lista: async () => ({ ok: false, sfalma: { kodikos: 'MI_EGKYRO_SXIMA', minima: 'x' } }),
     };
@@ -426,7 +426,7 @@ describe('RythisiesEidopoiseon — δοχείο με πύλα (RTL)', () => {
     const pugi: EidopoiisiYpiresies = {
       zitise_adia: async () => ({ ok: true, timi: 'granted' }),
       zitisi_adias: async () => ({ ok: true, timi: 'granted' }),
-      programmatise_dokimi: async () => ({ ok: true, timi: undefined }),
+      programmatise_dokimi: async () => ({ ok: true, timi: proedri('dps-dokimi', 1) }),
       akiro_ol: async () => ({ ok: true, timi: undefined }),
       lista: async () => ({ ok: true, timi: [] }),
     };

@@ -135,6 +135,36 @@ export function FwnitikiKarta({
           <span>{einaiSeAkroasi ? 'Διακοπή Ακρόασης' : 'Εκφώνηση Απάντησης'}</span>
         </button>
 
+        <p className="karta-ypokeimeno" data-testid="fwnitiki-plhroforia-ypiresias">
+          Η φωνητική αναγνώριση χρησιμοποιεί την υπηρεσία ομιλίας του browser ή του λειτουργικού συστήματος (π.χ. Apple/Google). Η γραπτή απάντηση παραμένει 100% τοπική στη συσκευή σου.
+        </p>
+
+        <form
+          className="odoni-xeiris"
+          onSubmit={(e) => {
+            e.preventDefault();
+            diaxeirisiAxiologisis(apantisi);
+          }}
+        >
+          <input
+            type="text"
+            className="proedri-travla-gramma"
+            data-testid="fwnitiki-grapto-input"
+            aria-label="Γραπτή απάντηση (εναλλακτική χωρίς μικρόφωνο)"
+            placeholder="Ή πληκτρολόγησε την απάντησή σου εδώ…"
+            value={apantisi}
+            onChange={(e) => setApantisi(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="pilegma pilegma-entono"
+            data-testid="fwnitiki-grapto-ypovoli"
+            disabled={apantisi.trim() === ''}
+          >
+            Έλεγχος γραπτής απάντησης
+          </button>
+        </form>
+
         <div
           className="fwnitiki-katastasi-plaisio"
           data-testid="fwnitiki-katastasi"

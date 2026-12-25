@@ -252,13 +252,24 @@ export default function RythisiesAi() {
     }
 
     const exeiKleidi = paroxosId === 'gemini' && (exeiNeoKleidi || exeiVaultKleidi);
-    await apothiki.allaxe_rytheseis({
-      ...apothiki.rytheseis,
-      onomaMontelou: epilegmenoMontelo.trim(),
-      paroxosLlm: paroxosId,
-      exeiKleidiLlm: exeiKleidi,
-      urlOllama,
-    });
+    try {
+      await apothiki.allaxe_rytheseis({
+        ...apothiki.rytheseis,
+        onomaMontelou: epilegmenoMontelo.trim(),
+        paroxosLlm: paroxosId,
+        exeiKleidiLlm: exeiKleidi,
+        urlOllama,
+      });
+    } catch (sfalmaWrite) {
+      setDokimiApotelesma({
+        epitixia: false,
+        minima:
+          sfalmaWrite instanceof Error
+            ? sfalmaWrite.message
+            : 'Η αποθήκευση των ρυθμίσεων AI απέτυχε.',
+      });
+      return;
+    }
 
     setApothikefthike(true);
     navigate('/rythisies');

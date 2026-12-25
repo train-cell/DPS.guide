@@ -99,7 +99,7 @@ describe('RythisiesAi — επιλογές παρόχων και μοντέλω�
     expect(entopise_paroxo_montelou('llama3.2')).toBe('ollama');
     expect(entopise_paroxo_montelou('mistral')).toBe('ollama');
     expect(entopise_paroxo_montelou('qwen2.5')).toBe('ollama');
-    expect(entopise_paroxo_montelou('agnosto')).toBe('gemini');
+    expect(entopise_paroxo_montelou('agnosto')).toBe('ollama');
     expect(entopise_paroxo_montelou('lab/custom-chat:latest', 'ollama')).toBe('ollama');
   });
 

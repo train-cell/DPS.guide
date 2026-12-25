@@ -20,6 +20,7 @@ import type {
   KatastasiAdieasGRAMMAT,
 } from '@dps/adapters-capacitor';
 import { apotyxia, ok } from '@dps/core';
+import type { RologiPyli } from '@dps/core';
 import type { EidopoiisiYpiresies } from './eidopoiiseis-typoi.js';
 
 /** Προσαρμογή του Capacitor plugin στη δομική πύλα EidopoiiseisPugi. */
@@ -41,10 +42,13 @@ export function prosarmogi_plugin(plugin: LocalNotificationsPlugin): Eidopoiisei
   };
 }
 
-/** Real browser Notification API scheduler. Timers live only while this page remains active. */
+const BROWSER_EKKREMEIS = new Map<number, EidopoiisiGRAMMAT>();
+const BROWSER_TIMERS = new Map<number, ReturnType<typeof setTimeout>>();
+
+/** Real browser Notification API scheduler sharing singleton timer state across screens (D13). */
 export function dimiourgise_browser_pugi(): EidopoiiseisPugi {
-  const ekkremeis = new Map<number, EidopoiisiGRAMMAT>();
-  const timers = new Map<number, ReturnType<typeof setTimeout>>();
+  const ekkremeis = BROWSER_EKKREMEIS;
+  const timers = BROWSER_TIMERS;
   const MAX_TIMER_MS = 2_147_000_000;
 
   function permission(): KatastasiAdieasGRAMMAT['display'] {
@@ -115,7 +119,8 @@ export function dimiourgise_browser_pugi(): EidopoiiseisPugi {
  * Δέχεται προαιρετικά πηγή plugin για ευκολία σε δοκιμές/mocks.
  */
 export function dimiourgise_ypiresies_eidopoiseon(
-  pugiEisodou?: EidopoiiseisPugi
+  pugiEisodou?: EidopoiiseisPugi,
+  rologi?: RologiPyli,
 ): EidopoiisiYpiresies {
   const nativePluginAvailable = typeof LocalNotifications !== 'undefined' &&
     LocalNotifications !== null && typeof LocalNotifications.checkPermissions === 'function';
@@ -125,7 +130,7 @@ export function dimiourgise_ypiresies_eidopoiseon(
       : dimiourgise_browser_pugi()
   );
 
-  const adapter = new CapacitorEidopoiiseis(pugi);
+  const adapter = new CapacitorEidopoiiseis(pugi, rologi);
 
   return {
     zitise_adia: () => adapter.zitise_adia(),
@@ -150,6 +155,18 @@ export function dimiourgise_ypiresies_eidopoiseon(
         return apotyxia('MI_EGKYRO_SXIMA', 'Δεν επιστράφηκε προγραμματισμένη ειδοποίηση');
       }
       return ok(proti);
+    },
+    programmatise_planou: async (eisodoi) => {
+      const akirosi = await adapter.akiro_ol();
+      if (!akirosi.ok) return akirosi;
+      if (eisodoi.length === 0) return ok([]);
+      const seen = new Set<string>();
+      const monadikes = eisodoi.filter((item) => {
+        if (seen.has(item.kleidiEnotitas)) return false;
+        seen.add(item.kleidiEnotitas);
+        return true;
+      });
+      return adapter.programmatise(monadikes);
     },
     akiro_ol: () => adapter.akiro_ol(),
     lista: () => adapter.lista_programmatismenon(),

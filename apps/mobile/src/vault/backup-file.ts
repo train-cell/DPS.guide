@@ -35,9 +35,29 @@ async function writeBlobToPrivateCache(blob: Blob, path: string): Promise<void> 
   }
 }
 
-/** Downloads on desktop browsers or opens the native share sheet from the app-private cache. */
+/** Downloads/shares an encrypted vault backup (.dpsbackup / .enc). */
 export async function deliverEncryptedBackup(blob: Blob, onomaArxeiou?: string): Promise<void> {
-  const filename = onomaArxeiou ?? backupName();
+  return deliverFile(blob, onomaArxeiou ?? backupName(), 'Κρυπτογραφημένο backup DPS.guide', 'Αποθήκευση encrypted backup');
+}
+
+/**
+ * Downloads/shares an UNENCRYPTED plaintext export (e.g. .ics calendar or diagnostic JSON logs)
+ * with accurate non-encrypted labels (D14).
+ */
+export async function deliverPlaintextExport(
+  blob: Blob,
+  onomaArxeiou: string,
+  titlos = 'Εξαγωγή μη κρυπτογραφημένου αρχείου DPS.guide',
+): Promise<void> {
+  return deliverFile(blob, onomaArxeiou, titlos, 'Εξαγωγή μη κρυπτογραφημένου αρχείου');
+}
+
+async function deliverFile(
+  blob: Blob,
+  filename: string,
+  title: string,
+  dialogTitle: string,
+): Promise<void> {
   if (!Capacitor.isNativePlatform()) {
     let url = '';
     try {
@@ -68,8 +88,8 @@ export async function deliverEncryptedBackup(blob: Blob, onomaArxeiou?: string):
     await writeBlobToPrivateCache(blob, path);
     const file = await Filesystem.getUri({ path, directory: Directory.Cache });
     await Share.share({
-      title: 'Κρυπτογραφημένο backup DPS.guide',
-      dialogTitle: 'Αποθήκευση encrypted backup',
+      title,
+      dialogTitle,
       files: [file.uri],
     });
   } finally {

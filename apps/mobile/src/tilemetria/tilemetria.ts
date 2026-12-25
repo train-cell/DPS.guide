@@ -17,8 +17,24 @@ export interface TilemetriaEggrafi {
 /** Μέγιστος αριθμός καταγεγραμμένων συμβάντων στη μνήμη πριν την κυκλική αντικατάσταση. */
 export const MEGISTO_ORIO_EGGRAFON = 500;
 
-/** Μοτίβα κλειδιών που θεωρούνται ευαίσθητα και πρέπει να γίνονται redact. */
-const EYAISTHITA_MOTIVA = /password|kodikos|token|secret|key|auth|pass|bearer|credential/i;
+/** Μοτίβα κλειδιών που θεωρούνται ευαίσθητα ή περιέχουν PII/υλικό μαθήματος και πρέπει να γίνονται redact (D14). */
+const EYAISTHITA_MOTIVA =
+  /password|kodikos|token|secret|key|auth|pass|bearer|credential|cookie|email|user|username|onoma_?xristi|prompt|keimeno|body|content|headers|kefalides|jwt|session/i;
+
+/** Αφαιρεί query strings, fragments, API keys, JWTs, emails και ενσωματωμένα μυστικά από ελεύθερα κείμενα/URLs (D14). */
+export function scrub_keimeno_log(keimeno: string): string {
+  return keimeno
+    .replace(/(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>)]*/gi, '$1?[REDACTED_QUERY]')
+    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, '$1[REDACTED]')
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[REDACTED]')
+    .replace(/\bsk-[0-9A-Za-z_-]{16,}\b/g, '[REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[REDACTED_EMAIL]')
+    .replace(
+      /\b(password|kodikos|wstoken|token|api[_-]?key|secret|pass|ticket|code)\s*[:=]\s*[^\s&"',;)}\]]+/gi,
+      '$1=[REDACTED]',
+    );
+}
 
 let eggrafes: TilemetriaEggrafi[] = [];
 let metritisId = 0;
@@ -37,6 +53,9 @@ export function eggrafi_akroati_tilemetrias(akroatis: TilemetriaAkroatis): () =>
 
 /** Αφαιρεί ευαίσθητες πληροφορίες από αντικείμενα πριν την καταγραφή στα logs. */
 export function scrub_eyaisthita_dedomena(dedomena: unknown): unknown {
+  if (typeof dedomena === 'string') {
+    return scrub_keimeno_log(dedomena);
+  }
   if (dedomena === null || typeof dedomena !== 'object') {
     return dedomena;
   }
@@ -49,6 +68,8 @@ export function scrub_eyaisthita_dedomena(dedomena: unknown): unknown {
   for (const [kleidi, timi] of Object.entries(dedomena as Record<string, unknown>)) {
     if (EYAISTHITA_MOTIVA.test(kleidi)) {
       katharismeno[kleidi] = '[REDACTED]';
+    } else if (typeof timi === 'string') {
+      katharismeno[kleidi] = scrub_keimeno_log(timi);
     } else if (typeof timi === 'object' && timi !== null) {
       katharismeno[kleidi] = scrub_eyaisthita_dedomena(timi);
     } else {
@@ -74,7 +95,7 @@ export function katagrapse_tilemetria(
     id: `log-${metritisId}-${Date.now()}`,
     timestamp: new Date().toISOString(),
     epipedo,
-    minima,
+    minima: scrub_keimeno_log(minima),
     metadedomena: katharaMetadedomena ? Object.freeze(katharaMetadedomena) : undefined,
     diarkeiaMs,
   };
