@@ -512,6 +512,54 @@ describe('anakateuthinsi (με ψεύτικο εκδότη)', () => {
     expect(ekdotis.kliseis()).toBe(0);
   });
 
+  it('cookie που ανανεώθηκε σε redirect αντικαθιστά το παλιό του καλούντα, χωρίς διπλή τιμή', async () => {
+    const ekdotis = dimiourgise_ekdoti([
+      dimiourgise_apantisi(302, {
+        url: 'https://lms.example/ena',
+        thesi: '/dyo',
+        set_cookie: ['PHPSESSID=neo; Path=/'],
+      }),
+      dimiourgise_apantisi(200, { url: 'https://lms.example/dyo' }),
+    ]);
+
+    await anakateuthinsi(
+      dimiourgise_basika({ url: 'https://lms.example/ena', kefalides: { Cookie: 'PHPSESSID=palio; lang=el' } }),
+      ekdotis.ekdotis,
+      new CookieJar()
+    );
+
+    expect(ekdotis.kliseis()).toBe(2);
+    expect(ekdotis.teleftaio()?.kefalides).toEqual({ Cookie: 'PHPSESSID=neo; lang=el' });
+  });
+
+  it('τα Set-Cookie ξένου τελικού origin δεν επιστρέφονται στον καλούντα ως cookies του αρχικού', async () => {
+    const ekdotis = dimiourgise_ekdoti([
+      dimiourgise_apantisi(302, {
+        url: 'https://lms.example/ena',
+        thesi: 'https://allo.example/dyo',
+        set_cookie: ['diko=1; Path=/'],
+      }),
+      dimiourgise_apantisi(200, {
+        url: 'https://allo.example/dyo',
+        set_cookie: ['PHPSESSID=kseno; Path=/'],
+      }),
+    ]);
+    const zakari = new CookieJar();
+
+    const apotelesma = await anakateuthinsi(
+      dimiourgise_basika({ url: 'https://lms.example/ena' }),
+      ekdotis.ekdotis,
+      zakari
+    );
+
+    expect(apotelesma.ok).toBe(true);
+    if (!apotelesma.ok) throw new Error('απέτυχε');
+    // Ο καλών (CookieDiaxeiristis) δεν ξέρει από origins: ό,τι πάρει, το στέλνει στο LMS.
+    expect(apotelesma.timi.kefalides['set-cookie']).toBe('diko=1; Path=/');
+    expect(zakari.pare('PHPSESSID', 'allo.example')?.timi).toBe('kseno');
+    expect(zakari.pare('PHPSESSID', 'lms.example')).toBeUndefined();
+  });
+
   it('διατηρεί πολλαπλά Set-Cookie (κόμμα στο Expires) σε ανακατεύθυνση', async () => {
     const me_expires = 'enas=1; Expires=Fri, 31 Dec 2099 23:59:59 GMT; Path=/';
     const ekdotis = dimiourgise_ekdoti([

@@ -168,7 +168,11 @@ describe('odigos (lazy, βήμα 8)', () => {
       selida(2, 'το δέντρο έχει ρίζα και παιδιά', ftiaxe_arxeio_id(KODIKOS, DIADROMI)),
     ]);
     await these_perigramma_kai_xartis(apothiki, arxeio);
-    llm.orise({ markdown: ftiaxe_odigo_md(arxeio.id), parapompes: [] });
+    // Χωρίς το πραγματικό κείμενο της πηγής στο prompt, το fixture δεν σερβίρεται.
+    llm.orise({ markdown: ftiaxe_odigo_md(arxeio.id), parapompes: [] }, [
+      arxeio.id,
+      'μια λίστα είναι μια ακολουθία στοιχείων',
+    ]);
     return arxeio;
   }
 

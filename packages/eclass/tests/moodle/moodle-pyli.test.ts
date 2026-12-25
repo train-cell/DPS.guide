@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Apotelesma, HttpAitima, HttpApantisi, HttpPyli } from '@dps/core';
-import { ok, apotyxia } from '@dps/core';
+import { EPITREPOMENES_EPEKTASEIS, ok, apotyxia } from '@dps/core';
 import { CookieDiaxeiristis } from '../../src/auth/cookie-diaxeiristis.js';
 import { MoodlePyli } from '../../src/moodle/moodle-pyli.js';
 
@@ -482,6 +482,10 @@ describe('MoodlePyli', () => {
                     { type: 'resource', fileurl: `${BASE}/pluginfile.php/5/file.pdf`, filename: 'file.pdf' },
                     { type: 'file', fileurl: `${BASE}/pluginfile.php/6/fileb.pdf`, filename: 'fileb.pdf' },
                     { type: 'file', fileurl: `${BASE}/pluginfile.php/7/noext`, filename: 'noext' },
+                    { type: 'file', fileurl: `${BASE}/pluginfile.php/8/palio.ppt`, filename: 'palio.ppt' },
+                    { type: 'file', fileurl: `${BASE}/pluginfile.php/9/ylh.zip`, filename: 'ylh.zip' },
+                    { type: 'file', fileurl: `${BASE}/pluginfile.php/10/readme.md`, filename: 'readme.md' },
+                    { type: 'file', fileurl: `${BASE}/pluginfile.php/11/keimeno.odt`, filename: 'keimeno.odt' },
                   ],
                 },
               ],
@@ -498,6 +502,11 @@ describe('MoodlePyli', () => {
         expect(onoma).toContain('fileb.pdf');
         expect(onoma).not.toContain('file.png');
         expect(onoma).not.toContain('noext');
+        // Ίδια allowlist με το `sygxronismos`: τίποτα δεν ανακαλύπτεται για να απορριφθεί αμέσως μετά
+        expect(onoma).toEqual(expect.arrayContaining(['palio.ppt', 'ylh.zip']));
+        for (const arxeio of onoma) {
+          expect(EPITREPOMENES_EPEKTASEIS as readonly string[]).toContain(arxeio.split('.').at(-1));
+        }
         expect(result.timi.find((k) => k.typos === 'arxeio' && k.onoma === 'file.pdf')?.megethos).toBe(1234);
       }
     });

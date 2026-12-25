@@ -17,13 +17,50 @@ describe('gemini_sxima — πλήρης μετατροπή', () => {
     expect((properties as Record<string, unknown>)['arxeio_id']).toMatchObject({ type: 'STRING' });
   });
 
-  it('μετατρέπει τα union types σε arrays', () => {
+  it('μετατρέπει τα nullable σε OpenAPI `nullable: true`, ποτέ σε array τύπων', () => {
     const sisma = gemini_sxima(z.object({ lepta: z.number().nullable() }));
-    const properties = sisma['properties'];
-    if (typeof properties !== 'object' || properties === null) {
-      throw new Error('λείπουν τα properties');
-    }
-    expect((properties as Record<string, unknown>)['lepta']).toMatchObject({ type: ['NUMBER', 'NULL'] });
+    expect(sisma['properties']).toEqual({ lepta: { type: 'NUMBER', nullable: true } });
+  });
+
+  it('nullable αντικείμενο: κρατά το σχήμα του με `nullable: true`, χωρίς anyOf', () => {
+    const sisma = gemini_sxima(z.object({ pigi: z.object({ id: z.string() }).nullable() }));
+    expect(sisma['properties']).toEqual({
+      pigi: { type: 'OBJECT', properties: { id: { type: 'STRING' } }, required: ['id'], nullable: true },
+    });
+  });
+
+  it('δεν εκπέμπει πουθενά additionalProperties, $schema ή τύπο NULL (HTTP 400 στο v1beta)', () => {
+    const sisma = gemini_sxima(
+      z.object({
+        enotites: z.array(
+          z.object({
+            lepta: z.number().nullable(),
+            piges: z.array(z.object({ arxeio_id: z.string(), eos: z.number().nullable() })),
+          })
+        ),
+      })
+    );
+    const kleidia = new Set<string>();
+    const typoi: unknown[] = [];
+    const perpatise = (komvos: unknown): void => {
+      if (Array.isArray(komvos)) {
+        komvos.forEach(perpatise);
+        return;
+      }
+      if (typeof komvos !== 'object' || komvos === null) return;
+      for (const [kleidi, timi] of Object.entries(komvos)) {
+        kleidia.add(kleidi);
+        if (kleidi === 'type') typoi.push(timi);
+        perpatise(timi);
+      }
+    };
+    perpatise(sisma);
+    expect([...kleidia]).not.toContain('additionalProperties');
+    expect([...kleidia]).not.toContain('$schema');
+    expect([...kleidia]).not.toContain('anyOf');
+    expect([...kleidia]).toContain('nullable');
+    expect(typoi.length).toBeGreaterThan(0);
+    expect(typoi.every((typos) => typeof typos === 'string' && typos !== 'null' && typos !== 'NULL')).toBe(true);
   });
 
   it('αφαιρεί το $schema που δεν υποστηρίζει το Gemini', () => {
@@ -89,6 +126,30 @@ describe('pare_keimeno_apantisis', () => {
       candidates: [{ content: { parts: [{ text: 'Α' }, { text: 'Β' }] } }],
     });
     expect(pare_keimeno_apantisis(periexomeno)).toBe('ΑΒ');
+  });
+
+  it('παραλείπει τα ενδιάμεσα thinking parts ({ thought: true })', () => {
+    const periexomeno = JSON.stringify({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: 'εσωτερικός συλλογισμός', thought: true },
+              { text: '{"a":' },
+              { text: '1}', thought: false },
+            ],
+          },
+        },
+      ],
+    });
+    expect(pare_keimeno_apantisis(periexomeno)).toBe('{"a":1}');
+  });
+
+  it('επιστρέφει null όταν όλα τα parts είναι thinking ή χωρίς κείμενο', () => {
+    const periexomeno = JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'σκέψη', thought: true }, {}] } }],
+    });
+    expect(pare_keimeno_apantisis(periexomeno)).toBe(null);
   });
 
   it('επιστρέφει null όταν η είσοδος είναι undefined', () => {

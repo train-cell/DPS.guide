@@ -28,7 +28,8 @@ let fortwthikeTopikosWorker = false;
 export function rythmise_pdf_worker(workerSrc: string): void {
   const katharo = workerSrc.trim();
   if (!katharo) return;
-  if (/^https?:\/\//i.test(katharo)) {
+  // Και οι μορφές χωρίς πρωτόκολλο (`//host`, `/\host`) οδηγούν τον browser σε άλλον server.
+  if (/^(?:https?:|[\\/]{2})/i.test(katharo)) {
     throw new Error('Δεν επιτρέπεται εξωτερικός PDF worker URL. Χρησιμοποίησε τοπικό asset.');
   }
   rythmismenosWorkerSrc = katharo;
@@ -237,26 +238,37 @@ export async function exagage_txt(
     apokodikopoiimeno = new TextDecoder('utf-8', { fatal: false }).decode(dedomena);
   }
   const xorisBom = apokodikopoiimeno.replace(/^\uFEFF/, '');
-  const katharo = katharise_keimeno(xorisBom);
-  if (katharo.length === 0) {
+  // Διατηρούμε τα line breaks πριν το chunking ώστε οι μεγάλες σελίδες να σπάνε σε όριο γραμμής/λέξης.
+  const meGrammes = xorisBom
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((grammi) => katharise_keimeno(grammi))
+    .join('\n')
+    .trim();
+  if (meGrammes.length === 0) {
     return apotyxia('MI_EGKYRO_SXIMA', 'Το αρχείο κειμένου (.txt) δεν περιέχει αναγνώσιμο κείμενο.');
   }
 
   const selides: Selida[] = [];
-  if (katharo.length <= XARAKTIRES_ANA_SELIDA_TXT) {
-    selides.push(ftiaxe_selida(arxeio_id, 1, katharo));
+  if (meGrammes.length <= XARAKTIRES_ANA_SELIDA_TXT) {
+    selides.push(ftiaxe_selida(arxeio_id, 1, katharise_keimeno(meGrammes)));
   } else {
     let thesi = 0;
     let arithmos = 1;
-    while (thesi < katharo.length) {
-      let telos = Math.min(katharo.length, thesi + XARAKTIRES_ANA_SELIDA_TXT);
-      if (telos < katharo.length) {
-        const teleftaioKeno = katharo.lastIndexOf('\n', telos);
-        if (teleftaioKeno > thesi + 500) {
-          telos = teleftaioKeno;
+    while (thesi < meGrammes.length) {
+      let telos = Math.min(meGrammes.length, thesi + XARAKTIRES_ANA_SELIDA_TXT);
+      if (telos < meGrammes.length) {
+        const teleftaioNewline = meGrammes.lastIndexOf('\n', telos);
+        if (teleftaioNewline > thesi + 500) {
+          telos = teleftaioNewline + 1;
+        } else {
+          const teleftaioKeno = meGrammes.lastIndexOf(' ', telos);
+          if (teleftaioKeno > thesi + 500) {
+            telos = teleftaioKeno + 1;
+          }
         }
       }
-      const kommati = katharise_keimeno(katharo.slice(thesi, telos));
+      const kommati = katharise_keimeno(meGrammes.slice(thesi, telos));
       if (kommati.length > 0) {
         selides.push(ftiaxe_selida(arxeio_id, arithmos, kommati));
         arithmos += 1;

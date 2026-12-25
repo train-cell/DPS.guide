@@ -290,6 +290,20 @@ describe('ftiaxe_analysi_thematon', () => {
     expect(llm.fortiseis).toBe(0);
   });
 
+  it('με ρίζα αποθήκης βρίσκει τα PDF κάτω από τη ρίζα, όχι δίπλα της', async () => {
+    const apothiki = new MnimiApothiki();
+    const llm = new LigmaArchiou();
+    await apothiki.grapse_keimeno(`spoudes/${arxeio_xarti(KODIKOS)}`, JSON.stringify(xartis_test(ENOTITES)));
+    await apothiki.grapse_dyadiko('spoudes/M1/themata/subject.pdf', ftiaxe_pdf('μια λίστα'));
+    llm.orise(ANTISTOIΧΙΣΕΙΣ);
+    const p = { ...ftiaxe_eisodos(apothiki, new KatagrafiDiamnemata(), undefined, llm), riza: 'spoudes' };
+
+    const apotelesma = await ftiaxe_analysi_thematon(p, KODIKOS);
+
+    expect(apotelesma).toEqual({ ok: true, timi: { [ENOTITA_1]: 5 } });
+    expect(await apothiki.yparxei(`spoudes/${arxeio_apodosis(KODIKOS)}`)).toBe(true);
+  });
+
   it('σφάλμα χάρτη → σφάλμα', async () => {
     const apothiki = new MnimiApothiki();
     const llm = new LigmaArchiou();

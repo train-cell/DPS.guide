@@ -39,6 +39,23 @@ function einai_akyrosi(sfalma: unknown): boolean {
   return sfalma instanceof Error && sfalma.name === 'AbortError';
 }
 
+const KEFALIDES_EYAISTHITES_STIN_TAYTOTITA = [
+  'authorization',
+  'proxy-authorization',
+  'cookie',
+  'x-goog-api-key',
+] as const;
+
+/** Διαγράφει κεφαλίδα case-insensitively. */
+function diagrapse_kefalida_ci(kefalides: Record<string, string>, onoma: string): void {
+  const target = onoma.toLowerCase();
+  for (const kleidi of Object.keys(kefalides)) {
+    if (kleidi.toLowerCase() === target) {
+      delete kefalides[kleidi];
+    }
+  }
+}
+
 /** Εύρεση υπάρχουσας κεφαλίδας `Cookie` με ανεπιτήρητη κεφαλαία. */
 function pare_kefalida_cookie(kefalides: Record<string, string>): string | undefined {
   for (const [kleidi, timi] of Object.entries(kefalides)) {
@@ -49,8 +66,8 @@ function pare_kefalida_cookie(kefalides: Record<string, string>): string | undef
   return undefined;
 }
 
-/** Συνθέτει τις κεφαλίδες του αιτήματος: οι κεφαλίδες του καλούντα μένουν ως έχουν
- *  και προστίθενται τα cookies που συλλέχθηκαν από τα ενδιάμεσα 30x. */
+/** Συνθέτει τις κεφαλίδες του αιτήματος χωρίς διπλότυπα Cookie headers (case-insensitive)
+ *  και προσθέτει τα cookies που συλλέχθηκαν από τα ενδιάμεσα 30x. */
 function synthese_kefalidon(
   basika: Record<string, string>,
   zakari: CookieJar,
@@ -59,9 +76,17 @@ function synthese_kefalidon(
   const kefalides: Record<string, string> = { ...basika };
   const cookies_zakari = zakari.kefalida_gia(trexon);
   if (cookies_zakari !== '') {
-    const yparxon = pare_kefalida_cookie(basika);
-    kefalides['Cookie'] =
-      yparxon === undefined ? cookies_zakari : `${yparxon}; ${cookies_zakari}`;
+    const yparxon = pare_kefalida_cookie(kefalides);
+    diagrapse_kefalida_ci(kefalides, 'cookie');
+    const enomena = new Map<string, string>();
+    for (const part of `${yparxon ?? ''}; ${cookies_zakari}`.split(';')) {
+      const trimmed = part.trim();
+      const eq = trimmed.indexOf('=');
+      if (eq > 0) {
+        enomena.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
+      }
+    }
+    kefalides['Cookie'] = [...enomena.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
   }
   return kefalides;
 }
@@ -142,6 +167,7 @@ export class NodeKatevasmaPyli implements KatevasmaPyli {
     }
 
     const zakari = new CookieJar();
+    const kefalides_trexouses: Record<string, string> = { ...kefalides };
     try {
       await mkdir(path.dirname(telikos), { recursive: true });
 
@@ -149,7 +175,7 @@ export class NodeKatevasmaPyli implements KatevasmaPyli {
       for (let ana = 0; ; ana += 1) {
         const trexousa = await fetch(trexon.href, {
           method: 'GET',
-          headers: synthese_kefalidon(kefalides, zakari, trexon),
+          headers: synthese_kefalidon(kefalides_trexouses, zakari, trexon),
           redirect: 'manual',
           signal: simatodotis ?? null,
         });
@@ -174,13 +200,33 @@ export class NodeKatevasmaPyli implements KatevasmaPyli {
             `Υπέρβαση μέγιστου αριθμού ανακατευθύνσεων (${MEGISTES_ANAKATEUTHINSEIS})`
           );
         }
+        const nea_trexousa = new URL(apofasi.url);
+        if (nea_trexousa.origin !== trexon.origin) {
+          for (const onoma of KEFALIDES_EYAISTHITES_STIN_TAYTOTITA) {
+            diagrapse_kefalida_ci(kefalides_trexouses, onoma);
+          }
+        }
         await akyrose_soma(trexousa);
-        trexon = new URL(apofasi.url);
+        trexon = nea_trexousa;
       }
 
       if (!einai_epityxis_katastasi(apantisi.status)) {
         await akyrose_soma(apantisi);
         return apotyxia('DEN_VRETHIKE', `Η λήψη απέτυχε με κατάσταση ${apantisi.status}`);
+      }
+
+      const contentType = (apantisi.headers.get('content-type') ?? '').toLowerCase();
+      const proorismosLower = karnikis.timi.toLowerCase();
+      if (
+        contentType.includes('text/html') &&
+        !proorismosLower.endsWith('.html') &&
+        !proorismosLower.endsWith('.htm')
+      ) {
+        await akyrose_soma(apantisi);
+        return apotyxia(
+          'AUTH_APOTYXIA',
+          'Η λήψη επέστρεψε σελίδα HTML (πιθανή λήξη συνεδρίας) αντί για το ζητούμενο αρχείο.'
+        );
       }
 
       const megethos = await katevase_soma(apantisi, prosorinos);

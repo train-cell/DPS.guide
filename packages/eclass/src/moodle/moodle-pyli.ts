@@ -1,10 +1,16 @@
 import type { Apotelesma, EclassPyli, HttpAitima, HttpPyli, KomvosArxeiou, Mathima } from '@dps/core';
-import { apotyxia, ok } from '@dps/core';
+import { EPITREPOMENES_EPEKTASEIS, apotyxia, ok } from '@dps/core';
 import { CookieDiaxeiristis } from '../auth/cookie-diaxeiristis.js';
 
 const TIMEOUT_MS = 30_000;
 const MAX_COURSE_HTML = 8 * 1024 * 1024;
-const ALLOWED_FILES = new Set(['pdf', 'pptx', 'docx', 'txt', 'md', 'odt', 'odp', 'rtf']);
+/**
+ * Η κοινή allowlist του §8: ό,τι δεν δέχεται ο συγχρονισμός δεν ανακαλύπτεται καν.
+ * Οι εικόνες εξαιρούνται γιατί οι σελίδες Moodle ενσωματώνουν διακοσμητικά γραφικά.
+ */
+const ALLOWED_FILES: ReadonlySet<string> = new Set(
+  EPITREPOMENES_EPEKTASEIS.filter((epektasi) => epektasi !== 'png' && epektasi !== 'jpg'),
+);
 
 export interface MoodlePyliOptions {
   readonly http: HttpPyli;

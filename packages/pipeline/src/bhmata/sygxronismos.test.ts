@@ -25,12 +25,13 @@ function komvos_arxeio(epitexseis: Partial<KomvosArxeiou> = {}): KomvosArxeiou {
 function ftiaxe_eisodos(
   eclass: FakeEclassPyli,
   apothiki: MnimiApothiki,
-  katagrafi: KatagrafiDiamnemata
+  katagrafi: KatagrafiDiamnemata,
+  katevasma: FakeKatevasmaPyli = new FakeKatevasmaPyli(apothiki)
 ): EisodosPipeline {
   return {
     eclass,
     apothiki,
-    katevasma: new FakeKatevasmaPyli(apothiki),
+    katevasma,
     llm: new ArgiosLlm(),
     mystika: { pare: async () => null, vale: async () => undefined, svise: async () => undefined },
     rologi: new StatheriRologi(),
@@ -410,13 +411,20 @@ describe('sygxronismos — κανόνες §8 και §5.3', () => {
     eclass.dendra = { M1: [komvos_arxeio()] };
     const apothiki = new MnimiApothiki();
     const katagrafi = new KatagrafiDiamnemata();
+    const katevasma = new FakeKatevasmaPyli(apothiki);
 
-    const apotelesma = await sygxronismos(ftiaxe_eisodos(eclass, apothiki, katagrafi), 'M1');
+    const apotelesma = await sygxronismos(ftiaxe_eisodos(eclass, apothiki, katagrafi, katevasma), 'M1');
 
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) throw new Error('aπέτυχε');
-    // same-origin → headers
     expect(katagrafi.sfalmata).toEqual([]);
+    expect(katevasma.kliseis).toEqual([
+      {
+        url: 'https://thales.example/document/M1/dilosi.pdf',
+        proorismos: 'M1/arxeia/dilosi.pdf',
+        kefalides: { authorization: 'Bearer X' },
+      },
+    ]);
   });
 
   it('διαφορετική προέλευση → κενά headers (L235 false)', async () => {
@@ -425,23 +433,53 @@ describe('sygxronismos — κανόνες §8 και §5.3', () => {
       M1: [komvos_arxeio({ url: 'https://other.example/document/M1/dilosi.pdf' })],
     };
     const apothiki = new MnimiApothiki();
+    const katevasma = new FakeKatevasmaPyli(apothiki);
 
-    const apotelesma = await sygxronismos(ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata()), 'M1');
+    const apotelesma = await sygxronismos(
+      ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata(), katevasma),
+      'M1'
+    );
 
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) throw new Error('aπέτυχε');
     expect(apotelesma.timi.megaliteres).toBe(1);
+    expect(katevasma.kliseis.map((klisi) => klisi.kefalides)).toEqual([{}]);
+  });
+
+  it('ίδιο host αλλά άλλη θύρα ή http είναι άλλη προέλευση → κενά headers', async () => {
+    const eclass = eclass_meafero('https://thales.example', { cookie: 'PHPSESSID=mystiko' });
+    eclass.dendra = {
+      M1: [
+        komvos_arxeio({ onoma: 'a.pdf', diadromi: 'a.pdf', url: 'https://thales.example:8443/a.pdf' }),
+        komvos_arxeio({ onoma: 'b.pdf', diadromi: 'b.pdf', url: 'http://thales.example/b.pdf' }),
+      ],
+    };
+    const apothiki = new MnimiApothiki();
+    const katevasma = new FakeKatevasmaPyli(apothiki);
+
+    const apotelesma = await sygxronismos(
+      ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata(), katevasma),
+      'M1'
+    );
+
+    expect(apotelesma.ok).toBe(true);
+    expect(katevasma.kliseis.map((klisi) => klisi.kefalides)).toEqual([{}, {}]);
   });
 
   it('μη έγκυρη base_url → catch και κενά headers (L237)', async () => {
     const eclass = eclass_meafero('not-a-url', { authorization: 'Bearer X' });
     eclass.dendra = { M1: [komvos_arxeio()] };
     const apothiki = new MnimiApothiki();
+    const katevasma = new FakeKatevasmaPyli(apothiki);
 
-    const apotelesma = await sygxronismos(ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata()), 'M1');
+    const apotelesma = await sygxronismos(
+      ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata(), katevasma),
+      'M1'
+    );
 
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) throw new Error('aπέτυχε');
     expect(apotelesma.timi.megaliteres).toBe(1);
+    expect(katevasma.kliseis.map((klisi) => klisi.kefalides)).toEqual([{}]);
   });
 });

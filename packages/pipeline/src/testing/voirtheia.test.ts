@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { ApotelesmaErgaleiou } from '@dps/ai';
+import { MnimiApothiki } from '@dps/core/testing';
+import { ApotelesmaErgaleiou, kleidi_json } from '@dps/ai';
+import { z } from 'zod';
 import {
   ArgiosLlm,
   FakeEclassPyli,
+  FakeKatevasmaPyli,
   apotelesma_ergaleiou_stathero,
   apotelesma_sfalma,
   LigmaArchiou,
@@ -27,6 +30,39 @@ describe('voirtheia doubles', () => {
     llm.katharize();
     expect(llm.anamomena).toBe(0);
     expect(llm.montelo).toBe(MONTELO_TEST);
+  });
+
+  it('LigmaArchiou: καταγράφει το αίτημα και αρνείται fixture όταν λείπει το αναμενόμενο κείμενο', async () => {
+    const sxima = z.object({ titlos: z.string() });
+    const aitima = { systima: 'σύστημα', xristis: 'σελίδα: μια λίστα', sxima, ekdosi_prompt: 'p@1', thermokrasia: 0.2 };
+    const llm = new LigmaArchiou();
+    llm.orise({ titlos: 'x' }, ['μια λίστα']).orise({ titlos: 'y' }, ['ένα δέντρο']);
+
+    const swsto = await llm.llm.parage_json(aitima);
+    const lathos = await llm.llm.parage_json(aitima);
+
+    expect(swsto).toEqual({ ok: true, timi: { titlos: 'x' } });
+    expect(lathos.ok).toBe(false);
+    if (lathos.ok) throw new Error('aπέτυχε');
+    expect(lathos.sfalma.kodikos).toBe('DEN_VRETHIKE');
+    expect(llm.aitimata).toHaveLength(2);
+    expect(llm.aitimata[0]).toEqual({
+      kleidi: kleidi_json(MONTELO_TEST, aitima),
+      systima: 'σύστημα',
+      xristis: 'σελίδα: μια λίστα',
+      ekdosi_prompt: 'p@1',
+      thermokrasia: 0.2,
+    });
+  });
+
+  it('FakeKatevasmaPyli: καταγράφει αντίγραφο των κεφαλίδων κάθε κλήσης', async () => {
+    const pyli = new FakeKatevasmaPyli(new MnimiApothiki());
+    const kefalides = { cookie: 'a=1' };
+    await pyli.katevase('https://lms.example/a.pdf', 'M1/arxeia/a.pdf', kefalides);
+    kefalides.cookie = 'allaxe';
+    expect(pyli.kliseis).toEqual([
+      { url: 'https://lms.example/a.pdf', proorismos: 'M1/arxeia/a.pdf', kefalides: { cookie: 'a=1' } },
+    ]);
   });
 
   it('uliko_tutor_keno: κενό αποτέλεσμα εργαλείου', () => {

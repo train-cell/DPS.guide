@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ok, apotyxia } from '@dps/core';
+import { ok, apotyxia, fere_ola_ta_panepistimia } from '@dps/core';
 import type { ApothikiPyli, Mathima } from '@dps/core';
 import { dimiourgise_eisodos, DIADROMI_RYTHMISEON } from './eisodos-pipeline.js';
 import { epikyrose_montelo, epikyrose_base_url, fere_montelo_apo_ryza, fere_base_url_apo_ryza } from './rythmiseis.js';
@@ -180,6 +180,39 @@ describe('dimiourgise_eisodos — επιλογή EclassPyli', () => {
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) return;
     expect(apotelesma.timi.eclass).toBeInstanceOf(DpsEclassPyli);
+  });
+
+  it.each([
+    ['unipi_cs', 'https://thales.cs.unipi.gr'],
+    ['UNIPI_CS ', 'https://thales.cs.unipi.gr'],
+  ])('το ECLASS_PANEPISTIMIO_ID=«%s» επιλέγει το portal του καταλόγου', async (id, base_url) => {
+    process.env.ECLASS_USERNAME = 'dokimi_xristis';
+    process.env.ECLASS_PASSWORD = 'dokimi_kodikos';
+    vi.stubEnv('ECLASS_PANEPISTIMIO_ID', id);
+    try {
+      const apotelesma = await dimiourgise_eisodos(parastates(riza, null, false));
+      if (!apotelesma.ok) throw new Error(apotelesma.sfalma.minima);
+      expect(apotelesma.timi.eclass).toBeInstanceOf(DpsEclassPyli);
+      expect(apotelesma.timi.eclass.base_url).toBe(base_url);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('άγνωστο ή μη Open eClass ECLASS_PANEPISTIMIO_ID δεν στέλνει διαπιστευτήρια πουθενά', async () => {
+    process.env.ECLASS_USERNAME = 'dokimi_xristis';
+    process.env.ECLASS_PASSWORD = 'dokimi_kodikos';
+    const moodle = fere_ola_ta_panepistimia().find((p) => p.typos_lms === 'moodle')!.id;
+    try {
+      for (const id of ['den-yparxei', moodle]) {
+        vi.stubEnv('ECLASS_PANEPISTIMIO_ID', id);
+        const apotelesma = await dimiourgise_eisodos(parastates(riza, null, false));
+        if (!apotelesma.ok) throw new Error(apotelesma.sfalma.minima);
+        expect(apotelesma.timi.eclass).toBeInstanceOf(MiYpostirimenoEclassPyli);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('αγνοεί legacy mock_eclass ρύθμιση και επιστρέφει σαφές unsupported port', async () => {

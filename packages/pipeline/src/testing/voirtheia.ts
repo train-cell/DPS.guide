@@ -15,13 +15,15 @@ import type {
   EclassPyli,
   KatevasmaPyli,
   KomvosArxeiou,
+  LlmAitimaJson,
+  LlmAitimaKeimenou,
   Mathima,
   RologiPyli,
 } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
 import type { ApotelesmaErgaleiou, UlikoTutor } from '@dps/ai';
 import { MockLlmArchiou } from '@dps/ai/mock';
-import { ODOS_KLEIDIOU, TYPOS_JSON, parastylos_arxeio } from '@dps/ai';
+import { ODOS_KLEIDIOU, TYPOS_JSON, kleidi_json, kleidi_keimenou, parastylos_arxeio } from '@dps/ai';
 import type { ArkeioLlm } from '@dps/ai';
 
 /** Ονομασία σε ASCII: τα fixtures του `MockLlmArchiou` είναι JSON, όχι αρχεία eClass. */
@@ -61,17 +63,32 @@ export class FakeEclassPyli implements EclassPyli {
   }
 }
 
-/** Test-only downloader that persists fixture bytes to the requested pipeline path. */
+/** Μία καταγεγραμμένη κλήση λήψης, μαζί με τις κεφαλίδες που στάλθηκαν πραγματικά. */
+export interface KlisiKatevasmatos {
+  readonly url: string;
+  readonly proorismos: string;
+  readonly kefalides: Readonly<Record<string, string>>;
+}
+
+/**
+ * Test-only downloader that persists fixture bytes to the requested pipeline path.
+ * Καταγράφει ΚΑΙ τις `kefalides`: διαρροή διαπιστευτηρίων προς άλλη προέλευση πρέπει
+ * να φαίνεται στο test, όχι να αγνοείται από το double.
+ */
 export class FakeKatevasmaPyli implements KatevasmaPyli {
-  readonly kliseis: { readonly url: string; readonly proorismos: string }[] = [];
+  readonly kliseis: KlisiKatevasmatos[] = [];
 
   constructor(
     private readonly apothiki: ApothikiPyli,
     private readonly bytes: Uint8Array = new TextEncoder().encode('fixture file bytes'),
   ) {}
 
-  async katevase(url: string, proorismos: string): Promise<Apotelesma<{ megethos: number }>> {
-    this.kliseis.push({ url, proorismos });
+  async katevase(
+    url: string,
+    proorismos: string,
+    kefalides: Record<string, string>,
+  ): Promise<Apotelesma<{ megethos: number }>> {
+    this.kliseis.push({ url, proorismos, kefalides: { ...kefalides } });
     const saved = await this.apothiki.grapse_dyadiko(proorismos, this.bytes);
     return saved.ok ? ok({ megethos: this.bytes.byteLength }) : saved;
   }
@@ -116,6 +133,45 @@ export class KatagrafiDiamnemata {
 /** Ένα ηχογραφημένο fixture LLM, όπως το περιμένει το `MockLlmArchiou`. */
 interface ArkeioProsopa {
   timi: unknown;
+  /** Κείμενα που ΠΡΕΠΕΙ να περιέχει το prompt για να σερβιριστεί το fixture. */
+  periexei: readonly string[];
+}
+
+/** Το αίτημα που έφτασε πραγματικά στο μοντέλο (όχι σε cache hit). */
+export interface KatagegrammenoAitima {
+  readonly kleidi: string;
+  readonly systima: string;
+  /** Το κείμενο του χρήστη· σε αίτημα κειμένου, όλα τα μηνύματα ενωμένα. */
+  readonly xristis: string;
+  readonly ekdosi_prompt: string;
+  readonly thermokrasia: number;
+}
+
+/** `MockLlmArchiou` που καταγράφει κάθε αίτημα πριν το εξυπηρετήσει. */
+class KatagrafikosMockLlm extends MockLlmArchiou {
+  readonly aitimata: KatagegrammenoAitima[] = [];
+
+  override async parage_json<T>(a: LlmAitimaJson<T>): Promise<Apotelesma<T>> {
+    this.aitimata.push({
+      kleidi: kleidi_json(this.montelo, a),
+      systima: a.systima,
+      xristis: a.xristis,
+      ekdosi_prompt: a.ekdosi_prompt,
+      thermokrasia: a.thermokrasia,
+    });
+    return super.parage_json(a);
+  }
+
+  override async parage_keimeno(a: LlmAitimaKeimenou): Promise<Apotelesma<string>> {
+    this.aitimata.push({
+      kleidi: kleidi_keimenou(this.montelo, a),
+      systima: a.systima,
+      xristis: a.minimata.map((minima) => minima.keimeno).join('\n'),
+      ekdosi_prompt: a.ekdosi_prompt,
+      thermokrasia: a.thermokrasia,
+    });
+    return super.parage_keimeno(a);
+  }
 }
 
 /**
@@ -127,11 +183,16 @@ interface ArkeioProsopa {
  * περνάει τους ίδιους ελέγχους εγκυρότητας του `@dps/ai`. Όταν δεν υπάρχει
  * επόμενο fixture επιστρέφεται `null` και το `MockLlmArchiou` επιστρέφει σφάλμα
  * `DEN_VRETHIKE` (ποτέ ψεύτικη απάντηση).
+ *
+ * Επειδή το `hash` συμπληρώνεται εδώ, ένα λάθος prompt ΔΕΝ θα φαινόταν μόνο του.
+ * Γι' αυτό κάθε αίτημα καταγράφεται στο `aitimata` και το `orise(timi, periexei)`
+ * δέχεται κείμενα που το prompt οφείλει να περιέχει· αν λείπει έστω ένα, το fixture
+ * δεν σερβίρεται και το βήμα αποτυγχάνει.
  */
 export class LigmaArchiou {
   readonly montelo: string;
   /** Ο ίδιος ο `MockLlmArchiou` του `@dps/ai`, όπως ζητάει ο κανόνας 5. */
-  readonly llm: MockLlmArchiou;
+  readonly llm: KatagrafikosMockLlm;
   /** Πόσες φορές ζητήθηκε πραγματική απάντηση από το `MockLlmArchiou`. */
   fortiseis = 0;
 
@@ -139,10 +200,14 @@ export class LigmaArchiou {
 
   constructor(montelo: string = MONTELO_TEST) {
     this.montelo = montelo;
-    this.llm = new MockLlmArchiou(montelo, async (kleidi) => {
+    this.llm = new KatagrafikosMockLlm(montelo, async (kleidi) => {
       this.fortiseis += 1;
       const epomeno = this.oira.shift();
       if (epomeno === undefined) {
+        return null;
+      }
+      const prompt = this.aitimata.at(-1)?.xristis ?? '';
+      if (epomeno.periexei.some((keimeno) => !prompt.includes(keimeno))) {
         return null;
       }
       const arkeio: ArkeioLlm = {
@@ -158,10 +223,18 @@ export class LigmaArchiou {
     });
   }
 
-  /** Ηχογραφεί την επόμενη απάντηση JSON, με τη σειρά των κλήσεων. */
-  orise(timi: unknown): this {
-    this.oira.push({ timi });
+  /**
+   * Ηχογραφεί την επόμενη απάντηση JSON, με τη σειρά των κλήσεων. Με `periexei`, η
+   * απάντηση δίνεται μόνο αν το prompt του χρήστη περιέχει όλα τα κείμενα.
+   */
+  orise(timi: unknown, periexei: readonly string[] = []): this {
+    this.oira.push({ timi, periexei });
     return this;
+  }
+
+  /** Τα αιτήματα που έφτασαν στο μοντέλο, με τη σειρά (τα cache hits δεν φτάνουν εδώ). */
+  get aitimata(): readonly KatagegrammenoAitima[] {
+    return this.llm.aitimata;
   }
 
   /** Ακυρώνει τις μη καταναλωμένες εγγραφές (για αρχικοποίηση νέου σεναρίου στο ίδιο test). */

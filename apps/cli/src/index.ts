@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { KODIKOS_EXODOU_SFALMA } from './argv/statheroi-argv.js';
 import { trexe_entoles } from './eksodiki.js';
 import { dimiourgise_eksodosi } from './eksodos/eksodosi.js';
@@ -31,7 +33,15 @@ function einai_to_arxeio_trexomeno(): boolean {
     return false;
   }
   try {
-    return import.meta.url === new URL(`file://${dromi.replace(/\\/g, '/')}`).href;
+    const resolvedArgv = pathToFileURL(realpathSync(dromi)).href;
+    if (import.meta.url === resolvedArgv) {
+      return true;
+    }
+  } catch {
+    // Fallback σε pathToFileURL χωρίς realpath (π.χ. συνθετική διαδρομή σε unit tests).
+  }
+  try {
+    return import.meta.url === pathToFileURL(dromi).href;
   } catch {
     return false;
   }

@@ -246,9 +246,9 @@ export class CapacitorApothiki implements ApothikiPyli {
               to: pliri,
               directory: PRIVATE_DATA_DIRECTORY,
             });
-            antigrafo = undefined;
           } catch {
-            // best-effort rollback
+            // Απέτυχε και η επαναφορά: το `.bak-` είναι πια το ΜΟΝΟ αντίγραφο των
+            // δεδομένων του χρήστη και μένει στη συσκευή (δεν σβήνεται στο `finally`).
           }
         }
         throw sfalmaRename;
@@ -256,16 +256,12 @@ export class CapacitorApothiki implements ApothikiPyli {
 
       if (antigrafo !== undefined) {
         await svise_an_yparxei(antigrafo);
-        antigrafo = undefined;
       }
       return ok(undefined);
     } catch (sfalma) {
       return apotyxia('AGNOSTO', `Απέτυχε η εγγραφή: ${pliri}`, kodikos_plugin(sfalma));
     } finally {
       await svise_an_yparxei(prosorino);
-      if (antigrafo !== undefined) {
-        await svise_an_yparxei(antigrafo);
-      }
     }
   }
 
@@ -296,7 +292,14 @@ export class CapacitorApothiki implements ApothikiPyli {
     if (!arxeia.ok) {
       return arxeia;
     }
-    return ok(arxeia.timi.sort());
+    // Επιστρέφουμε σχετικές διαδρομές ως προς τη `riza` (σύμφωνο με NodeFsApothiki & contract-suites).
+    const prothemaRizas = this.riza.length > 0 ? `${this.riza}/` : '';
+    const sxetika = arxeia.timi.map((p) =>
+      prothemaRizas.length > 0 && p.startsWith(prothemaRizas)
+        ? p.slice(prothemaRizas.length)
+        : p
+    );
+    return ok(sxetika.sort());
   }
 
   /** Αναδρομικό περπάτημα — το `readdir` του plugin ΔΕΝ είναι recursive

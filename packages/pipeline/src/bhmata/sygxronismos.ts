@@ -15,7 +15,7 @@
 
 import type { Apotelesma, Arxeio, KomvosArxeiou } from '@dps/core';
 import { EPITREPOMENES_EPEKTASEIS, MEGISTO_MEGETHOS_ARXEIOU_MB, apotyxia, ok } from '@dps/core';
-import { sha256_heks } from '@dps/ai';
+import { sha256_bytes_heks } from '@dps/ai';
 import type { EisodosPipeline, Metriti } from '../porte.js';
 import {
   BYTES_ANA_MEGA,
@@ -31,18 +31,9 @@ import { ektekseven_arxeio, karnikopoiese_diadromi } from '../grammata/diadromes
 /** Ανώτατο επιτρεπόμενο μέγεθος αρχείου σε bytes (`MEGISTO_MEGETHOS_ARXEIOU_MB` του core). */
 const ORIO_MEGETHOUS_ARXEIOU = MEGISTO_MEGETHOS_ARXEIOU_MB * BYTES_ANA_MEGA;
 
-/** Μορφή hex του περιεχομένου, ώστε να μπορεί να τραφεί στο `sha256_heks`. */
-function hex_arxeiou(dedomena: Uint8Array): string {
-  let hex = '';
-  for (const byte of dedomena) {
-    hex += byte.toString(16).padStart(2, '0');
-  }
-  return hex;
-}
-
-/** Δείκτης περιεχομένου ενός αρχείου (sha256 του περιεχομένου, §4 βήμα 4). */
+/** Δείκτης περιεχομένου ενός αρχείου (SHA-256 των ωμών bytes, ενιαίος με `@dps/eclass`, §4 βήμα 4). */
 export function hash_periexomenou(dedomena: Uint8Array): string {
-  return sha256_heks(hex_arxeiou(dedomena));
+  return sha256_bytes_heks(dedomena);
 }
 
 /** Επιστρέφει `true` αν η επέκταση είναι στην allowlist του §8. */

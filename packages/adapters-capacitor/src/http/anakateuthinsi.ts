@@ -200,7 +200,7 @@ function thesei_kefalida(kefalides: Record<string, string>, onoma: string, timi:
 }
 
 /** Συνθέτει τις κεφαλίδες του τρέχοντος hop: βασικές κεφαλίδες (ενδεχομένως με
- *  κομμένες τις auth-sensitive) + τα cookies του jar, σε ΕΝΑ `Cookie`. */
+ *  κομμένες τις auth-sensitive) + τα cookies του jar, σε ΕΝΑ `Cookie` χωρίς διπλότυπα. */
 function dimiourgise_kefalides(
   kefalides_vasis: Record<string, string>,
   zakari: CookieJar,
@@ -210,11 +210,16 @@ function dimiourgise_kefalides(
   const zakari_cookies = zakari.kefalida_gia(trexon);
   if (zakari_cookies !== '') {
     const yparxon = pare_kefalida(kefalides, 'cookie');
-    thesei_kefalida(
-      kefalides,
-      'Cookie',
-      yparxon === undefined ? zakari_cookies : `${yparxon}; ${zakari_cookies}`
-    );
+    const enomena = new Map<string, string>();
+    for (const part of `${yparxon ?? ''}; ${zakari_cookies}`.split(';')) {
+      const trimmed = part.trim();
+      const eq = trimmed.indexOf('=');
+      if (eq > 0) {
+        enomena.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
+      }
+    }
+    const teliko = [...enomena.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+    thesei_kefalida(kefalides, 'Cookie', teliko);
   }
   return kefalides;
 }
@@ -273,6 +278,8 @@ export async function anakateuthinsi(
     return apotyxia('MI_EGKYRO_SXIMA', 'Το URL του αιτήματος δεν είναι έγκυρο');
   }
 
+  const arxiko_origin = trexon.origin;
+  const syllegmena_set_cookies: string[] = [];
   let methodos = basika.methodos;
   let soma = basika.soma;
   // Οι κεφαλίδες που διαβιβάζονται σταδιακά· αρχικά του καλούντα, με τις
@@ -294,13 +301,21 @@ export async function anakateuthinsi(
 
       // Τα ενδιάμεσα Set-Cookie συλλέγονται ΠΑΝΤΑ πριν την επόμενη ανακατεύθυνση
       // ως ΞΕΧΩΡΙΣΤΕΣ τιμές (χωρίς join) — αλλιώς κόμματα σε `Expires` τις χαλάνε.
-      zakari.val_se_ola(
-        parse_set_cookies(pare_times_kefalidas(apantisi.kefalides, 'set-cookie'), trexon)
-      );
+      const hop_set_cookies = pare_times_kefalidas(apantisi.kefalides, 'set-cookie');
+      zakari.val_se_ola(parse_set_cookies(hop_set_cookies, trexon));
+      if (trexon.origin === arxiko_origin && hop_set_cookies.length > 0) {
+        syllegmena_set_cookies.push(...hop_set_cookies);
+      }
 
       const kefalides_sen_morphi_record: Record<string, string> = {};
       for (const [kleidi, times] of Object.entries(apantisi.kefalides)) {
+        // Ο καλών δεν ξέρει από ποιο origin ήρθε κάθε cookie και τα στέλνει όλα στο
+        // αρχικό· γι' αυτό επιστρέφονται ΜΟΝΟ όσα έθεσε το αρχικό origin.
+        if (kleidi.toLowerCase() === 'set-cookie') continue;
         kefalides_sen_morphi_record[kleidi] = times.join(', ');
+      }
+      if (syllegmena_set_cookies.length > 0) {
+        kefalides_sen_morphi_record['set-cookie'] = syllegmena_set_cookies.join(', ');
       }
 
       const apofasi = apofasi_anakateuthinsis(

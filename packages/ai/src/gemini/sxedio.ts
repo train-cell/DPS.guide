@@ -3,7 +3,7 @@ import type { ZodType } from 'zod';
 
 export type SximaGemini = Record<string, unknown>;
 
-const LEKTIKA_AFIERA_SA = ['$schema'];
+const LEKTIKA_AFIERA_SA = ['$schema', 'additionalProperties'];
 
 const NOMATA_GEMINI: Record<string, string> = {
   string: 'STRING',
@@ -20,7 +20,12 @@ export const ApantisiGeminiSchema = z.object({
     .array(
       z.object({
         content: z.object({
-          parts: z.array(z.object({ text: z.string() })),
+          parts: z.array(
+            z.object({
+              text: z.string().optional(),
+              thought: z.boolean().optional(),
+            })
+          ),
         }),
       })
     )
@@ -37,9 +42,42 @@ export function prosarmoge_odos(vrasa: unknown): SximaGemini {
   }
   const ypokatanisi = vrasa as Record<string, unknown>;
   const profilis: SximaGemini = {};
+
+  // Μετατροπή nullable anyOf/oneOf (π.χ. [{ type: 'number' }, { type: 'null' }]) σε OpenAPI `nullable: true`
+  const unionKey = Array.isArray(ypokatanisi.anyOf)
+    ? 'anyOf'
+    : Array.isArray(ypokatanisi.oneOf)
+      ? 'oneOf'
+      : null;
+  if (unionKey !== null) {
+    const branches = ypokatanisi[unionKey] as unknown[];
+    const hasNull = branches.some(
+      (b) => typeof b === 'object' && b !== null && (b as Record<string, unknown>).type === 'null'
+    );
+    const nonNull = branches.filter(
+      (b) => !(typeof b === 'object' && b !== null && (b as Record<string, unknown>).type === 'null')
+    );
+    if (hasNull && nonNull.length === 1) {
+      return {
+        ...prosarmoge_odos(nonNull[0]),
+        nullable: true,
+      };
+    }
+  }
+
   for (const [kleidi, timi] of Object.entries(ypokatanisi)) {
     if (LEKTIKA_AFIERA_SA.includes(kleidi)) {
       continue;
+    }
+    if (kleidi === 'type' && Array.isArray(timi) && timi.every((t) => typeof t === 'string')) {
+      const types = timi as string[];
+      const hasNull = types.includes('null');
+      const nonNull = types.filter((t) => t !== 'null');
+      if (nonNull.length === 1) {
+        profilis.type = NOMATA_GEMINI[nonNull[0]!] ?? nonNull[0]!;
+        if (hasNull) profilis.nullable = true;
+        continue;
+      }
     }
     profilis[kleidi] = kleidi === 'type' ? anag_nomata(timi) : periphereia(timi);
   }
@@ -64,8 +102,12 @@ export function pare_keimeno_apantisis(periexomeno: string | undefined): string 
   if (!proto) {
     return null;
   }
-  const meros = proto.content.parts;
-  return meros.map((m) => m.text).join('');
+  // Παράλειψη ενδιάμεσων thinking parts (thought: true) σε Gemini 2.5/3 απαντήσεις
+  const meros = proto.content.parts.filter((m) => m.thought !== true && typeof m.text === 'string');
+  if (meros.length === 0) {
+    return null;
+  }
+  return meros.map((m) => m.text ?? '').join('');
 }
 
 function periphereia(vrasa: unknown): unknown {

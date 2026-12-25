@@ -98,13 +98,18 @@ describe('perigramma', () => {
       selida(1, 'μια λίστα είναι μια ακολουθία στοιχείων', arxeio_test(DIADROMI).id),
       selida(2, 'ένα δέντρο έχει ρίζα και παιδιά', arxeio_test(DIADROMI).id),
     ]);
-    llm.orise({ ...PERIGRAMMA_ANTISKEPSI, arxeio_id: arxeio.id });
+    // Το fixture σερβίρεται ΜΟΝΟ αν το prompt περιέχει το πραγματικό κείμενο και των δύο σελίδων.
+    llm.orise({ ...PERIGRAMMA_ANTISKEPSI, arxeio_id: arxeio.id }, [
+      'μια λίστα είναι μια ακολουθία στοιχείων',
+      'ένα δέντρο έχει ρίζα και παιδιά',
+    ]);
     const p = ftiaxe_eisodos(apothiki, llm, new KatagrafiDiamnemata());
 
     const apotelesma = await perigramma_mathimatos(p, KODIKOS, arxeio.id);
 
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) throw new Error('aπέτυχε');
+    expect(llm.aitimata).toHaveLength(1);
     expect(apotelesma.timi.arxeio_id).toBe(arxeio.id);
     expect(apotelesma.timi.tmimata).toHaveLength(1);
     expect(await apothiki.yparxei(arxeio_perigrammatos(KODIKOS, arxeio.id))).toBe(true);
@@ -297,13 +302,14 @@ describe('xartis', () => {
       ],
       ekdosi_prompt: 'p2@1',
       dimiourgithike: '2026-10-09',
-    });
+    }, [arxeio.id, 'Λίστες']);
     const p = ftiaxe_eisodos(apothiki, llm, new KatagrafiDiamnemata());
 
     const apotelesma = await xartis(p, KODIKOS);
 
     expect(apotelesma.ok).toBe(true);
     if (!apotelesma.ok) throw new Error('aπέτυχε');
+    expect(llm.aitimata).toHaveLength(1);
     expect(apotelesma.timi.enotites).toHaveLength(1);
     expect(await apothiki.yparxei(arxeio_xarti(KODIKOS))).toBe(true);
   });
@@ -626,19 +632,40 @@ describe('megethi', () => {
     expect(JSON.parse(gram.timi).enotites[0]?.lepta_ektimisi).toBe(null);
   });
 
-  it('επέκταση εκτός allowlist → παραλείπεται (L88)', async () => {
+  /** Πλήρες υλικό (κείμενο + περίγραμμα + χάρτης): μόνο η επέκταση κρίνει αν μετράει στα λεπτά. */
+  async function lepta_gia_arxeio(diadromi: string): Promise<number | null | undefined> {
     const apothiki = new MnimiApothiki();
-    const arxeio = arxeio_test('dokimio.txt');
+    const arxeio = arxeio_test(diadromi);
     await grapse_json(apothiki, arxeio_eurethriou(KODIKOS), [arxeio]);
+    await grapse_json(apothiki, arxeio_keimenou(KODIKOS, arxeio.id), [
+      selida(1, 'μια λίστα είναι μια ακολουθία στοιχείων με πολλές λέξεις εδώ', arxeio.id),
+    ]);
+    await grapse_json(apothiki, arxeio_perigrammatos(KODIKOS, arxeio.id), {
+      arxeio_id: arxeio.id,
+      titlos: 'Δομές δεδομένων',
+      tmimata: [
+        { titlos: 'Λίστες', selides: { apo: 1, eos: 1 }, typos: 'theoria', ennoies: [], proapaitoumena: [] },
+      ],
+    });
     await these_xartis(apothiki, arxeio, 1, 1);
     const p = ftiaxe_eisodos(apothiki, new LigmaArchiou(), new KatagrafiDiamnemata());
 
     const apotelesma = await megethi(p, KODIKOS);
 
-    expect(apotelesma.ok).toBe(true);
-    if (!apotelesma.ok) throw new Error('aπέτυχε');
-    expect(apotelesma.timi.enotites[0]?.lepta_ektimisi).toBe(0);
+    if (!apotelesma.ok) throw new Error(apotelesma.sfalma.minima);
+    return apotelesma.timi.enotites[0]?.lepta_ektimisi;
+  }
+
+  it('επέκταση εκτός allowlist (.zip) → παραλείπεται ακόμη και με υπάρχον περίγραμμα (L88)', async () => {
+    expect(await lepta_gia_arxeio('dokimio.zip')).toBe(0);
   });
+
+  it.each(['dokimio.txt', 'dokimio.pdf', 'dokimio.pptx', 'dokimio.docx'])(
+    'εξαγώγιμο αρχείο %s → lepta_ektimisi > 0 (δεν χάνεται από το πλάνο)',
+    async (diadromi) => {
+      expect(await lepta_gia_arxeio(diadromi)).toBeGreaterThan(0);
+    }
+  );
 
   it('λείπει το perigramma → παραλείπεται (L94)', async () => {
     const apothiki = new MnimiApothiki();

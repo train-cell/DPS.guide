@@ -36,6 +36,8 @@ vi.mock('@dps/pipeline', () => ({
 }));
 
 const { trexe_entoles } = await import('./eksodiki.js');
+const { ENTOLES } = await import('./entoles/entoles.js');
+const { dimiourgise_eisodos } = await import('./stathimes/eisodos-pipeline.js');
 
 const KODIKOS_OK = 0;
 const KODIKOS_SFALMA = 1;
@@ -508,6 +510,36 @@ describe('χρήση CLI', () => {
       expect(oles).toContain(onoma);
     }
     expect(bima.anakalypsi).not.toHaveBeenCalled();
+  });
+
+  it('--help: κάθε εντολή έχει περιγραφή και οι εντολές AI δηλώνονται μη διαθέσιμες', async () => {
+    const p = parastates();
+    await p.trexe(['--help']);
+    for (const entoli of ENTOLES) {
+      const grammi = p.grammes.find((g) => g.trimStart().startsWith(`${entoli.onoma} `));
+      expect(grammi).toContain(entoli.perigrafh);
+    }
+    const epikefalida = p.grammes.findIndex((g) => g.startsWith('Εντολές AI — ΔΕΝ εκτελούνται από το CLI'));
+    expect(epikefalida).toBeGreaterThan(0);
+    for (const entoli of ENTOLES) {
+      const thesi = p.grammes.findIndex((g) => g.trimStart().startsWith(`${entoli.onoma} `));
+      expect(thesi > epikefalida).toBe(entoli.xreiazetai_llm);
+    }
+  });
+
+  it.each([
+    ['analysi', ['analysi', 'MATH101']],
+    ['odigos', ['odigos', 'en-1']],
+    ['run', ['run']],
+  ])('η εντολή AI «%s» με τα πραγματικά ports → MI_YPOSTIRIZOMENO και κανένα βήμα', async (_onoma, argv) => {
+    const sfalmes: Sfalma[] = [];
+    const kodikos = await trexe_entoles(argv, {
+      dimiourgise_eisodos,
+      eksodosi: { grapse_grammi: () => undefined, grapse_sfalma: (sfalma) => sfalmes.push(sfalma) },
+    });
+    expect(kodikos).toBe(KODIKOS_SFALMA);
+    expect(sfalmes.map((sfalma) => sfalma.kodikos)).toEqual(['MI_YPOSTIRIZOMENO']);
+    for (const vima of Object.values(bima)) expect(vima).not.toHaveBeenCalled();
   });
 
   it('-h λειτουργεί όπως το --help', async () => {

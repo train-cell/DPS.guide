@@ -31,7 +31,7 @@ node apps/cli/dist/index.js --help
 
 ## Σύνδεση
 
-Το CLI αναγνωρίζει Open eClass standard login. Στην προεπιλεγμένη εγκατάσταση, τα διαπιστευτήρια διαβάζονται από τις μεταβλητές `ECLASS_USERNAME` και `ECLASS_PASSWORD`. Η προαιρετική σύνδεση με Windows Credential Manager ενεργοποιείται μόνο αν το περιβάλλον εκτέλεσης παρέχει ξεχωριστά το `@napi-rs/keyring`· το workspace δεν το εγκαθιστά. Το CLI δεν αποθηκεύει credentials. Το `ECLASS_BASE_URL` ή το πεδίο `base_url` στο `<riza>/rythmiseis.json` ορίζει το portal. Το αρχείο ρυθμίσεων δεν πρέπει να περιέχει κωδικούς.
+Το CLI αναγνωρίζει Open eClass standard login. Στην προεπιλεγμένη εγκατάσταση, τα διαπιστευτήρια διαβάζονται από τις μεταβλητές `ECLASS_USERNAME` και `ECLASS_PASSWORD`. Η προαιρετική σύνδεση με Windows Credential Manager ενεργοποιείται μόνο αν το περιβάλλον εκτέλεσης παρέχει ξεχωριστά το `@napi-rs/keyring`· το workspace δεν το εγκαθιστά. Το CLI δεν αποθηκεύει credentials. Το `ECLASS_BASE_URL` ή το πεδίο `base_url` στο `<riza>/rythmiseis.json` ορίζει το portal. Εναλλακτικά, το `ECLASS_PANEPISTIMIO_ID` παίρνει ένα id Open eClass από την εντολή `panepistimia`. Το αρχείο ρυθμίσεων δεν πρέπει να περιέχει κωδικούς.
 
 Παράδειγμα προσωρινών μεταβλητών σε PowerShell:
 

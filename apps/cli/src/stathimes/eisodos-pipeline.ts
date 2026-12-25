@@ -5,7 +5,7 @@ import {
   NodeFsApothiki,
 } from '@dps/adapters-node';
 import type { Apotelesma, ApothikiPyli, EclassPyli, HttpPyli, LlmPyli, MystikaPyli } from '@dps/core';
-import { apotyxia } from '@dps/core';
+import { apotyxia, vres_panepistimio_apo_id } from '@dps/core';
 import { DpsEclassPyli, TopikiSyndesi } from '@dps/eclass';
 import type { EisodosPipeline } from '@dps/pipeline';
 import type { ParastatesEntolhs } from '../entoles/grammatikopoio-entolhs.js';
@@ -24,6 +24,13 @@ function kathisteriki_konsolis(grammi: string): void {
   process.stderr.write(`${grammi}\n`);
 }
 
+/** Portal από το `ECLASS_PANEPISTIMIO_ID`· μόνο Open eClass, που είναι ο connector του CLI. */
+async function base_url_apo_katalogo(mystika: MystikaPyli): Promise<string | null> {
+  const id = await mystika.pare('eclass_panepistimio_id');
+  const panepistimio = id === null ? undefined : vres_panepistimio_apo_id(id);
+  return panepistimio?.typos_lms === 'openeclass' ? panepistimio.base_url : null;
+}
+
 /**
  * Επιλύει το EclassPyli port:
  * 1. Πραγματική EclassPyli (DpsEclassPyli) όταν παρέχονται credentials και base_url.
@@ -36,7 +43,10 @@ export async function lise_eclass(
 ): Promise<EclassPyli> {
   const onoma = await mystika.pare('eclass_onoma_xristi');
   const kodikos = await mystika.pare('eclass_kodikos');
-  const base_url = (await fere_base_url_apo_ryza(apothiki)) ?? process.env.ECLASS_BASE_URL ?? null;
+  const base_url =
+    (await fere_base_url_apo_ryza(apothiki)) ??
+    process.env.ECLASS_BASE_URL ??
+    (await base_url_apo_katalogo(mystika));
   if (onoma !== null && kodikos !== null && base_url !== null) {
     const stratigiki = new TopikiSyndesi({
       onoma_xristi: onoma,
