@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import { IonApp } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
+import { rythmise_pdf_worker } from '@dps/pipeline';
 import { OdoiNavigisis } from './navigasi/odoi.js';
 import { ParoxeApothekisis } from './apothiki/index.js';
 import { VaultGate } from './vault/vault-gate.js';
+
+rythmise_pdf_worker('/pdf/pdf-extract.worker.mjs');
 import '@ionic/react/css/core.css';
 import '@ionic/react/css/normalize.css';
 import '@ionic/react/css/structure.css';

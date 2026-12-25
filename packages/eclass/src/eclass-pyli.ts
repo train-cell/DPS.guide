@@ -19,6 +19,8 @@ export interface DpsEclassEpiloges {
   readonly base_url?: string;
   readonly cookie_diaxeiristis?: CookieDiaxeiristis;
   readonly kathysterisi_ms?: number;
+  readonly simatodotis?: AbortSignal;
+  readonly onParaleipsiFakelou?: (diadromi: string, aitia: string) => void;
 }
 
 /**
@@ -29,6 +31,8 @@ export class DpsEclassPyli implements EclassPyli {
   private readonly perivallon: AuthPerivallon;
   private readonly stratigiki: SyndesiStratigiki;
   private readonly kathysterisi_ms: number;
+  private readonly simatodotis?: AbortSignal;
+  private readonly onParaleipsiFakelou?: (diadromi: string, aitia: string) => void;
 
   constructor(epiloges: DpsEclassEpiloges) {
     const cookie_diaxeiristis = epiloges.cookie_diaxeiristis ?? new CookieDiaxeiristis();
@@ -41,6 +45,8 @@ export class DpsEclassPyli implements EclassPyli {
     };
     this.stratigiki = epiloges.stratigiki;
     this.kathysterisi_ms = epiloges.kathysterisi_ms ?? 0;
+    if (epiloges.simatodotis !== undefined) this.simatodotis = epiloges.simatodotis;
+    if (epiloges.onParaleipsiFakelou !== undefined) this.onParaleipsiFakelou = epiloges.onParaleipsiFakelou;
   }
 
   get cookie_diaxeiristis(): CookieDiaxeiristis {
@@ -52,7 +58,7 @@ export class DpsEclassPyli implements EclassPyli {
   }
 
   get base_url(): string {
-    return this.perivallon.base_url;
+    return this.perivallon.base_url ?? VASIKO_URL_ECLASS;
   }
 
   pare_kefalides_lipshs(): Record<string, string> {
@@ -73,6 +79,8 @@ export class DpsEclassPyli implements EclassPyli {
   async fere_dentro_arxeion(kodikos: string): Promise<Apotelesma<KomvosArxeiou[]>> {
     return fere_dentro_arxeion(this.perivallon, this.stratigiki, kodikos, {
       kathysterisi_ms: this.kathysterisi_ms,
+      ...(this.simatodotis ? { simatodotis: this.simatodotis } : {}),
+      ...(this.onParaleipsiFakelou ? { onParaleipsiFakelou: this.onParaleipsiFakelou } : {}),
     });
   }
 

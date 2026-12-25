@@ -61,6 +61,14 @@ export function arxeio_eurethriou(kodikos_mathimatos: string): string {
   return `${kodikos_mathimatos}/${KATALYMMA_YPOKEIMENON}/eurethrio-arxeion.json`;
 }
 
+/** Τρέχουσα έκδοση extractor για την ακύρωση παρωχημένου εξαγμένου κειμένου (D06). */
+export const EKDOSI_EXTRACTOR = 'v2';
+
+/** Αρχείο ευρετηρίου κατάστασης εξαγωγής/έκδοσης περιεχομένου ενός μαθήματος (D06/D07). */
+export function arxeio_manifest_periexomenou(kodikos_mathimatos: string): string {
+  return `${kodikos_mathimatos}/${KATALYMMA_YPOKEIMENON}/manifest-periexomenou.json`;
+}
+
 /** Αρχείο του χάρτη ενοτήτων ενός μαθήματος (§5.3). */
 export function arxeio_xarti(kodikos_mathimatos: string): string {
   return `${kodikos_mathimatos}/${KATALYMMA_YPOKEIMENON}/xartis.json`;

@@ -16,14 +16,12 @@ import type {
   Apotelesma,
   Arxeio,
   Mathima,
-  Perigramma,
   Selida,
   XartisMathimatos,
 } from '@dps/core';
 import {
   ArxeioSchema,
   MathimaSchema,
-  PerigrammaSchema,
   SelidaSchema,
   XartisMathimatosSchema,
   apotyxia,
@@ -34,7 +32,6 @@ import {
   ARXEIO_MATHIMATON,
   arxeio_eurethriou,
   arxeio_keimenou,
-  arxeio_perigrammatos,
   arxeio_xarti,
   me_riza,
 } from '../statheroi.js';

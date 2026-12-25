@@ -57,7 +57,7 @@ vi.mock('tesseract.js', () => ({
 }));
 
 vi.mock('../provoli-pdf/pdf-ypiresies.js', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<typeof import('../provoli-pdf/pdf-ypiresies.js')>();
   return { ...actual, etimose_pdfjs: vi.fn() };
 });
 
@@ -78,17 +78,17 @@ describe('topiko-ocr.ts', () => {
 
   it('αναγνωρίζει μια σελίδα PDF με τοπικό worker', async () => {
     const canvas = kanvas();
-    vi.spyOn(document, 'createElement').mockReturnValue(canvas);
+    vi.spyOn(document, 'createElement').mockReturnValue(canvas as unknown as HTMLElement);
     const worker = { recognize: vi.fn() };
-    vi.mocked((await import('tesseract.js')).createWorker).mockReturnValue(worker);
+    vi.mocked((await import('tesseract.js')).createWorker).mockResolvedValue(worker as unknown as Awaited<ReturnType<typeof import('tesseract.js').createWorker>>);
     vi.mocked(worker.recognize).mockResolvedValue({ data: { text: 'Δοκιμή OCR' } });
 
     const getDocument = vi.mocked((await import('pdfjs-dist')).getDocument);
-    getDocument.mockReturnValue(loadingTask);
+    getDocument.mockReturnValue(loadingTask as unknown as ReturnType<typeof getDocument>);
     pdfDocument.getPage.mockReturnValue(pdfPage);
 
     const etimose = await import('../provoli-pdf/pdf-ypiresies.js');
-    etimose.etimose_pdfjs.mockResolvedValue(ok(undefined));
+    vi.mocked(etimose.etimose_pdfjs).mockResolvedValue(ok(undefined));
 
     const apotelesma = await pyli.anagnorise_pdf_selida(PDF_BYTES, 1);
 
@@ -116,13 +116,13 @@ describe('topiko-ocr.ts', () => {
 
   it('απορρίπτει μη έγκυρο αριθμό σελίδας (ακέραιος, κάτω, πάνω)', async () => {
     const canvas = kanvas();
-    vi.spyOn(document, 'createElement').mockReturnValue(canvas);
+    vi.spyOn(document, 'createElement').mockReturnValue(canvas as unknown as HTMLElement);
     const getDocument = vi.mocked((await import('pdfjs-dist')).getDocument);
-    getDocument.mockReturnValue(loadingTask);
+    getDocument.mockReturnValue(loadingTask as unknown as ReturnType<typeof getDocument>);
     pdfDocument.getPage.mockReturnValue(pdfPage);
 
     const etimose = await import('../provoli-pdf/pdf-ypiresies.js');
-    etimose.etimose_pdfjs.mockResolvedValue(ok(undefined));
+    vi.mocked(etimose.etimose_pdfjs).mockResolvedValue(ok(undefined));
 
     expect((await pyli.anagnorise_pdf_selida(PDF_BYTES, 1.5)).ok).toBe(false);
     expect((await pyli.anagnorise_pdf_selida(PDF_BYTES, 0)).ok).toBe(false);
@@ -132,26 +132,26 @@ describe('topiko-ocr.ts', () => {
 
   it('πετάει σφάλμα όταν ο καμβάς δεν έχει context', async () => {
     const canvas = kanvas(false);
-    vi.spyOn(document, 'createElement').mockReturnValue(canvas);
+    vi.spyOn(document, 'createElement').mockReturnValue(canvas as unknown as HTMLElement);
     const getDocument = vi.mocked((await import('pdfjs-dist')).getDocument);
-    getDocument.mockReturnValue(loadingTask);
+    getDocument.mockReturnValue(loadingTask as unknown as ReturnType<typeof getDocument>);
     pdfDocument.getPage.mockReturnValue(pdfPage);
 
     const etimose = await import('../provoli-pdf/pdf-ypiresies.js');
-    etimose.etimose_pdfjs.mockResolvedValue(ok(undefined));
+    vi.mocked(etimose.etimose_pdfjs).mockResolvedValue(ok(undefined));
 
     const apotelesma = await pyli.anagnorise_pdf_selida(PDF_BYTES, 1);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) expect(apotelesma.sfalma?.kodikos).toBe('MI_YPOSTIRIZOMENO');
   });
 
   it('πετάει σφάλμα όταν δεν φορτώνει η βιβλιοθήκη pdfjs', async () => {
     const etimose = await import('../provoli-pdf/pdf-ypiresies.js');
-    etimose.etimose_pdfjs.mockResolvedValue(apotyxia('MI_YPOSTIRIZOMENO', 'Η βιβλιοθήκη προβολής PDF δεν φορτώθηκε.'));
+    vi.mocked(etimose.etimose_pdfjs).mockResolvedValue(apotyxia('MI_YPOSTIRIZOMENO', 'Η βιβλιοθήκη προβολής PDF δεν φορτώθηκε.'));
 
     const apotelesma = await pyli.anagnorise_pdf_selida(PDF_BYTES, 1);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) expect(apotelesma.sfalma?.kodikos).toBe('MI_YPOSTIRIZOMENO');
   });
 
   it('πετάει σφάλμα όταν περνάει το pdfjs', async () => {
@@ -161,10 +161,10 @@ describe('topiko-ocr.ts', () => {
     });
 
     const etimose = await import('../provoli-pdf/pdf-ypiresies.js');
-    etimose.etimose_pdfjs.mockResolvedValue(ok(undefined));
+    vi.mocked(etimose.etimose_pdfjs).mockResolvedValue(ok(undefined));
 
     const apotelesma = await pyli.anagnorise_pdf_selida(PDF_BYTES, 1);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('MI_EGKYRO_SXIMA');
+    if (!apotelesma.ok) expect(apotelesma.sfalma?.kodikos).toBe('MI_EGKYRO_SXIMA');
   });
 });

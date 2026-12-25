@@ -80,7 +80,11 @@ export async function fere_dentro_arxeion(
       if (trexwn.rel_path === '') {
         return apantisi;
       }
-      // Σε υποφάκελο: 404 ή σφάλμα -> προειδοποίηση και συνέχεια
+      // Σε υποφάκελο: καταγραφή παράλειψης και συνέχεια
+      epiloges.onParaleipsiFakelou?.(
+        trexwn.rel_path,
+        `${apantisi.sfalma.kodikos}: ${apantisi.sfalma.minima}`,
+      );
       continue;
     }
 
@@ -92,7 +96,8 @@ export async function fere_dentro_arxeion(
           `Δεν βρέθηκε ο φάκελος εγγράφων του μαθήματος «${kodikos}»`
         );
       }
-      // Υποφάκελος 404 -> παράλειψη και συνέχεια
+      // Υποφάκελος 404 -> καταγραφή παράλειψης και συνέχεια
+      epiloges.onParaleipsiFakelou?.(trexwn.rel_path, 'HTTP 404 (δεν βρέθηκε ο υποφάκελος)');
       continue;
     }
 
@@ -103,6 +108,7 @@ export async function fere_dentro_arxeion(
           `Αποτυχία ανάκτησης εγγράφων μαθήματος: HTTP ${katastasi}`
         );
       }
+      epiloges.onParaleipsiFakelou?.(trexwn.rel_path, `HTTP ${katastasi}`);
       continue;
     }
 

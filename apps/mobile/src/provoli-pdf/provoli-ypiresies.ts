@@ -1,18 +1,20 @@
-import type { ApothikiPyli, Apotelesma, Arxeio } from '@dps/core';
+import type { ApothikiPyli, Apotelesma, Arxeio, Selida } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
+import { diadromi_sto_profil } from '../ypiresies/profil.js';
 import { PROTI_SELIDA } from './parapompi.js';
 
-/** Διαδρομή του ευρετηρίου αρχείων ενός μαθήματος, σύμφωνα με το layout §5.3. */
-export function diadromi_eurethriou(kodikos_mathimatos: string): string {
-  return `${kodikos_mathimatos}/.spoudes/eurethrio-arxeion.json`;
+/** Διαδρομή του ευρετηρίου αρχείων ενός μαθήματος, απομονωμένη ανά προφίλ. */
+export function diadromi_eurethriou(kodikos_mathimatos: string, profilId?: string): string {
+  return diadromi_sto_profil(`${kodikos_mathimatos}/.spoudes/eurethrio-arxeion.json`, profilId);
 }
 
 /** Διαβάζει το ευρετήριο αρχείων ενός μαθήματος· αν δεν υπάρχει, επιστρέφει κενή λίστα. */
 export async function fortose_eurethrio(
   apothiki: ApothikiPyli,
-  kodikos_mathimatos: string
+  kodikos_mathimatos: string,
+  profilId?: string,
 ): Promise<Apotelesma<readonly Arxeio[]>> {
-  const diavase = await apothiki.diavase_keimeno(diadromi_eurethriou(kodikos_mathimatos));
+  const diavase = await apothiki.diavase_keimeno(diadromi_eurethriou(kodikos_mathimatos, profilId));
   if (!diavase.ok) {
     return ok([]);
   }
@@ -31,9 +33,10 @@ export async function fortose_eurethrio(
 export async function diadromi_arxeiou(
   apothiki: ApothikiPyli,
   kodikos_mathimatos: string,
-  arxeio_id: string
+  arxeio_id: string,
+  profilId?: string,
 ): Promise<Apotelesma<string>> {
-  const eurethrio = await fortose_eurethrio(apothiki, kodikos_mathimatos);
+  const eurethrio = await fortose_eurethrio(apothiki, kodikos_mathimatos, profilId);
   if (!eurethrio.ok) {
     return eurethrio;
   }
@@ -44,24 +47,26 @@ export async function diadromi_arxeiou(
   return ok(arxeio.diadromi);
 }
 
-/** Φορτώνει τα byteof ενός αρχείου του μαθήματος, επαληθεύοντας ότι είναι PDF. */
+/** Φορτώνει τα byteof ενός αρχείου του μαθήματος (PDF, Office ή TXT). */
 export async function fortose_pdf(
   apothiki: ApothikiPyli,
   kodikos_mathimatos: string,
-  arxeio_id: string
+  arxeio_id: string,
+  profilId?: string,
 ): Promise<Apotelesma<Uint8Array>> {
-  const diadromi = await diadromi_arxeiou(apothiki, kodikos_mathimatos, arxeio_id);
+  const diadromi = await diadromi_arxeiou(apothiki, kodikos_mathimatos, arxeio_id, profilId);
   if (!diadromi.ok) {
     return diadromi;
   }
   const kathari = diadromi.timi.replace(/^\/+/, '');
   const prothema = `${kodikos_mathimatos}/arxeia/`;
-  const diadromi_apothikis = kathari.startsWith(prothema)
+  const sxetiki = kathari.startsWith(prothema)
     ? kathari
     : `${prothema}${kathari.startsWith('arxeia/') ? kathari.slice('arxeia/'.length) : kathari}`;
+  const diadromi_apothikis = diadromi_sto_profil(sxetiki, profilId);
   let dyadiko = await apothiki.diavase_dyadiko(diadromi_apothikis);
   if (!dyadiko.ok) {
-    const fallback = await apothiki.diavase_dyadiko(diadromi.timi);
+    const fallback = await apothiki.diavase_dyadiko(diadromi_sto_profil(diadromi.timi, profilId));
     if (fallback.ok) {
       dyadiko = fallback;
     }
@@ -73,6 +78,36 @@ export async function fortose_pdf(
     );
   }
   return ok(dyadiko.timi);
+}
+
+/** Φορτώνει τις εξαγμένες σελίδες/διαφάνειες ενός αρχείου (`keimeno/<arxeio_id>.json`) για προβολή μη-PDF πηγών (D08). */
+export async function fortose_exagmenes_selides(
+  apothiki: ApothikiPyli,
+  kodikos_mathimatos: string,
+  arxeio_id: string,
+  profilId?: string,
+): Promise<Apotelesma<readonly Selida[]>> {
+  const path = diadromi_sto_profil(`${kodikos_mathimatos}/.spoudes/keimeno/${arxeio_id}.json`, profilId);
+  const raw = await apothiki.diavase_keimeno(path);
+  if (!raw.ok) return raw;
+  try {
+    const parsed: unknown = JSON.parse(raw.timi);
+    if (!Array.isArray(parsed)) {
+      return apotyxia('MI_EGKYRO_SXIMA', 'Το εξαγμένο κείμενο του αρχείου δεν είναι έγκυρη λίστα σελίδων.');
+    }
+    const selides = parsed.filter(
+      (item): item is Selida =>
+        typeof item === 'object' &&
+        item !== null &&
+        'arithmos' in item &&
+        'keimeno' in item &&
+        typeof item.arithmos === 'number' &&
+        typeof item.keimeno === 'string'
+    );
+    return ok(selides);
+  } catch {
+    return apotyxia('MI_EGKYRO_SXIMA', 'Το εξαγμένο κείμενο του αρχείου δεν είναι έγκυρο JSON.');
+  }
 }
 
 /** Περιορίζει έναν αριθμό σελίδας στα όρια [1, synolo] του εγγράφου. */

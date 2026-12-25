@@ -98,6 +98,7 @@ export class MoodlePyli implements EclassPyli {
   readonly base_url: string;
   private readonly cookieJar = new CookieDiaxeiristis();
   private readonly origin: string;
+  private readonly basePath: string;
   private authenticated = false;
 
   constructor(private readonly options: MoodlePyliOptions) {
@@ -105,6 +106,11 @@ export class MoodlePyli implements EclassPyli {
     if (base.protocol !== 'https:') throw new Error('Moodle LMS must use HTTPS.');
     this.base_url = base.href.replace(/\/$/, '');
     this.origin = base.origin;
+    this.basePath = base.pathname.replace(/\/+$/, '');
+  }
+
+  private withinBasePath(pathname: string): boolean {
+    return this.basePath === '' || pathname === this.basePath || pathname.startsWith(`${this.basePath}/`);
   }
 
   pare_kefalides_lipshs(): Record<string, string> {
@@ -150,7 +156,7 @@ export class MoodlePyli implements EclassPyli {
 
     const actionValue = attribute(loginForm.attributes, 'action') ?? loginUrl;
     const action = new URL(actionValue, loginUrl);
-    if (action.origin !== this.origin || action.protocol !== 'https:') {
+    if (action.origin !== this.origin || action.protocol !== 'https:' || !this.withinBasePath(action.pathname)) {
       return apotyxia('MI_YPOSTIRIZOMENO', 'Η φόρμα Moodle οδηγεί σε εξωτερική υπηρεσία σύνδεσης (SSO).');
     }
     const fields: Record<string, string> = { username: this.options.username, password: this.options.password };
@@ -333,7 +339,9 @@ export class MoodlePyli implements EclassPyli {
   }): Promise<Apotelesma<import('@dps/core').HttpApantisi>> {
     let url: URL;
     try { url = new URL(input.url); } catch { return apotyxia('MI_EGKYRO_SXIMA', 'Μη έγκυρη διεύθυνση Moodle.'); }
-    if (url.origin !== this.origin || url.protocol !== 'https:') return apotyxia('MI_YPOSTIRIZOMENO', 'Το Moodle προσπάθησε να ανακατευθύνει εκτός της ασφαλούς πύλης του.');
+    if (url.origin !== this.origin || url.protocol !== 'https:' || !this.withinBasePath(url.pathname)) {
+      return apotyxia('MI_YPOSTIRIZOMENO', 'Το Moodle προσπάθησε να ανακατευθύνει εκτός της ασφαλούς πύλης του.');
+    }
     const cookie = this.cookieJar.pare_kefalida();
     const request: HttpAitima = {
       methodos: input.methodos,

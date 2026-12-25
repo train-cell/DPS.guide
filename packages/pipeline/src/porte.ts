@@ -42,9 +42,21 @@ export interface EisodosPipeline {
   readonly riza: string;
 }
 
+/** Αναφορά εξαγωγής ανά αρχείο (D06/D07). */
+export interface AnaforaArxeiouExagogis {
+  readonly arxeio_id: string;
+  readonly diadromi: string;
+  readonly katastasi: 'epityxia' | 'paraleifthike' | 'apotyxia';
+  readonly aitia?: string;
+  readonly selides?: number;
+}
+
 /** Αποτέλεσμα βήματος που δεν επιστρέφει οντότητα (π.χ. συγχρονισμός). */
 export interface Metriti {
   readonly megaliteres: number;
+  readonly paraleifthikan?: number;
+  readonly apotyxhmena?: number;
+  readonly anafora?: readonly AnaforaArxeiouExagogis[];
 }
 
 /** Συντομογραφίες των βημάτων που επιστρέφουν οντότητα, για τα `switch` των καλούντων. */

@@ -8,7 +8,10 @@ import { adeio, etimo, fortosi, sfalma } from '../../kathstasi/index.js';
 import type { Katastasi } from '../../kathstasi/index.js';
 import type { Periballon } from '../../periballon/index.js';
 import { xrisiPeriballontosProairetika } from '../../periballon/provolos.js';
+import { xrisiApothekisis } from '../../apothiki/index.js';
+import { fortose_rytheseis, grapse_rytheseis } from '../../apothiki/apothiki-ypiresies.js';
 import { syndesi_kai_anaktisi_mathimaton } from '../../ypiresies/index.js';
+import { enimerose_kai_energopoiise_profil } from '../../ypiresies/profil.js';
 import {
   EikonidioAsfaleias,
   EikonidioPanepistimiou,
@@ -76,12 +79,14 @@ export interface ProedriProps {
 export default function Proedri({ periballon }: ProedriProps) {
   const navigate = useNavigate();
   const productionPeriballon = xrisiPeriballontosProairetika();
+  const apothikiContext = xrisiApothekisis();
   const pyles = periballon ?? productionPeriballon;
   if (pyles === null) throw new Error('Λείπει το production Periballon provider.');
   const [base, setBase] = useState(PROEDRI_BASE_URL);
   const [xristis, setXristis] = useState('');
   const [kodikos, setKodikos] = useState('');
   const [webserviceToken, setWebserviceToken] = useState('');
+  const [apothikeusiDiapistevtirion, setApothikeusiDiapistevtirion] = useState(false);
   const [lms, setLms] = useState<LmsTemplate>('open-eclass');
   const [anamemeni, setAnamemeni] = useState(false);
   const [epixeirithike, setEpixeirithike] = useState(false);
@@ -134,29 +139,90 @@ export default function Proedri({ periballon }: ProedriProps) {
   }
 
   function allagi_vimatos(neoVima: number): void {
+    // Απαγορεύεται μετάβαση στο Βήμα 4 (Επιβεβαίωση) χωρίς επιτυχή σύνδεση (D04).
+    if (neoVima === 4 && katastasi.katastasi !== 'etimo') {
+      return;
+    }
     setTrexonVima(neoVima);
   }
 
   function proigoumeno_vima(): void {
-    setTrexonVima((palio) => palio - 1);
+    setTrexonVima((palio) => Math.max(1, palio - 1));
   }
 
-  function epomeno_vima(): void {
-    if (trexonVima < SYNOLA_VIMATA) {
-      if (trexonVima === 3 && xekinisei) {
-        void pane_syndexi();
+  async function synecheia_offline(): Promise<void> {
+    const runtime = pyles;
+    if (!runtime) return;
+    setAnamemeni(true);
+    try {
+      const nowIso = runtime.rologi.tora().toISOString();
+      const savedProfile = await enimerose_kai_energopoiise_profil(runtime.apothiki, {
+        ekdosi: 1,
+        id: 'offline',
+        onoma: 'Τοπική λειτουργία (Offline)',
+        panepistimioId: 'offline',
+        origin: 'offline://local',
+        basePath: '',
+        baseUrl: '',
+        connector: 'offline',
+        troposAuth: 'none',
+        logariasmosId: 'offline',
+        apothikevmenaDiapistevtiria: false,
+        dimiourgithike: nowIso,
+      });
+      if (!savedProfile.ok) {
+        setKatastasi(sfalma(savedProfile.sfalma));
+        return;
       }
+      const settings = await fortose_rytheseis(runtime.apothiki);
+      const neesRytheseis = {
+        ...settings,
+        energoProfilId: 'offline',
+        syndedemenoConnector: 'offline' as const,
+        baseUrl: '',
+        panepistimioId: 'offline',
+      };
+      const savedSettings = await grapse_rytheseis(runtime.apothiki, neesRytheseis);
+      if (!savedSettings.ok) {
+        setKatastasi(sfalma(savedSettings.sfalma));
+        return;
+      }
+      await apothikiContext.ananeose?.();
+      navigate('/simera');
+    } finally {
+      setAnamemeni(false);
+    }
+  }
+
+  async function epomeno_vima(): Promise<void> {
+    if (trexonVima < 3) {
       setTrexonVima((palio) => palio + 1);
       return;
     }
-    navigate('/simera');
+    if (trexonVima === 3) {
+      if (!xekinisei) {
+        setKatastasi(
+          sfalma({
+            kodikos: 'AUTH_APOTYXIA',
+            minima: 'Συμπλήρωσε διαπιστευτήρια LMS για σύνδεση ή επίλεξε «Συνέχεια χωρίς σύνδεση (Offline)».',
+          }),
+        );
+        return;
+      }
+      // Προχωρά στο Βήμα 4 ΜΟΝΟ αν η σύνδεση ολοκληρωθεί επιτυχώς (D04).
+      await pane_syndexi();
+      return;
+    }
+    if (katastasi.katastasi === 'etimo') {
+      navigate('/simera');
+    }
   }
 
-  async function pane_syndexi(): Promise<void> {
+  async function pane_syndexi(): Promise<boolean> {
     const runtime = pyles;
     if (!runtime) {
       setKatastasi(sfalma({ kodikos: 'AGNOSTO', minima: 'Το περιβάλλον δεν είναι έτοιμο.' }));
-      return;
+      return false;
     }
     setAnamemeni(true);
     setEpixeirithike(true);
@@ -169,23 +235,24 @@ export default function Proedri({ periballon }: ProedriProps) {
         kodikos,
         panepistimio_id: epilegmenoPanepistimioId,
         lms,
+        apothikeusi_diapistevtirion: apothikeusiDiapistevtirion,
         ...(webserviceToken.trim() ? { webservice_token: webserviceToken.trim() } : {}),
       });
 
       if (apotelesmaScraping.ok) {
-        if (xristis.trim()) await runtime.mystika.vale('eclass_onoma_xristi', xristis.trim());
-        if (kodikos.trim()) await runtime.mystika.vale('eclass_kodikos', kodikos);
-        await runtime.mystika.vale('eclass_panepistimio_id', epilegmenoPanepistimioId);
-        await runtime.mystika.vale('eclass_base_url', base.trim());
         setKatastasi(etimo(apotelesmaScraping.timi));
         setXristis('');
         setKodikos('');
+        setWebserviceToken('');
+        await apothikiContext.ananeose?.();
         setTrexonVima(4);
+        return true;
       } else {
         setKatastasi(sfalma({
           kodikos: apotelesmaScraping.sfalma.kodikos,
           minima: apotelesmaScraping.sfalma.minima,
         }));
+        return false;
       }
     } catch (sfalmaDiakopis) {
       katagrapse_tilemetria('error', 'Aprosmeni diakopi syndesis proedri', {
@@ -197,6 +264,7 @@ export default function Proedri({ periballon }: ProedriProps) {
           minima: 'Η σύνδεση διέκοψε απρόσμενα. Μπορείς να δοκιμάσεις ξανά.',
         })
       );
+      return false;
     } finally {
       setAnamemeni(false);
     }
@@ -216,18 +284,13 @@ export default function Proedri({ periballon }: ProedriProps) {
       <div className="proedri-epityxia-perioxh">
         <Karta
           titlos="Επιτυχής σύνδεση"
-          ypokeimeno="Η σύνδεση με το eClass ολοκληρώθηκε. Τα διαπιστευτήρια αποθηκεύτηκαν μόνο στη συσκευή σου."
+          ypokeimeno={
+            apothikeusiDiapistevtirion
+              ? 'Η σύνδεση με το LMS ολοκληρώθηκε. Τα διαπιστευτήρια αποθηκεύτηκαν κρυπτογραφημένα μόνο στη συσκευή σου.'
+              : 'Η σύνδεση με το LMS ολοκληρώθηκε. Τα διαπιστευτήρια κρατήθηκαν μόνο για την τρέχουσα συνεδρία (διαγράφονται στο κλείδωμα).'
+          }
           stoixeia={<Pilegma keimeno={`Μαθήματα: ${mathimata.length}`} entono />}
         />
-        <IonButton
-          expand="block"
-          routerLink="/simera"
-          routerDirection="forward"
-          className="proedri-eisodos-koumpi"
-          data-testid="proedri-eisodos-koumpi"
-        >
-          Είσοδος στην Εφαρμογή →
-        </IonButton>
       </div>
     );
   }
@@ -277,6 +340,17 @@ export default function Proedri({ periballon }: ProedriProps) {
           <span aria-hidden="true">💡</span>
           <p>{tipImeras}</p>
         </div>
+
+        <IonButton
+          type="button"
+          fill="outline"
+          expand="block"
+          disabled={anamemeni}
+          data-testid="proedri-offline-epilogi"
+          onClick={() => void synecheia_offline()}
+        >
+          Συνέχεια χωρίς σύνδεση (Offline)
+        </IonButton>
 
         <div className="onboarding-xaraktiristika-karta">
           <span className="onboarding-karta-ypotitlos">Πώς λειτουργεί το DPS.guide</span>
@@ -508,8 +582,23 @@ export default function Proedri({ periballon }: ProedriProps) {
             </>
           )}
 
+          <label className="odoni-xeiris" htmlFor="proedri-apothikeusi-diapistevtirion">
+            <input
+              id="proedri-apothikeusi-diapistevtirion"
+              data-testid="proedri-apothikeusi-diapistevtirion"
+              type="checkbox"
+              checked={apothikeusiDiapistevtirion}
+              onChange={(event) => setApothikeusiDiapistevtirion(event.target.checked)}
+            />
+            {canUseWebServiceToken
+              ? 'Αποθήκευση του Moodle token στο κρυπτογραφημένο vault για μελλοντικό sync (περιλαμβάνεται στα encrypted backups· ανακαλείται από τις Ρυθμίσεις).'
+              : 'Αποθήκευση διαπιστευτηρίων στο κρυπτογραφημένο vault για μελλοντικό sync (περιλαμβάνονται στα encrypted backups· ανακαλούνται από τις Ρυθμίσεις).'}
+          </label>
+
           <p className="proedri-ypostirixtiki">
-            Τα διαπιστευτήρια και το προαιρετικό token κρυπτογραφούνται στο τοπικό vault και χρησιμοποιούνται μόνο για το LMS που επέλεξες.
+            {apothikeusiDiapistevtirion
+              ? 'Τα στοιχεία κρυπτογραφούνται στο τοπικό vault και δεσμεύονται αποκλειστικά σε αυτή τη διεύθυνση LMS. Μπορείς να τα ανακαλέσεις οποτεδήποτε από τις Ρυθμίσεις.'
+              : 'Προεπιλογή: τα διαπιστευτήρια κρατιούνται μόνο για την τρέχουσα συνεδρία και σβήνονται στο κλείδωμα. Η τοπική ανάγνωση της ύλης παραμένει πάντα διαθέσιμη.'}
           </p>
 
           <IonButton
@@ -519,69 +608,87 @@ export default function Proedri({ periballon }: ProedriProps) {
             data-testid="proediri-syndeon"
             aria-label="Σύνδεση στο LMS"
           >
-            Σύνδεση
+            {anamemeni ? 'Σύνδεση & Συγχρονισμός…' : 'Σύνδεση'}
           </IonButton>
 
+          {katastasi.katastasi !== 'etimo' && (
+            <OloniKatastasis
+              katastasi={katastasi}
+              adeioMinima={
+                epixeirithike
+                  ? 'Δεν βρέθηκαν μαθήματα για αυτόν τον λογαριασμό.'
+                  : 'Πατήστε «Σύνδεση» για να δείτε τα μαθήματά σας.'
+              }
+              epanalipsiMinima="Δοκίμασε ξανά"
+              epanalipsi={ananevei}
+            >
+              {akriveia}
+            </OloniKatastasis>
+          )}
         </form>
       </div>
 
-      {/* 5. Step 4: Epivevaiosi & Oloklirosi (Receipt & Confirmation opws IMG_0495) */}
+      {/* 5. Step 4: Epivevaiosi & Oloklirosi (emfanizetai MONO meta apo epitychi syndesi - D04) */}
       <div className={`onboarding-vima-periexomeno vima-4${trexonVima === 4 ? ' vima-energo' : ' vima-krifo'}`}>
         <div className="onboarding-vima-epikefalida">
           <h2>Επιβεβαίωση & Επισκόπηση</h2>
-          <p>Όλα είναι έτοιμα για την έναρξη των σπουδών σου.</p>
+          <p>
+            {katastasi.katastasi === 'etimo'
+              ? 'Η σύνδεση με το LMS ολοκληρώθηκε με επιτυχία.'
+              : 'Ολοκλήρωσε τη σύνδεση στο Βήμα 3 ή επίλεξε λειτουργία Offline.'}
+          </p>
         </div>
 
-        <div className="onboarding-apodeixi-karta">
-          <div className="onboarding-apodeixi-koryfi">
-            <span className="onboarding-apodeixi-sygxaritiria">Συγχαρητήρια! 🎉</span>
-            <h3 className="onboarding-apodeixi-titlos">Το ακαδημαϊκό σου προφίλ είναι έτοιμο</h3>
-          </div>
-          <div className="onboarding-apodeixi-grammes">
-            <div className="onboarding-apodeixi-grammi">
-              <span className="apodeixi-etiketa">Πανεπιστήμιο</span>
-              <span className="apodeixi-timi">{epilegmenoPanepistimio.onoma}</span>
+        {katastasi.katastasi === 'etimo' && (
+          <>
+            <div className="onboarding-apodeixi-karta">
+              <div className="onboarding-apodeixi-koryfi">
+                <span className="onboarding-apodeixi-sygxaritiria">Συγχαρητήρια! 🎉</span>
+                <h3 className="onboarding-apodeixi-titlos">Το ακαδημαϊκό σου προφίλ είναι έτοιμο</h3>
+              </div>
+              <div className="onboarding-apodeixi-grammes">
+                <div className="onboarding-apodeixi-grammi">
+                  <span className="apodeixi-etiketa">Πανεπιστήμιο</span>
+                  <span className="apodeixi-timi">{epilegmenoPanepistimio.onoma}</span>
+                </div>
+                <div className="onboarding-apodeixi-grammi">
+                  <span className="apodeixi-etiketa">Πύλη LMS</span>
+                  <span className="apodeixi-timi">{base}</span>
+                </div>
+                <div className="onboarding-apodeixi-grammi">
+                  <span className="apodeixi-etiketa">Ασφάλεια</span>
+                  <span className="apodeixi-timi">Κρυπτογραφημένο τοπικό vault</span>
+                </div>
+                <div className="onboarding-apodeixi-grammi">
+                  <span className="apodeixi-etiketa">Λειτουργία</span>
+                  <span className="apodeixi-timi">Local-first · διαθέσιμο offline μετά τον συγχρονισμό</span>
+                </div>
+              </div>
             </div>
-            <div className="onboarding-apodeixi-grammi">
-              <span className="apodeixi-etiketa">Πύλη LMS</span>
-              <span className="apodeixi-timi">{base}</span>
-            </div>
-            <div className="onboarding-apodeixi-grammi">
-              <span className="apodeixi-etiketa">Ασφάλεια</span>
-              <span className="apodeixi-timi">Κρυπτογραφημένο τοπικό vault</span>
-            </div>
-            <div className="onboarding-apodeixi-grammi">
-              <span className="apodeixi-etiketa">Λειτουργία</span>
-              <span className="apodeixi-timi">Local-first · διαθέσιμο offline μετά τον συγχρονισμό</span>
-            </div>
-          </div>
-        </div>
 
-        <OloniKatastasis
-          katastasi={katastasi}
-          adeioMinima={
-            epixeirithike
-              ? 'Δεν βρέθηκαν μαθήματα για αυτόν τον λογαριασμό.'
-              : 'Πατήστε «Σύνδεση» για να δείτε τα μαθήματά σας.'
-          }
-          epanalipsiMinima="Δοκίμασε ξανά"
-          epanalipsi={ananevei}
-        >
-          {akriveia}
-        </OloniKatastasis>
+            <OloniKatastasis
+              katastasi={katastasi}
+              adeioMinima="Δεν βρέθηκαν μαθήματα για αυτόν τον λογαριασμό."
+              epanalipsiMinima="Δοκίμασε ξανά"
+              epanalipsi={ananevei}
+            >
+              {akriveia}
+            </OloniKatastasis>
 
-        <IonButton
-          expand="block"
-          routerLink="/simera"
-          routerDirection="forward"
-          className="proedri-eisodos-koumpi"
-          data-testid="proedri-eisodos-koumpi"
-        >
-          Είσοδος στην Εφαρμογή →
-        </IonButton>
+            <IonButton
+              expand="block"
+              routerLink="/simera"
+              routerDirection="forward"
+              className="proedri-eisodos-koumpi"
+              data-testid="proedri-eisodos-koumpi"
+            >
+              Είσοδος στην Εφαρμογή →
+            </IonButton>
+          </>
+        )}
       </div>
 
-      {/* 6. Bevel Bottom Navigation Dock (opws IMG_0475, IMG_0477) */}
+      {/* 6. Bevel Bottom Navigation Dock */}
       <nav className="onboarding-ploigisi-mpara" aria-label="Πλοήγηση onboarding">
         <button
           type="button"
@@ -595,12 +702,13 @@ export default function Proedri({ periballon }: ProedriProps) {
         <button
           type="button"
           className="onboarding-koumpi-epomeno"
-          onClick={epomeno_vima}
+          onClick={() => void epomeno_vima()}
+          disabled={anamemeni}
           data-testid="onboarding-epomeno-koumpi"
         >
           {trexonVima === 1 && 'Επόμενο: Ίδρυμα →'}
           {trexonVima === 2 && 'Επόμενο: Σύνδεση →'}
-          {trexonVima === 3 && (xekinisei ? 'Σύνδεση στο eClass →' : 'Συνέχεια →')}
+          {trexonVima === 3 && (anamemeni ? 'Σύνδεση σε εξέλιξη…' : xekinisei ? 'Σύνδεση στο eClass →' : 'Συνέχεια →')}
           {trexonVima === 4 && 'Είσοδος στην Εφαρμογή ✓'}
         </button>
       </nav>

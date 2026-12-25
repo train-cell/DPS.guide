@@ -10,10 +10,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { ok } from '@dps/core';
 import type { Arxeio, Mathima } from '@dps/core';
 import { etimo } from '../../kathstasi/katastasi.js';
-import { fortose_mathimata_apo_apothiki } from '../../ypiresies/index.js';
-import { fortose_eurethrio } from '../../provoli-pdf/provoli-ypiresies.js';
-import { me_tilemetria } from '../../tilemetria/tilemetria.js';
-import { epanasygxronise_mathimata_apo_apothiki } from '../../ypiresies/syndesi-eclass.js';
 import Mathimata, {
   KartaMathimatos,
   DentroArxeionMathimatos,
@@ -189,7 +185,7 @@ vi.mock('../../ypiresies/syndesi-eclass.js', () => ({
 }));
 
 /** Δείχνει την οθόνη με τα δεδομένα που επιστρέφει η πλαστική υπηρεσία. */
-async function apotelesma_ergazias(apotelesma: () => Promise<unknown>) {
+async function apotelesma_ergazias(apotelesma: () => unknown) {
   mocks.fortose_mathimata_apo_apothiki.mockResolvedValue(apotelesma());
   render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
   await waitFor(
@@ -242,7 +238,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     }
     const links = screen.getAllByTestId('mathimata-karta');
     expect(links.length).toBe(4);
-    expect(links[0].getAttribute('href')).toBe('/xartis');
+    expect(links[0]!.getAttribute('href')).toBe('/xartis');
   });
 
   it('αποδίδει την κενή κατάσταση όταν η λίστα είναι άδεια', async () => {
@@ -306,7 +302,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     render(
       me_periballon_test(
         <MemoryRouter>
-          <KartaMathimatos mathima={pseudos_mathimata()[0]} />
+          <KartaMathimatos mathima={pseudos_mathimata()[0]!} />
         </MemoryRouter>
       )
     );
@@ -320,7 +316,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     render(
       me_periballon_test(
         <MemoryRouter>
-          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]} />
+          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]!} />
         </MemoryRouter>
       )
     );
@@ -337,7 +333,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     render(
       me_periballon_test(
         <MemoryRouter>
-          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]} />
+          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]!} />
         </MemoryRouter>
       )
     );
@@ -347,35 +343,23 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     );
   });
 
-  it('ο συγχρονισμός προχωράει στάδια μέσω του interval και ολοκληρώνεται', async () => {
-    mocks.me_tilemetria.mockImplementation(async (_onoma, ektelesi) => {
+  it('ο συγχρονισμός προχωράει με πραγματικά γεγονότα προόδου (onProodos) χωρίς ψεύτικο interval και ολοκληρώνεται', async () => {
+    mocks.me_tilemetria.mockImplementation(async (_onoma, ektelesi) => ektelesi());
+    mocks.epanasygxronise_mathimata_apo_apothiki.mockImplementation(async (_periballon, opts) => {
+      opts?.onProodos?.({ stadio: 2, trexon: 1, synolo: 2, minima: 'Συγχρονισμός ΠΛΗ201 (1 από 2)...' });
       await new Promise<void>((resolve) => {
-        void setTimeout(resolve, 3200);
+        void setTimeout(resolve, 20);
       });
-      return ektelesi();
+      opts?.onProodos?.({ stadio: 3, trexon: 2, synolo: 2, minima: 'Κρυπτογράφηση & αποθήκευση στο vault...' });
+      return ok(pseudos_mathimata());
     });
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
     fireEvent.click(screen.getByText('Συγχρονισμός από LMS'));
 
-    await new Promise<void>((resolve) => {
-      void setTimeout(resolve, 400);
-    });
-    expect(screen.getByTestId('proodos-pososto').textContent).toContain('35%');
-
-    await new Promise<void>((resolve) => {
-      void setTimeout(resolve, 350);
-    });
-    expect(screen.getByTestId('proodos-pososto').textContent).toContain('50%');
-
-    await new Promise<void>((resolve) => {
-      void setTimeout(resolve, 700);
-    });
-    expect(screen.getByTestId('proodos-pososto').textContent).toContain('80%');
-
-    await new Promise<void>((resolve) => {
-      void setTimeout(resolve, 1400);
-    });
-    expect(screen.getByTestId('proodos-pososto').textContent).toContain('95%');
+    await waitFor(() => {
+      expect(screen.getByTestId('mathimata-sygxronismos-akyrosi')).toBeDefined();
+      expect(screen.getByTestId('proodos-pososto').textContent).toContain('50%');
+    }, { timeout: 2000 });
 
     await waitFor(async () => {
       expect(screen.getByText(/Ο συγχρονισμός ολοκληρώθηκε/));
@@ -385,7 +369,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     for (const mathima of pseudos_mathimata()) {
       expect(screen.getByTestId(`mathima-kartela-${mathima.kodikos}`));
     }
-  }, 20000);
+  });
 
   it('ο συγχρονισμός δείχνει σφάλμα όταν η αποστολή αποτυγχάνει', async () => {
     mocks.epanasygxronise_mathimata_apo_apothiki.mockResolvedValue({
@@ -412,16 +396,17 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     }, { timeout: 5000 });
   });
 
-  it('η φωνητική εξέταση ανοίγει και κλείνει με το κουμπί', async () => {
+  it('η φωνητική εξέταση ανοίγει και κλείνει με το κουμπί χωρίς hardcoded ερώτηση όταν λείπει οδηγός', async () => {
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
     const koumpi = screen.getByTestId('mathimata-toggle-voice-btn');
     expect(koumpi.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(koumpi);
     expect(koumpi.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('Ποια είναι η χρονική πολυπλοκότητα της δυαδικής αναζήτησης;'));
+    expect(screen.getByTestId('mathimata-voice-empty')).toBeDefined();
+    expect(screen.queryByText(/δυαδικής αναζήτησης/i)).toBeNull();
     fireEvent.click(koumpi);
     expect(koumpi.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('Ποια είναι η χρονική πολυπλοκότητα')).toBeNull();
+    expect(screen.queryByTestId('mathimata-voice-empty')).toBeNull();
   });
 
   it('οι αναλυτικές ενδείξεις προόδου είναι σωστές για κάθε στάδιο', async () => {
@@ -483,7 +468,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     const { unmount } = render(
       me_periballon_test(
         <MemoryRouter>
-          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]} />
+          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]!} />
         </MemoryRouter>
       )
     );
@@ -502,7 +487,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     render(
       me_periballon_test(
         <MemoryRouter>
-          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]} />
+          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]!} />
         </MemoryRouter>
       )
     );
@@ -519,7 +504,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     render(
       me_periballon_test(
         <MemoryRouter>
-          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]} />
+          <DentroArxeionMathimatos mathima={pseudos_mathimata()[0]!} />
         </MemoryRouter>
       )
     );
@@ -540,7 +525,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
   });
 
   it('η κάρτα δείχνει κωδικό και εξάμηνο όταν λείπει ο καθηγητής', async () => {
-    const mathima = { ...pseudos_mathimata()[0], kathigitis: null };
+    const mathima = { ...pseudos_mathimata()[0]!, kathigitis: undefined };
     const html = renderToStaticMarkup(
       me_periballon_test(
         <MemoryRouter>

@@ -40,6 +40,13 @@ export class TopikiSyndesi implements SyndesiStratigiki {
       /\/+$/,
       ''
     );
+    let expected_base: URL;
+    try {
+      expected_base = new URL(base);
+    } catch {
+      return apotyxia('MI_EGKYRO_SXIMA', 'Η διεύθυνση Open eClass δεν είναι έγκυρη.');
+    }
+    const base_path = expected_base.pathname.replace(/\/+$/, '');
     const login_url = `${base}${PATH_LOGIN}`;
 
     // Βήμα 1: GET login_form.php για ανάκτηση τυχόν κρυφών πεδίων και cookies
@@ -64,10 +71,56 @@ export class TopikiSyndesi implements SyndesiStratigiki {
       return apantisi_forma;
     }
 
+    // Έλεγχος ότι η σελίδα σύνδεσης δεν ανακατευθύνθηκε σε εξωτερικό SSO / άλλο origin
+    const teliko_forma_url_raw = apantisi_forma.timi.teliko_url || login_url;
+    let teliko_forma_url: URL;
+    try {
+      teliko_forma_url = new URL(teliko_forma_url_raw, login_url);
+    } catch {
+      return apotyxia('MI_EGKYRO_SXIMA', 'Μη έγκυρη τελική διεύθυνση σελίδας σύνδεσης.');
+    }
+    if (
+      teliko_forma_url.origin !== expected_base.origin ||
+      (expected_base.protocol === 'https:' && teliko_forma_url.protocol !== 'https:')
+    ) {
+      return apotyxia(
+        'MI_YPOSTIRIZOMENO',
+        'Το portal ανακατεύθυνε σε εξωτερική υπηρεσία σύνδεσης (SSO), η οποία δεν υποστηρίζεται.'
+      );
+    }
+
     perivallon.cookie_diaxeiristis.apothikefse_apo_kefalides(apantisi_forma.timi.kefalides);
 
     const html_formas = apantisi_forma.timi.keimeno ?? '';
     const stoixeia_formas = this.analysi_formas(html_formas, login_url);
+    if (stoixeia_formas === null) {
+      return apotyxia(
+        'MI_YPOSTIRIZOMENO',
+        'Η σελίδα σύνδεσης δεν περιέχει τυπική φόρμα κωδικού πρόσβασης (πιθανή σελίδα SSO ή μη υποστηριζόμενο portal). Η αποστολή διαπιστευτηρίων ακυρώθηκε.'
+      );
+    }
+
+    // Έλεγχος ότι το action της φόρμας παραμένει στο ίδιο HTTPS origin & base path
+    let action_url: URL;
+    try {
+      action_url = new URL(stoixeia_formas.action, teliko_forma_url.href);
+    } catch {
+      return apotyxia('MI_EGKYRO_SXIMA', 'Η φόρμα σύνδεσης έχει μη έγκυρη διεύθυνση προορισμού.');
+    }
+    const entos_base_path =
+      base_path === '' ||
+      action_url.pathname === base_path ||
+      action_url.pathname.startsWith(`${base_path}/`);
+    if (
+      action_url.origin !== expected_base.origin ||
+      (expected_base.protocol === 'https:' && action_url.protocol !== 'https:') ||
+      !entos_base_path
+    ) {
+      return apotyxia(
+        'MI_YPOSTIRIZOMENO',
+        'Η φόρμα σύνδεσης οδηγεί σε διαφορετικό προορισμό ή εξωτερικό SSO. Η αποστολή διαπιστευτηρίων ακυρώθηκε.'
+      );
+    }
 
     // Βήμα 2: POST διαπιστευτηρίων (ΜΙΑ ΜΟΝΟ ΠΡΟΣΠΑΘΕΙΑ - ΠΟΤΕ RETRY ΣΕ ΛΑΘΟΣ ΚΩΔΙΚΟ)
     const soma_forma: Record<string, string> = {
@@ -86,7 +139,7 @@ export class TopikiSyndesi implements SyndesiStratigiki {
 
     const apantisi_login = await perivallon.http.aitima({
       methodos: 'POST',
-      url: stoixeia_formas.action,
+      url: action_url.href,
       soma_forma,
       kefalides: kefalides_post,
       akolouthise_anakateuthinseis: true,
@@ -104,6 +157,18 @@ export class TopikiSyndesi implements SyndesiStratigiki {
     const teliko_url = apantisi_login.timi.teliko_url;
     const soma_apantisis = apantisi_login.timi.keimeno ?? '';
 
+    try {
+      const parsedFinal = new URL(teliko_url, base);
+      if (parsedFinal.origin !== expected_base.origin) {
+        return apotyxia(
+          'MI_YPOSTIRIZOMENO',
+          'Η σύνδεση ανακατευθύνθηκε σε εξωτερική υπηρεσία (SSO), η οποία δεν υποστηρίζεται.'
+        );
+      }
+    } catch {
+      // Αγνοείται αν το teliko_url είναι σχετικό· θα ελεγχθεί παρακάτω.
+    }
+
     // Έλεγχος αποτυχίας πιστοποίησης
     if (katastasi === 401 || katastasi === 403) {
       return apotyxia(
@@ -113,9 +178,10 @@ export class TopikiSyndesi implements SyndesiStratigiki {
     }
 
     if (einai_anakateuthinsi_login(teliko_url)) {
+      const asfales_url = katharise_url_gia_minima(teliko_url);
       return apotyxia(
         'AUTH_APOTYXIA',
-        `Αποτυχία πιστοποίησης: ανακατεύθυνση στη σελίδα σύνδεσης (${teliko_url})`
+        `Αποτυχία πιστοποίησης: ανακατεύθυνση στη σελίδα σύνδεσης (${asfales_url})`
       );
     }
 
@@ -129,51 +195,76 @@ export class TopikiSyndesi implements SyndesiStratigiki {
     return ok(undefined);
   }
 
-  private analysi_formas(html: string, fallback_action: string): FormasPedia {
-    let action = fallback_action;
-    const match_action = /<form\b[^>]*\baction\s*=\s*["']([^"']+)["']/i.exec(html);
-    if (match_action && match_action[1]) {
-      const act = match_action[1];
-      if (act.startsWith('http')) {
-        action = act;
-      } else if (act.startsWith('/')) {
-        const u = new URL(fallback_action);
-        action = `${u.origin}${act}`;
-      } else {
-        const u = new URL(fallback_action);
-        action = new URL(act, u).toString();
+  private analysi_formas(html: string, fallback_action: string): FormasPedia | null {
+    const formBlocks: Array<{ readonly attrs: string; readonly body: string }> = [];
+    const formRegex = /<form\b([^>]*)>([\s\S]*?)<\/form>/gi;
+    let formMatch: RegExpExecArray | null;
+    while ((formMatch = formRegex.exec(html)) !== null) {
+      formBlocks.push({ attrs: formMatch[1] ?? '', body: formMatch[2] ?? '' });
+    }
+    if (formBlocks.length === 0) {
+      const openFormMatch = /<form\b([^>]*)>([\s\S]*)$/i.exec(html);
+      if (openFormMatch) {
+        formBlocks.push({ attrs: openFormMatch[1] ?? '', body: openFormMatch[2] ?? '' });
       }
     }
 
-    let pedio_kodikou = 'pass';
+    const passwordInputRegex = /<input\b[^>]*\btype\s*=\s*(?:["']password["']|password(?:\s|\/|>))/i;
+    const loginForm = formBlocks.find((block) => passwordInputRegex.test(block.body));
+    if (!loginForm) {
+      return null;
+    }
+
+    let action = fallback_action;
+    const act = this.pare_idiotita(loginForm.attrs, 'action');
+    if (act && act.trim().length > 0) {
+      const trimmedAct = act.trim();
+      if (trimmedAct.startsWith('http://') || trimmedAct.startsWith('https://')) {
+        action = trimmedAct;
+      } else if (trimmedAct.startsWith('/')) {
+        const u = new URL(fallback_action);
+        action = `${u.origin}${trimmedAct}`;
+      } else {
+        const u = new URL(fallback_action);
+        action = new URL(trimmedAct, u).toString();
+      }
+    }
+
+    let pedio_kodikou = '';
     let pedio_xristi = 'uname';
     const pedia_formas: Record<string, string> = {};
 
     const protypos_input = /<input\b([^>]*)>/gi;
     let match: RegExpExecArray | null;
 
-    while ((match = protypos_input.exec(html)) !== null) {
+    while ((match = protypos_input.exec(loginForm.body)) !== null) {
       const tag = match[1];
       if (!tag) continue;
       const typos = (this.pare_idiotita(tag, 'type') ?? 'text').toLowerCase();
       const onoma = this.pare_idiotita(tag, 'name');
       const timi = this.pare_idiotita(tag, 'value') ?? '';
 
+      if (typos === 'password') {
+        pedio_kodikou = onoma || 'pass';
+        continue;
+      }
       if (!onoma) continue;
 
-      if (typos === 'password') {
-        pedio_kodikou = onoma;
-      } else if (typos === 'hidden') {
+      if (typos === 'hidden') {
         pedia_formas[onoma] = timi;
       } else if (typos === 'submit') {
         pedia_formas[onoma] = timi;
-      } else if (typos === 'text' && pedio_xristi === 'uname') {
+      } else if ((typos === 'text' || typos === 'email') && pedio_xristi === 'uname') {
         pedio_xristi = onoma;
       }
     }
 
+    if (!pedio_kodikou) {
+      return null;
+    }
+
     const protypos_button = /<button\b([^>]*)>[\s\S]*?<\/button>/gi;
-    for (let button = protypos_button.exec(html); button !== null; button = protypos_button.exec(html)) {
+    for (let button = protypos_button.exec(loginForm.body); button !== null; button = protypos_button.exec(loginForm.body)) {
       const tag = button[1];
       if (!tag) continue;
       const typos = (this.pare_idiotita(tag, 'type') ?? 'submit').toLowerCase();
@@ -194,5 +285,15 @@ export class TopikiSyndesi implements SyndesiStratigiki {
     }
     const xoris = new RegExp(`\\b${onoma}\\s*=\\s*([^\\s"'>]+)`, 'i').exec(tag);
     return xoris && xoris[1] !== undefined ? xoris[1] : null;
+  }
+}
+
+/** Αφαιρεί query strings και fragments από URL πριν μπει σε μήνυμα σφάλματος. */
+function katharise_url_gia_minima(raw: string): string {
+  try {
+    const parsed = new URL(raw);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return raw.split('?')[0]?.split('#')[0] ?? raw;
   }
 }

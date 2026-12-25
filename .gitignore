@@ -44,6 +44,7 @@ apps/mobile/ios/App/App.xcworkspace/xcuserdata/
 apps/mobile/ios/App/*.xcuserstate
 .local/
 apps/mobile/public/ocr/
+apps/mobile/public/pdf/
 apps/mobile/native-artifacts/
 
 # Storage & Runtime Data (Local Filesystem)

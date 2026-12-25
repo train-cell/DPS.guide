@@ -68,7 +68,7 @@ export function OloniKatastasis<T>({
 
   if (katastasi.katastasi === 'sfalma') {
     return (
-      <div className="katastasi-periochos" data-testid="katastasi-sfalma">
+      <div className="katastasi-periochos" data-testid="katastasi-sfalma" role="alert">
         <div className="sfalta">
           <p className="sfalta-titlos">⚠ Δεν πήγε καλά</p>
           <p className="sfalta-kodikos">{katastasi.sfalma.kodikos}</p>

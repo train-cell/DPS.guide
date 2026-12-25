@@ -9,6 +9,8 @@ import type {
 export interface EpilogesCrawl {
   readonly kathysterisi_ms?: number;
   readonly simatodotis?: AbortSignal;
+  /** Καλείται κάθε φορά που ένας υποφάκελος παραλείπεται (π.χ. 404 ή σφάλμα δικτύου) αντί για σιωπηλή αγνόηση. */
+  readonly onParaleipsiFakelou?: (diadromi: string, aitia: string) => void;
 }
 
 export interface ParametroiSygxronismou {

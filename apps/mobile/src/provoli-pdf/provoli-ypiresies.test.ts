@@ -134,7 +134,7 @@ describe('provoli-ypiresies.ts — φόρτωση PDF', () => {
       diagrafi: vi.fn().mockResolvedValue(undefined),
     };
 
-    const apotelesma = await fortose_pdf(apothiki as any, 'PLH101', '1');
+    const apotelesma = await fortose_pdf(apothiki as unknown as import('@dps/core').ApothikiPyli, 'PLH101', '1');
 
     expect(apotelesma.ok).toBe(false);
     if (!apotelesma.ok) {
@@ -169,18 +169,18 @@ describe('provoli-ypiresies.ts — φόρτωση PDF', () => {
         ok(JSON.stringify([{ id: '1', diadromi: 'a.pdf' }]))
       ),
       grapse_keimeno: vi.fn().mockResolvedValue(undefined),
-      diavase_dyadiko: vi.fn().mockResolvedValue(apotyxia('DEN_ANOIGEI', 'δεν υπάρχει')),
+      diavase_dyadiko: vi.fn().mockResolvedValue(apotyxia('DEN_VRETHIKE', 'δεν υπάρχει')),
       grapse_dyadiko: vi.fn().mockResolvedValue(undefined),
       yparxei: vi.fn().mockResolvedValue(false),
       lista: vi.fn().mockResolvedValue(undefined),
       diagrafi: vi.fn().mockResolvedValue(undefined),
     };
 
-    const apotelesma = await fortose_pdf(apothiki as any, 'PLH101', '1');
+    const apotelesma = await fortose_pdf(apothiki as unknown as import('@dps/core').ApothikiPyli, 'PLH101', '1');
 
     expect(apotelesma.ok).toBe(false);
     if (!apotelesma.ok) {
-      expect(apotelesma.sfalma.kodikos).toBe('DEN_ANOIGEI');
+      expect(apotelesma.sfalma.kodikos).toBe('DEN_VRETHIKE');
     }
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IonButton, IonProgressBar } from '@ionic/react';
 import type { Mathima, Arxeio } from '@dps/core';
@@ -6,9 +6,15 @@ import { Karta, OloniKatastasis, Pilegma, ProskelesioOmonimas } from '../../koin
 import type { Katastasi } from '../../kathstasi/index.js';
 import { fortosi, sfalma } from '../../kathstasi/index.js';
 import { xrisiPeriballontos } from '../../periballon/index.js';
-import { xrisiApothekisis } from '../../apothiki/index.js';
-import { fortose_mathimata_apo_apothiki } from '../../ypiresies/index.js';
-import { epanasygxronise_mathimata_apo_apothiki } from '../../ypiresies/syndesi-eclass.js';
+import { katagrapse_leitner_apantisi, xrisiApothekisis } from '../../apothiki/index.js';
+import { analise_odigo_md, fortose_mathimata_apo_apothiki } from '../../ypiresies/index.js';
+import { diadromi_sto_profil } from '../../ypiresies/profil.js';
+import { topiki_imerominia_iso } from '@dps/core';
+import { analise_erwtisi_autoelegchou } from '../odigos/odigos.js';
+import {
+  epanasygxronise_mathimata_apo_apothiki,
+  type ProodosSygxronismouEvent,
+} from '../../ypiresies/syndesi-eclass.js';
 import { fortose_eurethrio } from '../../provoli-pdf/provoli-ypiresies.js';
 import { katagrapse_tilemetria, me_tilemetria } from '../../tilemetria/tilemetria.js';
 import { FwnitikiKarta } from './fwnitiki-karta.js';
@@ -33,12 +39,14 @@ export function DentroArxeionMathimatos({
   readonly mathima: Mathima;
 }) {
   const periballon = xrisiPeriballontos();
+  const { rytheseis } = xrisiApothekisis();
+  const profilId = rytheseis.energoProfilId;
   const [arxeia, setArxeia] = useState<readonly Arxeio[]>([]);
   const [fortonei, setFortonei] = useState(true);
 
   useEffect(() => {
     let active = true;
-    void fortose_eurethrio(periballon.apothiki, mathima.kodikos).then((apotelema) => {
+    void fortose_eurethrio(periballon.apothiki, mathima.kodikos, profilId).then((apotelema) => {
       if (active) {
         if (apotelema.ok) {
           setArxeia(apotelema.timi);
@@ -49,7 +57,7 @@ export function DentroArxeionMathimatos({
     return () => {
       active = false;
     };
-  }, [periballon.apothiki, mathima.kodikos]);
+  }, [periballon.apothiki, mathima.kodikos, profilId]);
 
   if (fortonei || arxeia.length === 0) {
     return null;
@@ -105,18 +113,26 @@ export const STADIA_SYGXRONISMOU: readonly string[] = [
 export interface ProodosSygxronismouProps {
   readonly stadio?: number;
   readonly pososto?: number;
+  /** Πραγματικό μήνυμα τρέχοντος βήματος (π.χ. «Συγχρονισμός CS101 (1 από 2)...»). */
+  readonly keimeno?: string;
+  /** Αν true και δεν έχει δοθεί pososto, εμφανίζει indeterminate μπάρα αντί ψεύτικου %. */
+  readonly aoristo?: boolean;
 }
 
-/** Component αναλυτικής προόδου συγχρονισμού με granular feedback και IonProgressBar. */
+/** Component αναλυτικής προόδου συγχρονισμού με πραγματικά γεγονότα (χωρίς ψεύτικο timer). */
 export function ProodosSygxronismou({
   stadio = 1,
   pososto,
+  keimeno,
+  aoristo = false,
 }: ProodosSygxronismouProps) {
   const trexonStadio = Math.max(1, Math.min(STADIA_SYGXRONISMOU.length, stadio));
   const telikoPososto = pososto !== undefined
     ? Math.max(0, Math.min(100, Math.round(pososto)))
-    : Math.round((trexonStadio / STADIA_SYGXRONISMOU.length) * 100);
-  const trexonKeimeno = STADIA_SYGXRONISMOU[trexonStadio - 1] ?? STADIA_SYGXRONISMOU[0];
+    : aoristo
+      ? undefined
+      : Math.round((trexonStadio / STADIA_SYGXRONISMOU.length) * 100);
+  const trexonKeimeno = keimeno ?? STADIA_SYGXRONISMOU[trexonStadio - 1] ?? STADIA_SYGXRONISMOU[0];
 
   return (
     <div
@@ -129,9 +145,11 @@ export function ProodosSygxronismou({
         <span className="proodos-sygxronismou-stadio-titlos">
           Στάδιο {trexonStadio} από {STADIA_SYGXRONISMOU.length}
         </span>
-        <span className="proodos-sygxronismou-pososto" data-testid="proodos-pososto">
-          {telikoPososto}%
-        </span>
+        {telikoPososto !== undefined && (
+          <span className="proodos-sygxronismou-pososto" data-testid="proodos-pososto">
+            {telikoPososto}%
+          </span>
+        )}
       </div>
 
       <div
@@ -142,7 +160,11 @@ export function ProodosSygxronismou({
         aria-valuemax={100}
         aria-label={trexonKeimeno}
       >
-        <IonProgressBar value={telikoPososto / 100} />
+        {telikoPososto === undefined ? (
+          <IonProgressBar type="indeterminate" />
+        ) : (
+          <IonProgressBar value={telikoPososto / 100} />
+        )}
       </div>
 
       <div className="proodos-sygxronismou-keimeno">
@@ -171,7 +193,7 @@ export function ProodosSygxronismou({
   );
 }
 
-/** Κάρτα ενός μαθήματος που οδηγεί στον χάρτη ενοτήτων του με πλούσια UniStudents μεταδεδομένα. */
+/** Κάρτα ενός μαθήματος που οδηγεί στον χάρτη ενοτήτων του με ακριβή κατάσταση συγχρονισμού. */
 export function KartaMathimatos({
   mathima,
   einaiTrexon,
@@ -181,16 +203,18 @@ export function KartaMathimatos({
 }) {
   const { allaxe_kodiko_mathimatos, kodikosMathimatos } = xrisiApothekisis();
   const energos = einaiTrexon ?? (kodikosMathimatos === mathima.kodikos);
+  const statusLabel = mathima.katastasi_sygxronismou
+    ? mathima.katastasi_sygxronismou
+    : mathima.epilegmeno
+      ? MINIMA_SYNXRONISMENOU
+      : 'Εκκρεμεί';
+  const einaiEpityxes = statusLabel === MINIMA_SYNXRONISMENOU;
 
   const akseis = (
     <div className="karta-mathimatos-akseis">
       {energos && <Pilegma entono keimeno="Ενεργό" />}
       {mathima.ects !== undefined && <Pilegma keimeno={`${mathima.ects} ECTS`} />}
-      {mathima.epilegmeno ? (
-        <Pilegma entono keimeno={MINIMA_SYNXRONISMENOU} />
-      ) : (
-        <Pilegma keimeno="Εκκρεμεί" />
-      )}
+      <Pilegma entono={einaiEpityxes} keimeno={statusLabel} />
     </div>
   );
 
@@ -219,23 +243,74 @@ export function KartaMathimatos({
 /** Λίστα μαθημάτων με φόρτωση, κενό, σφάλμα και δεδομένα πάνω από το OloniKatastasis. */
 export default function Mathimata() {
   const periballon = xrisiPeriballontos();
-  const { kodikosMathimatos } = xrisiApothekisis();
+  const { kodikosMathimatos, rytheseis, ananeose } = xrisiApothekisis();
+  const profilId = rytheseis.energoProfilId;
   const [katastasi, setKatastasi] = useState<Katastasi<readonly Mathima[]>>(fortosi<readonly Mathima[]>());
   const [prospatheies, setProspatheies] = useState(0);
   const [anazitisi, setAnazitisi] = useState('');
   const [filtro, setFiltro] = useState<'ola' | 'sygxronismena' | 'ekkremei'>('ola');
   const [sygxronizetai, setSygxronizetai] = useState(false);
-  const [stadioSygxronismou, setStadioSygxronismou] = useState(1);
-  const [posostoSygxronismou, setPosostoSygxronismou] = useState(20);
+  const [proodosEvent, setProodosEvent] = useState<ProodosSygxronismouEvent | null>(null);
   const [minimaSygxronismou, setMinimaSygxronismou] = useState<{
     readonly typos: 'epitychia' | 'sfalma';
     readonly keimeno: string;
   } | null>(null);
   const [emfanisiFwnitikis, setEmfanisiFwnitikis] = useState(false);
+  const [fwnitikiErwtisi, setFwnitikiErwtisi] = useState<{
+    readonly erwtisi: string;
+    readonly apantisi: string;
+    readonly ennoia: string;
+    readonly lexeisKleidia: readonly string[];
+  } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!emfanisiFwnitikis || !kodikosMathimatos) {
+      setFwnitikiErwtisi(null);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const dir = diadromi_sto_profil(`${kodikosMathimatos}/.spoudes/odigoi`, profilId);
+      const listed = await periballon.apothiki.lista(dir);
+      if (!active || !listed.ok) {
+        if (active) setFwnitikiErwtisi(null);
+        return;
+      }
+      for (const path of listed.timi.filter((f) => f.endsWith('.md')).sort()) {
+        const raw = await periballon.apothiki.diavase_keimeno(path);
+        if (!active || !raw.ok) continue;
+        const unitId = path.split('/').pop()?.replace(/\.md$/, '') ?? 'en';
+        const parsed = analise_odigo_md(unitId, raw.timi);
+        const firstLine = parsed?.tmimata.autoelegchos?.keimena[0];
+        if (firstLine) {
+          const qa = analise_erwtisi_autoelegchou(firstLine, 0, unitId);
+          const keywords = qa.apantisi
+            .split(/[\s.,;:!?()«»"']+/)
+            .map((w) => w.trim().toLowerCase())
+            .filter((w) => w.length >= 4)
+            .slice(0, 5);
+          if (active) {
+            setFwnitikiErwtisi({
+              erwtisi: qa.erwtisi,
+              apantisi: qa.apantisi,
+              ennoia: qa.ennoia,
+              lexeisKleidia: keywords,
+            });
+          }
+          return;
+        }
+      }
+      if (active) setFwnitikiErwtisi(null);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [emfanisiFwnitikis, kodikosMathimatos, profilId, periballon.apothiki]);
 
   useEffect(() => {
     let zontas = true;
-    void fortose_mathimata_apo_apothiki(periballon.apothiki)
+    void fortose_mathimata_apo_apothiki(periballon.apothiki, profilId)
       .then((apothike) => {
         if (zontas) {
           setKatastasi(apothike);
@@ -252,52 +327,49 @@ export default function Mathimata() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki, prospatheies]);
+  }, [periballon.apothiki, profilId, prospatheies]);
 
   const epanalipsi = useCallback(() => {
     setKatastasi(fortosi<readonly Mathima[]>());
     setProspatheies((prospathia) => prospathia + 1);
   }, []);
 
-  const sygxronise = useCallback(async () => {
+  const sygxronise = useCallback(async (epilegmenoiKodikoi?: readonly string[]) => {
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSygxronizetai(true);
-    setStadioSygxronismou(1);
-    setPosostoSygxronismou(20);
+    setProodosEvent({
+      stadio: 1,
+      trexon: 0,
+      synolo: epilegmenoiKodikoi?.length ?? 0,
+      minima: STADIA_SYGXRONISMOU[0] ?? 'Σύνδεση στο LMS...',
+    });
     setMinimaSygxronismou(null);
-
-    const xronodiakoptis = setInterval(() => {
-      setPosostoSygxronismou((palio) => {
-        if (palio < 50) {
-          return palio + 15;
-        }
-        if (palio < 80) {
-          setStadioSygxronismou(2);
-          return palio + 15;
-        }
-        if (palio < 95) {
-          setStadioSygxronismou(3);
-          return palio + 5;
-        }
-        return palio;
-      });
-    }, 350);
 
     try {
       await me_tilemetria(
         'sygxronismos_mathimaton',
         async () => {
-          const result = await epanasygxronise_mathimata_apo_apothiki(periballon);
+          const result = await epanasygxronise_mathimata_apo_apothiki(periballon, {
+            ...(epilegmenoiKodikoi && epilegmenoiKodikoi.length > 0
+              ? { epilegmenoi_kodikoi: epilegmenoiKodikoi }
+              : {}),
+            simatodotis: controller.signal,
+            onProodos: (ev) => setProodosEvent(ev),
+          });
           if (!result.ok) {
             setMinimaSygxronismou({ typos: 'sfalma', keimeno: result.sfalma.minima });
             return;
           }
-          setStadioSygxronismou(3);
-          setPosostoSygxronismou(100);
-          const refreshed = await fortose_mathimata_apo_apothiki(periballon.apothiki);
+          const refreshed = await fortose_mathimata_apo_apothiki(periballon.apothiki, profilId);
           setKatastasi(refreshed);
+          await ananeose?.();
+          const apotyxies = result.timi.filter((m) => m.katastasi_sygxronismou?.startsWith('Αποτυχία'));
           setMinimaSygxronismou({
-            typos: 'epitychia',
-            keimeno: `Ο συγχρονισμός ολοκληρώθηκε για ${result.timi.length} μαθήματα.`,
+            typos: apotyxies.length > 0 ? 'sfalma' : 'epitychia',
+            keimeno: apotyxies.length > 0
+              ? `Ο συγχρονισμός ολοκληρώθηκε με ${apotyxies.length} αποτυχίες (${apotyxies.map((m) => m.kodikos).join(', ')}). Μπορείς να επαναλάβεις μόνο τα αποτυχημένα.`
+              : `Ο συγχρονισμός ολοκληρώθηκε για ${result.timi.length} μαθήματα.`,
           });
         },
         { onoma_leitourgias: 'sygxronise' }
@@ -308,16 +380,28 @@ export default function Mathimata() {
         keimeno: 'Ο συγχρονισμός απέτυχε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.',
       });
     } finally {
-      clearInterval(xronodiakoptis);
+      abortRef.current = null;
       setSygxronizetai(false);
     }
-  }, [periballon]);
+  }, [periballon, profilId, ananeose]);
+
+  const apotyxhmenaMathimata =
+    katastasi.katastasi === 'etimo'
+      ? katastasi.dedomena
+          .filter((m) => m.katastasi_sygxronismou?.startsWith('Αποτυχία'))
+          .map((m) => m.kodikos)
+      : [];
 
   const kenoCta = (
     <Link to="/proedri" className="pilegma pilegma-entono" data-testid="mathimata-keno-cta">
       Σύνδεση στο eClass →
     </Link>
   );
+
+  const realPososto =
+    proodosEvent && proodosEvent.synolo > 0 && proodosEvent.trexon > 0
+      ? Math.round((proodosEvent.trexon / proodosEvent.synolo) * 100)
+      : undefined;
 
   return (
     <div className="episkefsi" data-testid="mathimata-ekran">
@@ -326,6 +410,26 @@ export default function Mathimata() {
         <IonButton type="button" onClick={() => void sygxronise()} disabled={sygxronizetai}>
           {sygxronizetai ? 'Συγχρονισμός σε εξέλιξη…' : 'Συγχρονισμός από LMS'}
         </IonButton>
+        {sygxronizetai && (
+          <IonButton
+            type="button"
+            fill="outline"
+            data-testid="mathimata-sygxronismos-akyrosi"
+            onClick={() => abortRef.current?.abort()}
+          >
+            Ακύρωση
+          </IonButton>
+        )}
+        {!sygxronizetai && apotyxhmenaMathimata.length > 0 && (
+          <IonButton
+            type="button"
+            fill="outline"
+            data-testid="mathimata-retry-failed"
+            onClick={() => void sygxronise(apotyxhmenaMathimata)}
+          >
+            Επανάληψη αποτυχημένων ({apotyxhmenaMathimata.length})
+          </IonButton>
+        )}
         <button
           type="button"
           className="pilegma pilegma-entono"
@@ -336,17 +440,50 @@ export default function Mathimata() {
           {emfanisiFwnitikis ? 'Απόκρυψη Φωνητικής' : '🎙️ Φωνητική Εξέταση'}
         </button>
         {emfanisiFwnitikis && (
-          <FwnitikiKarta
-            erwtisi="Ποια είναι η χρονική πολυπλοκότητα της δυαδικής αναζήτησης;"
-            stoxosApantisi="Η χρονική πολυπλοκότητα είναι λογαριθμική O(log n)."
-            lexeisKleidia={['λογαριθμικη', 'log', 'logn']}
-            ennoia="Αλγόριθμοι Αναζήτησης"
-          />
+          fwnitikiErwtisi !== null ? (
+            <FwnitikiKarta
+              erwtisi={fwnitikiErwtisi.erwtisi}
+              stoxosApantisi={fwnitikiErwtisi.apantisi}
+              lexeisKleidia={fwnitikiErwtisi.lexeisKleidia}
+              ennoia={fwnitikiErwtisi.ennoia}
+              onEpityxia={() => {
+                if (!kodikosMathimatos) return;
+                void katagrapse_leitner_apantisi(
+                  periballon.apothiki,
+                  kodikosMathimatos,
+                  fwnitikiErwtisi.ennoia,
+                  true,
+                  topiki_imerominia_iso(periballon.rologi.tora()),
+                  profilId,
+                );
+              }}
+              onApotyxia={() => {
+                if (!kodikosMathimatos) return;
+                void katagrapse_leitner_apantisi(
+                  periballon.apothiki,
+                  kodikosMathimatos,
+                  fwnitikiErwtisi.ennoia,
+                  false,
+                  topiki_imerominia_iso(periballon.rologi.tora()),
+                  profilId,
+                );
+              }}
+            />
+          ) : (
+            <div data-testid="mathimata-voice-empty">
+              <Karta
+                titlos="Φωνητική Εξέταση"
+                ypokeimeno="Δεν υπάρχουν ακόμη ερωτήσεις αυτοελέγχου για το επιλεγμένο μάθημα. Δημιούργησε πρώτα έναν οδηγό μελέτης στον Χάρτη."
+              />
+            </div>
+          )
         )}
         {sygxronizetai && (
           <ProodosSygxronismou
-            stadio={stadioSygxronismou}
-            pososto={posostoSygxronismou}
+            stadio={proodosEvent?.stadio ?? 1}
+            aoristo={realPososto === undefined}
+            {...(realPososto !== undefined ? { pososto: realPososto } : {})}
+            {...(proodosEvent?.minima ? { keimeno: proodosEvent.minima } : {})}
           />
         )}
         {minimaSygxronismou !== null && !sygxronizetai && (

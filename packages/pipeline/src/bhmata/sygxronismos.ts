@@ -17,7 +17,14 @@ import type { Apotelesma, Arxeio, KomvosArxeiou } from '@dps/core';
 import { EPITREPOMENES_EPEKTASEIS, MEGISTO_MEGETHOS_ARXEIOU_MB, apotyxia, ok } from '@dps/core';
 import { sha256_heks } from '@dps/ai';
 import type { EisodosPipeline, Metriti } from '../porte.js';
-import { BYTES_ANA_MEGA, arxeio_eurethriou, diadromi_arxeiou, me_riza } from '../statheroi.js';
+import {
+  BYTES_ANA_MEGA,
+  arxeio_eurethriou,
+  arxeio_keimenou,
+  arxeio_perigrammatos,
+  diadromi_arxeiou,
+  me_riza,
+} from '../statheroi.js';
 import { diavase_arxeia, ftiaxe_arxeio_id, grapse_arxeia } from '../grammata/apothiki-json.js';
 import { ektekseven_arxeio, karnikopoiese_diadromi } from '../grammata/diadromes.js';
 
@@ -141,6 +148,7 @@ export async function sygxronismos(
 
   const palia_ana_diadromi = new Map(palio.map((arxeio) => [arxeio.diadromi, arxeio]));
   const nea: ArxeioMeta[] = [];
+  const allagmenaIds = new Set<string>();
   let megaliteres = 0;
 
   for (const arnitiko of dekta) {
@@ -149,14 +157,15 @@ export async function sygxronismos(
       proigoumeno === undefined ||
       proigoumeno.megethos !== arnitiko.megethos ||
       proigoumeno.imerominia !== arnitiko.imerominia;
-    if (allaxeMetadomes) {
-      megaliteres += 1;
-    }
+    // Όταν το LMS (π.χ. Moodle) δεν δίνει μέγεθος ή ημερομηνία, επανελέγχουμε
+    // τα πραγματικά bytes & sha256 για να εντοπίζουμε αλλαγές στην ίδια διαδρομή (D06).
+    const agnostaMetadomes = arnitiko.megethos === null || arnitiko.imerominia === null;
 
     const telikos = diadromi_arxeiou(kodikos_mathimatos, arnitiko.diadromi);
     const telikiDiadromi = me_riza(p.riza, telikos);
     const prepeiNaKatevasei =
       allaxeMetadomes ||
+      agnostaMetadomes ||
       !(await p.apothiki.yparxei(telikiDiadromi)) ||
       proigoumeno?.sha256 === null;
     if (prepeiNaKatevasei) {
@@ -182,8 +191,21 @@ export async function sygxronismos(
     const periexomeno = await topothetes_to_pedio(p, arnitiko, telikos);
     if (!periexomeno.ok) return periexomeno;
 
+    const allaxePeriexomeno =
+      proigoumeno !== undefined &&
+      proigoumeno.sha256 !== null &&
+      proigoumeno.sha256 !== periexomeno.timi;
+    if (allaxeMetadomes || allaxePeriexomeno) {
+      megaliteres += 1;
+    }
+
+    const arxeioId = ftiaxe_arxeio_id(kodikos_mathimatos, arnitiko.diadromi);
+    if (allaxePeriexomeno) {
+      allagmenaIds.add(arxeioId);
+    }
+
     nea.push({
-      id: ftiaxe_arxeio_id(kodikos_mathimatos, arnitiko.diadromi),
+      id: arxeioId,
       kodikos_mathimatos,
       diadromi: arnitiko.diadromi,
       url: arnitiko.url,
@@ -212,6 +234,21 @@ export async function sygxronismos(
     return grapse;
   }
 
+  // Καθαρισμός ορφανών και παρωχημένων παραγώγων (keimeno / perigrammata) χωρίς να αγγίξουμε proodhos.json (D06)
+  const neaIds = new Set(nea.map((a) => a.id));
+  for (const palioArxeio of palio) {
+    if (!neaIds.has(palioArxeio.id)) {
+      const staleText = me_riza(p.riza, arxeio_keimenou(kodikos_mathimatos, palioArxeio.id));
+      const staleOutline = me_riza(p.riza, arxeio_perigrammatos(kodikos_mathimatos, palioArxeio.id));
+      if (await p.apothiki.yparxei(staleText)) await p.apothiki.diagrafi(staleText);
+      if (await p.apothiki.yparxei(staleOutline)) await p.apothiki.diagrafi(staleOutline);
+    }
+  }
+  for (const changedId of allagmenaIds) {
+    const staleOutline = me_riza(p.riza, arxeio_perigrammatos(kodikos_mathimatos, changedId));
+    if (await p.apothiki.yparxei(staleOutline)) await p.apothiki.diagrafi(staleOutline);
+  }
+
   p.katagrafi.pliroforia('sygxronismos: ο κατάλογος αρχείων ενημερώθηκε', {
     kodikos_mathimatos,
     megaliteres,
@@ -220,7 +257,7 @@ export async function sygxronismos(
   return ok({ megaliteres });
 }
 
-/** Διαβάζει τα πραγματικά bytes και επιστρέφει το hash τους. */
+/** Διαβάζει τα πραγματικά bytes, ελέγχει το όριο μεγέθους και επιστρέφει το hash τους. */
 async function topothetes_to_pedio(
   p: EisodosPipeline,
   arnitiko: ArnitikoArxeio,
@@ -230,6 +267,12 @@ async function topothetes_to_pedio(
   const gram = await p.apothiki.diavase_dyadiko(diadromi_riza);
   if (!gram.ok) {
     return apotyxia('DEN_VRETHIKE', `Δεν βρέθηκαν τα ληφθέντα bytes του «${arnitiko.diadromi}».`);
+  }
+  if (gram.timi.byteLength > ORIO_MEGETHOUS_ARXEIOU) {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      `Το ληφθέν αρχείο «${arnitiko.diadromi}» (${gram.timi.byteLength} bytes) ξεπερνά το όριο των ${MEGISTO_MEGETHOS_ARXEIOU_MB} MB.`
+    );
   }
   return ok(hash_periexomenou(gram.timi));
 }

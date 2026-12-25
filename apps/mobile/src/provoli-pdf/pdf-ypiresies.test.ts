@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { writeFileSync } from 'node:fs';
 import {
   akirose_trexousa_apostoli,
   antigrafo_dyadikon,
@@ -12,7 +11,6 @@ import {
 } from './pdf-ypiresies.js';
 
 afterEach(() => {
-  writeFileSync('/tmp/debug-log.txt', 'AFTER: render calls=' + pdfPage.render.mock.calls.length + ' getPage=' + pdfDocument.getPage.mock.calls.length + '\n', { flag: 'a' });
   vi.clearAllMocks();
 });
 
@@ -123,13 +121,17 @@ describe('pdf-ypiresies — arithmos_selidon', () => {
 
     const apotelesma = await arithmos_selidon(PDF_BYTES);
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi).toBe(1);
+    if (apotelesma.ok) {
+      expect(apotelesma.timi).toBe(1);
+    }
   });
 
   it('δίνει σφάλμα σχήματος όταν δεν είναι PDF', async () => {
     const apotelesma = await arithmos_selidon(new Uint8Array([0x50, 0x4e, 0x47]));
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    }
   });
 
   it('δίνει σφάλμα όταν ανοίγει το pdfjs', async () => {
@@ -139,7 +141,9 @@ describe('pdf-ypiresies — arithmos_selidon', () => {
 
     const apotelesma = await arithmos_selidon(PDF_BYTES);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    }
   });
 });
 
@@ -159,7 +163,9 @@ describe('pdf-ypiresies — stilise_selida', () => {
 
     const apotelesma = await stilise_selida(PDF_BYTES, 1, ftiaxe_kanvas_xoris(), 1.5);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    }
   });
 
   it('δίνει σφάλμα όταν αποτυγχάνει η απόδοση', async () => {
@@ -168,7 +174,9 @@ describe('pdf-ypiresies — stilise_selida', () => {
 
     const apotelesma = await stilise_selida(PDF_BYTES, 1, ftiaxe_kanvas(), 1.5);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    }
   });
 
   it('δίνει ok όταν ακυρώθηκε η τρέχουσα αποπεμπα πριν το σφάλμα', async () => {
@@ -205,13 +213,17 @@ describe('pdf-ypiresies — stilise_selida', () => {
 
     const apotelesma = await stilise_selida(PDF_BYTES, 1, ftiaxe_kanvas(), 1.5);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    }
   });
 });
 
 describe('pdf-ypiresies — akirose_trexousa_apostoli', () => {
   it('δεν καλεί cancel όταν δεν τρέχει αποπεμπα', async () => {
-    akirose_trexousa_apostoli();
+    expect(() => akirose_trexousa_apostoli()).not.toThrow();
+    expect(pdfPage.render).not.toHaveBeenCalled();
+    expect(pdfDocument.getPage).not.toHaveBeenCalled();
   });
 
   it('καλεί cancel όταν τρέχει αποπεμπα', async () => {

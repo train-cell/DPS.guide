@@ -4,24 +4,33 @@ import { IonButton } from '@ionic/react';
 import { OloniKatastasis, ProskelesioOmonimas } from '../koinima/index.js';
 import { adeio, etimo, fortosi, sfalma, type Katastasi } from '../kathstasi/index.js';
 import { xoris_katastasi } from '../kathstasi/index.js';
-import type { Sfalma } from '@dps/core';
+import type { Selida, Sfalma } from '@dps/core';
 import { xrisiApothekisis } from '../apothiki/index.js';
 import { xrisiPeriballontos } from '../periballon/provolos.js';
-import { fortose_pdf, kilise_selida } from './provoli-ypiresies.js';
-import { arithmos_selidon, akirose_trexousa_apostoli, stilise_selida } from './pdf-ypiresies.js';
+import { diadromi_arxeiou, fortose_exagmenes_selides, fortose_pdf, kilise_selida } from './provoli-ypiresies.js';
+import { arithmos_selidon, akirose_trexousa_apostoli, einai_pdf, stilise_selida } from './pdf-ypiresies.js';
 import { PROTI_SELIDA } from './parapompi.js';
 import './provoli-pdf.css';
 
 /** Κλίμακα απόδοσης της σελίδας στον καμβά· το CSS τη σμικρύνει στο πλάτος της οθόνης. */
 export const KLIMAKA_SELIDAS = 1.5;
 
-/** Ένα φορτωμένο έγγραφο: τα byteof του και ο αριθμός των σελίδων του. */
-export interface EgrafoPdf {
-  readonly dyadiko: Uint8Array;
-  readonly selides: number;
-}
+/** Ένα φορτωμένο έγγραφο: είτε PDF bytes είτε εξαγμένες σελίδες/διαφάνειες μη-PDF αρχείου (DOCX/PPTX/TXT). */
+export type EgrafoPdf =
+  | {
+      readonly typos: 'pdf';
+      readonly dyadiko: Uint8Array;
+      readonly selides: number;
+      readonly onomaArxeiou?: string;
+    }
+  | {
+      readonly typos: 'keimeno';
+      readonly selidesKeimenou: readonly Selida[];
+      readonly selides: number;
+      readonly onomaArxeiou?: string;
+    };
 
-/** Οθόνη προβολής PDF: ανοίγει από παραπομπή οδηγού και δείχνει τη ζητούμενη σελίδα. */
+/** Οθόνη προβολής πηγής (PDF ή εξαγμένες σελίδες DOCX/PPTX/TXT): ανοίγει από παραπομπή οδηγού/tutor. */
 export default function ProvoliPdf() {
   const params = useParams<{ arxeioId: string; selida: string }>();
   const navigate = useNavigate();
@@ -30,7 +39,8 @@ export default function ProvoliPdf() {
   const arithmosZitisis = Number.isFinite(zitoumeni) ? zitoumeni : PROTI_SELIDA;
 
   const periballon = xrisiPeriballontos();
-  const { kodikosMathimatos } = xrisiApothekisis();
+  const { kodikosMathimatos, rytheseis } = xrisiApothekisis();
+  const profilId = rytheseis.energoProfilId;
   const [katastasi, setKatastasi] = useState<Katastasi<EgrafoPdf>>(fortosi<EgrafoPdf>());
   const [trexousa, setTrexousa] = useState(arithmosZitisis);
   const [klimaka, setKlimaka] = useState<number>(KLIMAKA_SELIDAS);
@@ -48,10 +58,40 @@ export default function ProvoliPdf() {
   useEffect(() => {
     let zontas = true;
     void (async () => {
-      const dyadiko = await fortose_pdf(periballon.apothiki, kodikosMathimatos, arxeioId);
+      const pathRes = await diadromi_arxeiou(periballon.apothiki, kodikosMathimatos, arxeioId, profilId);
+      const onomaArxeiou = pathRes.ok ? pathRes.timi.split('/').pop() ?? arxeioId : arxeioId;
+      const einaiPdfEpektasi = pathRes.ok && pathRes.timi.toLowerCase().endsWith('.pdf');
+
+      const dyadiko = await fortose_pdf(periballon.apothiki, kodikosMathimatos, arxeioId, profilId);
       if (!zontas) {
         return;
       }
+
+      // Μη-PDF αρχεία (.pptx, .docx, .txt): προβολή εξαγμένων σελίδων/διαφανειών (D08).
+      if (dyadiko.ok && !einaiPdfEpektasi && !einai_pdf(dyadiko.timi)) {
+        const extracted = await fortose_exagmenes_selides(
+          periballon.apothiki,
+          kodikosMathimatos,
+          arxeioId,
+          profilId,
+        );
+        if (!zontas) return;
+        if (extracted.ok && extracted.timi.length > 0) {
+          setKatastasi(
+            etimo<EgrafoPdf>({
+              typos: 'keimeno',
+              selidesKeimenou: extracted.timi,
+              selides: extracted.timi.length,
+              onomaArxeiou,
+            }),
+          );
+          const kathorismeni = kilise_selida(arithmosZitisis, extracted.timi.length);
+          setTrexousa(kathorismeni);
+          setEisagomeniSelida(String(kathorismeni));
+          return;
+        }
+      }
+
       if (!dyadiko.ok) {
         setKatastasi(sfalma<EgrafoPdf>(dyadiko.sfalma));
         return;
@@ -68,7 +108,7 @@ export default function ProvoliPdf() {
         setKatastasi(adeio<EgrafoPdf>());
         return;
       }
-      setKatastasi(etimo<EgrafoPdf>({ dyadiko: dyadiko.timi, selides: selides.timi }));
+      setKatastasi(etimo<EgrafoPdf>({ typos: 'pdf', dyadiko: dyadiko.timi, selides: selides.timi, onomaArxeiou }));
       const kathorismeni = kilise_selida(arithmosZitisis, selides.timi);
       setTrexousa(kathorismeni);
       setEisagomeniSelida(String(kathorismeni));
@@ -76,13 +116,13 @@ export default function ProvoliPdf() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki, kodikosMathimatos, arxeioId, arithmosZitisis, proseis]);
+  }, [periballon.apothiki, kodikosMathimatos, arxeioId, profilId, arithmosZitisis, proseis]);
 
   const eggrafo = xoris_katastasi(katastasi);
 
   useEffect(() => {
     const kanvas = kanvasRef.current;
-    if (eggrafo === undefined || kanvas === null) {
+    if (eggrafo === undefined || eggrafo.typos !== 'pdf' || kanvas === null) {
       return;
     }
     let akirio = false;
@@ -154,11 +194,11 @@ export default function ProvoliPdf() {
       <div className="provoli-ergaleia-mpara" data-testid="provoli-toolbar">
         <div className="provoli-breadcrumb">
           <span className="provoli-breadcrumb-mathima">
-            {kodikosMathimatos.length > 0 ? kodikosMathimatos : 'PLI201'}
+            {kodikosMathimatos.length > 0 ? kodikosMathimatos : 'Μάθημα'}
           </span>
           <span className="provoli-breadcrumb-diaxoristis">/</span>
-          <span className="provoli-breadcrumb-arxeio" title={onomaArxeiou}>
-            {onomaArxeiou}
+          <span className="provoli-breadcrumb-arxeio" title={eggrafo?.onomaArxeiou ?? onomaArxeiou}>
+            {eggrafo?.onomaArxeiou ?? onomaArxeiou}
           </span>
         </div>
 
@@ -213,9 +253,21 @@ export default function ProvoliPdf() {
         {(egrafo) => (
           <>
             <div className="provoli-periohos">
-              <div className="provoli-vivlio-plaisio">
-                <canvas ref={kanvasRef} className="provoli-kanvas" data-testid="provoli-kanvas" />
-              </div>
+              {egrafo.typos === 'pdf' ? (
+                <div className="provoli-vivlio-plaisio">
+                  <canvas ref={kanvasRef} className="provoli-kanvas" data-testid="provoli-kanvas" />
+                </div>
+              ) : (
+                <article className="provoli-keimeno-selidas karta" data-testid="provoli-keimeno-selidas">
+                  <p className="karta-ypokeimeno">
+                    Προβολή εξαγμένου κειμένου πηγής ({egrafo.onomaArxeiou ?? onomaArxeiou} · Σελίδα/Διαφάνεια {trexousa})
+                  </p>
+                  <div className="odigos-paragrafos">
+                    {(egrafo.selidesKeimenou.find((s) => s.arithmos === trexousa) ?? egrafo.selidesKeimenou[trexousa - 1])?.keimeno ??
+                      'Δεν υπάρχει εξαγμένο κείμενο για αυτή τη σελίδα.'}
+                  </div>
+                </article>
+              )}
               {sfalmaApostolis !== null && (
                 <p className="provoli-sfalma" data-testid="provoli-sfalma-apostolis">
                   {sfalmaApostolis.minima}

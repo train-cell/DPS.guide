@@ -8,7 +8,6 @@ import { MemoryRouter } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ok, apotyxia } from '@dps/core';
-import { etimo } from '../../kathstasi/katastasi.js';
 import { ftiaxe_periballon_test as ftiaxe_periballon } from '../../../test-fixtures/ftiaxe-test-periballon.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 import { pseudos_mathimata } from '../../../test-fixtures/pseudomata/index.js';
@@ -78,10 +77,10 @@ describe('Proedri — συμβόλαιο οθόνης', () => {
     expect(html).toContain('aria-label="Κωδικός πρόσβασης LMS"');
   });
 
-  it('η σημείωση λέει την αλήθεια για την αποθήκευση στη συσκευή', () => {
+  it('η σημείωση λέει την αλήθεια για την προεπιλογή συνεδρίας και το κρυπτογραφημένο vault', () => {
     const html = apotelesma_proedri();
     expect(html).toContain('proedri-ypostirixtiki');
-    expect(html).toContain('Τα διαπιστευτήρια και το προαιρετικό token κρυπτογραφούνται στο τοπικό vault');
+    expect(html).toContain('Προεπιλογή: τα διαπιστευτήρια κρατιούνται μόνο για την τρέχουσα συνεδρία');
   });
 
   it('κάθε ασύγχρονη κατάσταση περνά από το OloniKatastasis', () => {
@@ -90,11 +89,9 @@ describe('Proedri — συμβόλαιο οθόνης', () => {
     }
   });
 
-  it('η οθόνη δεν μπερδεύει το όνομα χρήστη με τον κωδικό στη μνήμη της συσκευής', () => {
-    expect(ARXIKOS).toContain("vale('eclass_onoma_xristi'");
-    expect(ARXIKOS).toContain("vale('eclass_kodikos'");
-    expect(ARXIKOS).toContain("vale('eclass_panepistimio_id'");
-    expect(ARXIKOS).toContain("vale('eclass_base_url'");
+  it('η οθόνη μεταβιβάζει ρητά την επιλογή αποθήκευσης διαπιστευτηρίων χωρίς να αγγίζει llm_api_key', () => {
+    expect(ARXIKOS).toContain('apothikeusi_diapistevtirion');
+    expect(ARXIKOS).toContain('proedri-apothikeusi-diapistevtirion');
     expect(ARXIKOS).not.toContain('llm_api_key');
   });
 
@@ -161,11 +158,11 @@ describe('Proedri — Bevel x UniStudents UI & Visual Components', () => {
     expect(html).toContain('Επόμενο: Ίδρυμα →');
   });
 
-  it('εμφανίζει την κάρτα επιβεβαίωσης πλάνου (Plan Receipt) στο Βήμα 4', () => {
+  it('δεν εμφανίζει πρόωρα την κάρτα «Το ακαδημαϊκό σου προφίλ είναι έτοιμο» πριν την επιτυχή σύνδεση (D04)', () => {
     const html = apotelesma_proedri();
-    expect(html).toContain('onboarding-apodeixi-karta');
-    expect(html).toContain('Το ακαδημαϊκό σου προφίλ είναι έτοιμο');
+    expect(html).not.toContain('Το ακαδημαϊκό σου προφίλ είναι έτοιμο');
     expect(html).toContain('Κρυπτογραφημένο τοπικό vault');
+    expect(html).toContain('data-testid="proedri-offline-epilogi"');
   });
 
   it('η συνάρτηση katharise_tonous καθαρίζει τόνους και πεζά για accent-insensitive αναζήτηση', () => {
@@ -198,7 +195,7 @@ vi.mock('./foititika-tips.js', () => ({
 /** Λίστα χωρίς το `custom` (η αναζήτηση δεν το βρίσκει, καλύπτει τον κλάδο `??`) και με ένα
  * ίδρυμα που έχει κενό `baseEclass` (καλύπτει τον κλάδο του `setBase`). */
 vi.mock('../../design/eikonidia-panepistimion.js', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<typeof import('../../design/eikonidia-panepistimion.js')>();
   return {
     ...actual,
     PANEPISTIMIA_LISTA: [
@@ -323,10 +320,10 @@ describe('Proedri — onboarding wizard με render', () => {
 
   it('η φόρμα αποστέλλεται μόνο όταν συμπληρώνεται', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
-    expect(screen.getByTestId('proediri-syndeon').disabled).toBe(true);
+    expect((screen.getByTestId('proediri-syndeon') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
-    expect(screen.getByTestId('proediri-syndeon').disabled).toBe(false);
+    expect((screen.getByTestId('proediri-syndeon') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('η σύνδεση με επιτυχία μεταβαίνει στο βήμα 4', async () => {
@@ -419,14 +416,16 @@ describe('Proedri — onboarding wizard με render', () => {
     expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια'));
   });
 
-  it('η μετάβαση από το βήμα 4 καλεί την πλοήγηση', () => {
+  it('η μετάβαση από το βήμα 4 καλεί την πλοήγηση μετά από επιτυχή σύνδεση', async () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    expect(screen.getByText('Είσοδος στην Εφαρμογή ✓'));
+    await waitFor(() => {
+      expect(screen.getByText('Είσοδος στην Εφαρμογή ✓'));
+    }, { timeout: 5000 });
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     expect(screen.getByTestId('proedri-ekran')).toBeDefined();
   });
@@ -499,6 +498,7 @@ describe('Proedri — onboarding wizard με render', () => {
       kodikos: '',
       panepistimio_id: 'unipi',
       lms: 'moodle',
+      apothikeusi_diapistevtirion: false,
       webservice_token: 'token-123456',
     });
   });

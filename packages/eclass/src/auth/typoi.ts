@@ -3,7 +3,7 @@ import type { CookieDiaxeiristis } from './cookie-diaxeiristis.js';
 
 export interface AuthPerivallon {
   readonly http: HttpPyli;
-  readonly base_url: string;
+  readonly base_url?: string;
   readonly cookie_diaxeiristis: CookieDiaxeiristis;
 }
 

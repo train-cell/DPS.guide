@@ -33,7 +33,18 @@ function stageOfflineOcrAssets(): void {
   }
 }
 
+function stageOfflinePdfExtractWorker(): void {
+  const extractPkgDir = resolve(appRoot, '../../packages/extract');
+  const extractPdfWorker = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs', {
+    paths: [extractPkgDir, appRoot],
+  });
+  const publicPdf = resolve(appRoot, 'public/pdf');
+  mkdirSync(publicPdf, { recursive: true });
+  copyFileSync(extractPdfWorker, resolve(publicPdf, 'pdf-extract.worker.mjs'));
+}
+
 stageOfflineOcrAssets();
+stageOfflinePdfExtractWorker();
 
 export default defineConfig({
   plugins: [react(), localBridgePlugin()],

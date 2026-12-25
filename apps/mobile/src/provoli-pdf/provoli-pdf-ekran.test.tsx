@@ -5,18 +5,9 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import ProvoliPdf from './provoli-pdf.js';
 import { me_periballon_test } from '../../test-fixtures/periballon-test-provider.js';
 import { ftiaxe_periballon_test } from '../../test-fixtures/ftiaxe-test-periballon.js';
-import { MnimiApothiki, type ApothikiPyli } from '@dps/core/testing';
+import type { ApothikiPyli } from '@dps/core';
+import { MnimiApothiki } from '@dps/core/testing';
 import { ParoxeApothekisis } from '../apothiki/aperixirto.js';
-
-/** Καννάς με 2d πλαίσιο. */
-function ftiaxe_kanvas(): HTMLCanvasElement {
-  return { getContext: () => ({}) } as unknown as HTMLCanvasElement;
-}
-
-/** Καννάς χωρίς 2d πλαίσιο. */
-function ftiaxe_kanvas_xoris(): HTMLCanvasElement {
-  return { getContext: () => null } as unknown as HTMLCanvasElement;
-}
 
 /** Πλαστική απόδοση του `pdfjs-dist`. */
 const pdfDocument = { numPages: 2, getPage: vi.fn(), destroy: vi.fn() };
@@ -83,19 +74,34 @@ class ThrystoApotiki implements ApothikiPyli {
   private async katestera() {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  private anasferi<K extends keyof ApothikiPyli>(fn: K) {
-    return (async (...args: unknown[]) => {
-      await this.katestera();
-      return (this.base[fn] as ApothikiPyli[K])(...args);
-    }) as ApothikiPyli[K];
+  async diavase_keimeno(diadromi: string) {
+    await this.katestera();
+    return this.base.diavase_keimeno(diadromi);
   }
-  diavase_keimeno = this.anasferi('diavase_keimeno');
-  grapse_keimeno = this.anasferi('grapse_keimeno');
-  diavase_dyadiko = this.anasferi('diavase_dyadiko');
-  grapse_dyadiko = this.anasferi('grapse_dyadiko');
-  yparxei = this.anasferi('yparxei');
-  lista = this.anasferi('lista');
-  diagrafi = this.anasferi('diagrafi');
+  async grapse_keimeno(diadromi: string, periexomeno: string) {
+    await this.katestera();
+    return this.base.grapse_keimeno(diadromi, periexomeno);
+  }
+  async diavase_dyadiko(diadromi: string) {
+    await this.katestera();
+    return this.base.diavase_dyadiko(diadromi);
+  }
+  async grapse_dyadiko(diadromi: string, dedomena: Uint8Array) {
+    await this.katestera();
+    return this.base.grapse_dyadiko(diadromi, dedomena);
+  }
+  async yparxei(diadromi: string) {
+    await this.katestera();
+    return this.base.yparxei(diadromi);
+  }
+  async lista(fakelos: string) {
+    await this.katestera();
+    return this.base.lista(fakelos);
+  }
+  async diagrafi(diadromi: string) {
+    await this.katestera();
+    return this.base.diagrafi(diadromi);
+  }
 }
 
 /** Φορτώνει την οθόνη μέσα σε router με διαδρομή. */
@@ -283,7 +289,7 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
 
   it('δεν κάνει σφαλματα όταν απομακρύνεται από τη σελίδα', async () => {
     const periballon = ftiaxe_periballon_test({ apothiki: new ThrystoApotiki() });
-    const { unmount } = render(
+    const { container, unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
           <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
@@ -305,6 +311,7 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 100);
     });
+    expect(container.innerHTML).toBe('');
   });
 });
 
@@ -404,7 +411,7 @@ describe('ProvoliPdf — απομάκρυνση με εκκρεμή φόρτωσ
   it('σταματά τη μέτρηση σελίδων όταν απομακρύνεται νωρίς', async () => {
     // η αποθήκη είναι αργή· η φόρτωση byteof ολοκληρώνεται πριν την απομάκρυνση,
     // η μέτρηση σελίδων (pdfjs) είναι αργή — η οθόνη απομακρύνεται ενώ κρέμεται
-    const { unmount } = render(
+    const { container, unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
           <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
@@ -420,10 +427,11 @@ describe('ProvoliPdf — απομάκρυνση με εκκρεμή φόρτωσ
     vi.advanceTimersByTime(200);
     unmount();
     vi.advanceTimersByTime(600);
+    expect(container.innerHTML).toBe('');
   });
 
   it('σταματά τη φόρτωση byteof όταν απομακρύνεται πολύ νωρίς', async () => {
-    const { unmount } = render(
+    const { container, unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
           <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
@@ -439,6 +447,7 @@ describe('ProvoliPdf — απομάκρυνση με εκκρεμή φόρτωσ
     vi.advanceTimersByTime(60);
     unmount();
     vi.advanceTimersByTime(600);
+    expect(container.innerHTML).toBe('');
   });
 });
 

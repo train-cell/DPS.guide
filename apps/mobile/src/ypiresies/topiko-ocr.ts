@@ -13,16 +13,26 @@ let workerPromise: Promise<OcrWorker> | null = null;
 const ANDROID_ASSET_GZIP_REMOVED = Capacitor.getPlatform() === 'android';
 
 function worker(): Promise<OcrWorker> {
-  workerPromise ??= import('tesseract.js').then(({ createWorker }) => createWorker('ell+eng', 1, {
-    workerPath: '/ocr/worker.min.js',
-    corePath: '/ocr/core/tesseract-core-lstm.wasm.js',
-    langPath: '/ocr/lang',
-    cachePath: 'dps-ocr-v1',
-    cacheMethod: 'write',
-    workerBlobURL: false,
-    // Android's asset packaging strips .gz and expands these files. iOS/web keep the gzip assets.
-    gzip: !ANDROID_ASSET_GZIP_REMOVED,
-  }));
+  if (workerPromise === null) {
+    workerPromise = import('tesseract.js')
+      .then(({ createWorker }) =>
+        createWorker('ell+eng', 1, {
+          workerPath: '/ocr/worker.min.js',
+          corePath: '/ocr/core/tesseract-core-lstm.wasm.js',
+          langPath: '/ocr/lang',
+          cachePath: 'dps-ocr-v1',
+          cacheMethod: 'write',
+          workerBlobURL: false,
+          // Android's asset packaging strips .gz and expands these files. iOS/web keep the gzip assets.
+          gzip: !ANDROID_ASSET_GZIP_REMOVED,
+        })
+      )
+      .catch((reason: unknown) => {
+        // Αποτυχία αρχικοποίησης δεν πρέπει να κλειδώνει μόνιμα το OCR.
+        workerPromise = null;
+        throw reason;
+      });
+  }
   return workerPromise;
 }
 

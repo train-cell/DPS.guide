@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import ProvoliPdf, { KLIMAKA_SELIDAS } from './provoli-pdf.js';
+import { ApothikiSunexo, type ApothikiSyntheseon } from '../apothiki/aperixirto.js';
+import { proedapes_proodhou, proedapes_rytheseis } from '../apothiki/apothiki-ypiresies.js';
 import { me_periballon_test } from '../../test-fixtures/periballon-test-provider.js';
 
 const KATALOGOS = dirname(fileURLToPath(import.meta.url));
@@ -29,13 +31,24 @@ const TESTIDS_YPOXREOTIKA = [
   'provoli-docked-bar',
 ] as const;
 
-/** Αποδίδει στατικά την οθόνη ProvoliPdf μέσα σε Router. */
+/** Στατική σύνθεση αποθήκευσης για δοκιμές απόδοσης (χωρίς async φόρτωση). */
+const DOIMI_APOTHIKIS: ApothikiSyntheseon = {
+  rytheseis: proedapes_rytheseis(),
+  proodhos: proedapes_proodhou(),
+  kodikosMathimatos: 'PLI201',
+  allaxe_telia: async () => undefined,
+  allaxe_rytheseis: async () => undefined,
+  allaxe_kodiko_mathimatos: () => undefined,
+};
+
+/** Αποδίδει στατικά την οθόνη ProvoliPdf μέσα σε Router με κωδικό μαθήματος. */
 function apodosi_provolis(arxikiDiadromi = '/provoli/arx-1/1'): string {
   return renderToStaticMarkup(me_periballon_test(
     createElement(
       MemoryRouter,
       { initialEntries: [arxikiDiadromi] },
-      createElement(ProvoliPdf, null)
+      createElement(ApothikiSunexo.Provider, { value: DOIMI_APOTHIKIS },
+        createElement(ProvoliPdf, null))
     )
   ));
 }

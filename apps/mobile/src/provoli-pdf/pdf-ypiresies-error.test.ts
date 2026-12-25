@@ -23,18 +23,24 @@ describe('pdf-ypiresies — etimose_pdfjs (βιβλιοθήκη μη διαθέ�
   it('δίνει σφάλμα όταν αποτυγχάνει η φόρτωση της βιβλιοθήκης', async () => {
     const apotelesma = await etimose_pdfjs();
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    }
   });
 
   it('ο arithmos_selidon επιστρέφει το σφάλμα φόρτωσης όταν δεν φορτώνει το pdfjs', async () => {
     const apotelesma = await arithmos_selidon(PDF_BYTES);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    }
   });
 
   it('η stilise_selida επιστρέφει το σφάλμα φόρτωσης όταν δεν φορτώνει το pdfjs', async () => {
     const apotelesma = await stilise_selida(PDF_BYTES, 1, ftiaxe_kanvas(), 1.5);
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    }
   });
 });

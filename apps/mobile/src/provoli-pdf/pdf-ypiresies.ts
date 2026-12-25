@@ -68,6 +68,14 @@ export async function etimose_pdfjs(): Promise<Apotelesma<void>> {
   }
 }
 
+const REGEX_WORKER_INFRA =
+  /GlobalWorkerOptions|workerSrc|Setting up fake worker|pdf\.worker|Failed to fetch dynamically imported module|importScripts|Worker/i;
+
+function einai_sfalma_worker(aitia: unknown): boolean {
+  const keimeno = aitia instanceof Error ? `${aitia.name}: ${aitia.message}` : String(aitia);
+  return REGEX_WORKER_INFRA.test(keimeno);
+}
+
 /** Διαβάζει τον αριθμό σελίδων ενός εγγράφου από τα byteof του, χωρίς να το αποδώσει. */
 export async function arithmos_selidon(dyadiko: Uint8Array): Promise<Apotelesma<number>> {
   const etimase = await etimose_pdfjs();
@@ -84,7 +92,10 @@ export async function arithmos_selidon(dyadiko: Uint8Array): Promise<Apotelesma<
     const selides = eggrafo.numPages;
     await fortosi.destroy();
     return ok(selides);
-  } catch {
+  } catch (aitia) {
+    if (einai_sfalma_worker(aitia)) {
+      return apotyxia('MI_YPOSTIRIZOMENO', 'Ο τοπικός worker προβολής PDF δεν μπόρεσε να ξεκινήσει.');
+    }
     return apotyxia('MI_EGKYRO_SXIMA', 'Το αρχείο δεν ανοίγει ως έγκυρο PDF.');
   }
 }
@@ -134,7 +145,10 @@ export async function stilise_selida(
       selida.cleanup();
       await fortosi.destroy();
     }
-  } catch {
+  } catch (aitia) {
+    if (einai_sfalma_worker(aitia)) {
+      return apotyxia('MI_YPOSTIRIZOMENO', 'Ο τοπικός worker προβολής PDF δεν μπόρεσε να ξεκινήσει.');
+    }
     return apotyxia('MI_EGKYRO_SXIMA', 'Η σελίδα δεν αποδόθηκε.');
   }
 }

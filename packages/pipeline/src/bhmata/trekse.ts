@@ -6,7 +6,7 @@
  * αλλά με ανώτατο αριθμό ταυτόχρονων κλήσεων (`MEGISTES_PARALLELOI_BHMATA`, κάρτα I1).
  */
 
-import type { Apotelesma, Arxeio, Mathima, XartisMathimatos } from '@dps/core';
+import type { Apotelesma, Mathima, XartisMathimatos } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
 import { exagogi } from './exagogi.js';
 import { megethi } from './megethi.js';
@@ -14,9 +14,9 @@ import { perigramma_mathimatos } from './perigramma.js';
 import { sygxronismos } from './sygxronismos.js';
 import { xartis } from './xartis.js';
 import type { EisodosPipeline } from '../porte.js';
-import { arxeio_xarti } from '../statheroi.js';
+import { arxeio_keimenou, arxeio_xarti, me_riza } from '../statheroi.js';
 import { MEGISTES_PARALLELOI_BHMATA } from '../statheroi.js';
-import { diavase_arxeia, diavase_xarti, grapse_json } from '../grammata/apothiki-json.js';
+import { diavase_arxeia, diavase_keimeno, diavase_xarti, grapse_json } from '../grammata/apothiki-json.js';
 import { fere_episkeptes_mathimata } from '../grammata/ves.js';
 import { proodos } from '../grammata/proodos.js';
 import type { IparastypotisProodou } from '../grammata/proodos.js';
@@ -40,13 +40,34 @@ export async function trekse_analysi(
     return exagogou;
   }
 
-  // Η `exagogi` διαβάζει το ευρετήριο πρώτα, οπότε η λίστα αρχείων είναι πάντα έγκυρη εδώ.
-  const arxeio_ids = ((await diavase_arxeia(p.apothiki, p.riza, kodikos_mathimatos) as unknown as {
-    ok: true;
-    timi: Arxeio[];
-  }).timi)
-    .map((arxeio: Arxeio) => arxeio.id)
-    .sort((a: string, b: string) => a.localeCompare(b));
+  const eurethrio = await diavase_arxeia(p.apothiki, p.riza, kodikos_mathimatos);
+  if (!eurethrio.ok) {
+    return eurethrio;
+  }
+
+  // Μόνο αρχεία που έχουν πραγματικά εξαγμένο κείμενο (>= 1 σελίδα) στέλνονται στο LLM (D07).
+  const egkyraArxeioIds: string[] = [];
+  for (const arxeio of eurethrio.timi) {
+    const keimenoPath = me_riza(p.riza, arxeio_keimenou(kodikos_mathimatos, arxeio.id));
+    if (!(await p.apothiki.yparxei(keimenoPath))) {
+      continue;
+    }
+    const selides = await diavase_keimeno(p.apothiki, p.riza, kodikos_mathimatos, arxeio.id);
+    if (selides.ok && selides.timi.length > 0) {
+      egkyraArxeioIds.push(arxeio.id);
+    }
+  }
+  const arxeio_ids = egkyraArxeioIds.sort((a: string, b: string) => a.localeCompare(b));
+
+  if (arxeio_ids.length === 0) {
+    p.katagrafi.proeidopoiisi('trekse_analysi: δεν υπάρχουν εξαγώγιμες σελίδες για ανάλυση', {
+      kodikos_mathimatos,
+    });
+    return apotyxia(
+      'DEN_VRETHIKE',
+      `Δεν βρέθηκαν εξαγώγιμες σελίδες κειμένου για το μάθημα ${kodikos_mathimatos}. Υποστηρίζονται PDF, PPTX, DOCX και TXT.`
+    );
+  }
 
   // Τα περιγράμματα τρέχουν παράλληλα, αλλά ΠΟΤΕ πάνω από
   // MEGISTES_PARALLELOI_BHMATA ταυτόχρονες κλήσεις LLM (κόστος, §7.2).

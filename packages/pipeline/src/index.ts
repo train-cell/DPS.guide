@@ -55,4 +55,5 @@ export type { ArithmosImeras, GrammiTemplate, ParateropismosLepton } from './bhm
 export { ftiaxe_arxeio_id, parade_json } from './grammata/apothiki-json.js';
 export { karnikopoiese_diadromi, ektekseven_arxeio } from './grammata/diadromes.js';
 export { fere_mathimata, fere_episkeptes_mathimata } from './grammata/ves.js';
+export { rythmise_pdf_worker } from '@dps/extract';
 export * from './statheroi.js';
