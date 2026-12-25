@@ -293,7 +293,7 @@ describe('ypologismos_seri_meletis', () => {
 
   it('αγνοεί checkins χωρίς ημερομηνία', () => {
     const checkins = [
-      { enotita_id: 'en-1', pragmatika_lepta: 30, oloklirothike: true },
+      { enotita_id: 'en-1', imerominia: '', pragmatika_lepta: 30, oloklirothike: true },
     ];
     expect(ypologismos_seri_meletis(checkins, '2026-10-26')).toBe(0);
   });

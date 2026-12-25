@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 
 import { MemoryRouter } from 'react-router-dom';
-import type { DedomenaMathimatosMeleti, DraftProgrammatos, Rytheseis } from '@dps/core';
+import type { Rytheseis } from '../apothiki/index.js';
 import { pseudos_xartis } from '../../test-fixtures/pseudomata/index.js';
 import { me_periballon_test } from '../../test-fixtures/periballon-test-provider.js';
 import { ftiaxe_periballon_test } from '../../test-fixtures/ftiaxe-test-periballon.js';
 import { MnimiApothiki } from '@dps/core/testing';
-import RythmiseisProgrammatos from './programma.js';
+import RythmiseisProgrammatos, {
+  type DedomenaMathimatosMeleti,
+  type DraftProgrammatos,
+} from './programma.js';
 import { PROEDAFO_TEMPLATE } from './programma-vohthia.js';
 
 /** Κλείδωση ημερολογίου για ντετερμινιστικούς υπολογισμούς. */
-function klidwsei_rologi(): void {
+function _klidwsei_rologi(): void {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-26T10:00:00.000Z'));
 }
@@ -43,7 +46,7 @@ function rytheseis_kenan(): Rytheseis {
     templateLepton: PROEDAFO_TEMPLATE,
     overridesLepton: [],
     tropos: 'kleista_vivlia',
-    yfos_exigisis: 1,
+    yfos_exigisis: 'kanoniko',
   };
 }
 

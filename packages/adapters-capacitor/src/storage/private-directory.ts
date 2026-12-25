@@ -89,7 +89,32 @@ async function migrateLegacyData(root: string): Promise<void> {
 
   for (const directory of legacy.directories) await ensureDirectory(directory);
   for (const file of legacy.files) {
-    if (await exists(file, PRIVATE_DATA_DIRECTORY)) continue;
+    if (await exists(file, PRIVATE_DATA_DIRECTORY)) {
+      // Ασφάλεια σύγκρουσης (D11): σύγκριση περιεχομένου πριν την παράλειψη.
+      // Αν τα bytes διαφέρουν, διασώζουμε ΚΑΙ το παλιό αρχείο σε φάκελο conflicts
+      // ώστε να μην χαθεί ποτέ κατά τη διαγραφή του Directory.Data.
+      const [legacyFile, targetFile] = await Promise.all([
+        Filesystem.readFile({ path: file, directory: Directory.Data }),
+        Filesystem.readFile({ path: file, directory: PRIVATE_DATA_DIRECTORY }),
+      ]);
+      if (legacyFile.data === targetFile.data) {
+        continue;
+      }
+      const relative = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
+      const conflictPath = `${root}/.dps-migration-conflicts/${relative}`;
+      const conflictDir = conflictPath.slice(0, conflictPath.lastIndexOf('/'));
+      await ensureDirectory(conflictDir);
+      await Filesystem.copy({
+        from: file,
+        to: conflictPath,
+        directory: Directory.Data,
+        toDirectory: PRIVATE_DATA_DIRECTORY,
+      });
+      if (!(await exists(conflictPath, PRIVATE_DATA_DIRECTORY))) {
+        throw new Error(`Αποτυχία επιβεβαίωσης αντιγράφου σύγκρουσης: ${conflictPath}`);
+      }
+      continue;
+    }
     await Filesystem.copy({
       from: file,
       to: file,

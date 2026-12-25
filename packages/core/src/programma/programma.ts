@@ -1,5 +1,6 @@
 import type { Apotelesma } from '../contracts/apotelesma.js';
 import type { Enotita } from '../contracts/montela.js';
+import type { KatastasiMathisis } from '../mathisi/index.js';
 import { topologiki_taxinomisi } from '../grafos/grafos.js';
 import { apotyxia, ok } from '../helpers.js';
 import type { MeriImorominias } from '../imeres/index.js';
@@ -12,11 +13,18 @@ const OFFSETS_EPANALIPSIS = [1, 3, 7];
 /** Κόστος επανάληψης ως κλάσμα της εκτίμησης (υπόθεση εκκίνησης). */
 const KLASMA_EPANALIPSIS = 0.5;
 
+/** Σύνθετο κλειδί (μάθημα, ενότητα) ώστε δύο μαθήματα με ίδιο enotita_id (π.χ. en-1) να μη συγκρούονται (D12). */
+function syntheto_kleidi_enotitas(kodikos_mathimatos: string, enotita_id: string): string {
+  return `${kodikos_mathimatos}::${enotita_id}`;
+}
+
 /** Μάθημα με τις ενότητές του και την ημερομηνία εξέτασης (null = άγνωστη). */
 export interface MathimaProgrammatos {
   kodikos_mathimatos: string;
   enotites: Enotita[];
   imerominia_exetasis: string | null;
+  /** Προαιρετική κατάσταση Leitner του μαθήματος για προσαρμοστική επανάληψη (D12). */
+  katastasi_mathisis?: readonly KatastasiMathisis[];
 }
 
 /** Λεπτά ανά ημέρα εβδομάδας (δείκτης 0 = Δευτέρα) + overrides ανά ημερομηνία. */
@@ -27,6 +35,8 @@ export interface Diathesimotita {
 
 /** Καταγραφή μελέτης: ολοκληρωμένη ή μερική. */
 export interface Checkin {
+  /** Προαιρετικός κωδικός μαθήματος για σαφή αντιστοίχιση όταν 2 μαθήματα έχουν ίδιο enotita_id (D12). */
+  kodikos_mathimatos?: string;
   enotita_id: string;
   imerominia: string;
   pragmatika_lepta: number;
@@ -155,7 +165,9 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
   }
 
   const monades = new Map<string, KatastasiEnotitas>();
+  const monadesAnaSketoId = new Map<string, KatastasiEnotitas[]>();
   const grammes: GrammiMathimatos[] = [];
+  const leitnerAnaMathima = new Map<string, readonly KatastasiMathisis[]>();
   for (const mathima of eisodos.mathimata) {
     let deadline = mathima.imerominia_exetasis;
     if (deadline !== null && parse_meri(deadline) === null) {
@@ -168,6 +180,10 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
       return apotyxia('MI_EGKYRO_SXIMA', `Χωρίς deadline το μάθημα «${mathima.kodikos_mathimatos}».`);
     }
     const teliko_deadline: string = deadline;
+
+    if (mathima.katastasi_mathisis && mathima.katastasi_mathisis.length > 0) {
+      leitnerAnaMathima.set(mathima.kodikos_mathimatos, mathima.katastasi_mathisis);
+    }
 
     const taxinomisi = topologiki_taxinomisi(mathima.enotites);
     if (!taxinomisi.ok) {
@@ -183,8 +199,9 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
       if (lepta === null || !Number.isFinite(lepta) || lepta < 0) {
         return apotyxia('MI_EGKYRO_SXIMA', `Μη έγκυρα λεπτά ενότητας «${id}».`);
       }
-      if (monades.has(id)) {
-        return apotyxia('MI_EGKYRO_SXIMA', `Διπλότυπο id ενότητας «${id}» σε μαθήματα.`);
+      const kleidi = syntheto_kleidi_enotitas(mathima.kodikos_mathimatos, id);
+      if (monades.has(kleidi)) {
+        return apotyxia('MI_EGKYRO_SXIMA', `Διπλότυπο id ενότητας «${id}» στο μάθημα «${mathima.kodikos_mathimatos}».`);
       }
       const katastasi: KatastasiEnotitas = {
         kodikos_mathimatos: mathima.kodikos_mathimatos,
@@ -194,7 +211,13 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
         ypoloipo: lepta,
         teleutaia_meleti: null,
       };
-      monades.set(id, katastasi);
+      monades.set(kleidi, katastasi);
+      const listaId = monadesAnaSketoId.get(id);
+      if (listaId) {
+        listaId.push(katastasi);
+      } else {
+        monadesAnaSketoId.set(id, [katastasi]);
+      }
       lista.push(katastasi);
     }
     grammes.push({ kodikos_mathimatos: mathima.kodikos_mathimatos, deadline: teliko_deadline, lista, deiktis: 0 });
@@ -205,8 +228,19 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
       : a.deadline.localeCompare(b.deadline)
   );
 
+  const epilise_katastasi_checkin = (checkin: Checkin): KatastasiEnotitas | undefined => {
+    if (checkin.kodikos_mathimatos) {
+      return monades.get(syntheto_kleidi_enotitas(checkin.kodikos_mathimatos, checkin.enotita_id));
+    }
+    const ypopshfies = monadesAnaSketoId.get(checkin.enotita_id);
+    if (!ypopshfies || ypopshfies.length !== 1) {
+      return undefined;
+    }
+    return ypopshfies[0];
+  };
+
   for (const checkin of eisodos.checkins) {
-    const katastasi = monades.get(checkin.enotita_id);
+    const katastasi = epilise_katastasi_checkin(checkin);
     if (katastasi === undefined) {
       return apotyxia('DEN_VRETHIKE', `Άγνωστη ενότητα check-in «${checkin.enotita_id}».`);
     }
@@ -258,6 +292,43 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
     const vasi = parse_meri(katastasi.teleutaia_meleti);
     if (vasi !== null) {
       vale_epanalipseis(katastasi, vasi);
+    }
+  }
+
+  // Προσαρμογή βάσει Leitner: έννοιες σε χαμηλό κουτί (κουτί 1-2, due <= σήμερα)
+  // προσθέτουν προτεραιότητα επανάληψης για την αντίστοιχη ενότητα σήμερα (D12).
+  const leitnerProstethikan = new Set<string>();
+  for (const [kodikos, katastaseisLeitner] of leitnerAnaMathima.entries()) {
+    const grammi = grammes.find((g) => g.kodikos_mathimatos === kodikos);
+    if (!grammi) continue;
+    for (const km of katastaseisLeitner) {
+      if (km.kouti > 2 || !km.epomeni_epanalipsi || km.epomeni_epanalipsi > eisodos.simera) {
+        continue;
+      }
+      const katastasi = grammi.lista.find(
+        (k) =>
+          k.enotita.ennoies.includes(km.ennoia) ||
+          k.enotita.titlos === km.ennoia ||
+          k.enotita.id === km.ennoia
+      );
+      if (!katastasi || eisodos.simera > katastasi.deadline) continue;
+      const kleidi = syntheto_kleidi_enotitas(kodikos, katastasi.enotita.id);
+      if (leitnerProstethikan.has(kleidi)) continue;
+      const yparxeiHdhSimera = ekremeis.some(
+        (e) =>
+          e.katastasi.kodikos_mathimatos === kodikos &&
+          e.katastasi.enotita.id === katastasi.enotita.id &&
+          e.due <= eisodos.simera
+      );
+      if (!yparxeiHdhSimera) {
+        ekremeis.push({
+          due: eisodos.simera,
+          deadline: katastasi.deadline,
+          katastasi,
+          ypoloipo: Math.max(10, Math.round(katastasi.ektimisi * KLASMA_EPANALIPSIS)),
+        });
+      }
+      leitnerProstethikan.add(kleidi);
     }
   }
 
@@ -392,7 +463,11 @@ export function ftiaxe_programma(eisodos: EisodosProgrammatos): Apotelesma<Progr
     const ypopshfies: YpopshfiaEnotita[] = [];
     for (const katastasi of grammi.lista) {
       const arxiki = katastasi.ektimisi;
-      const checkins = eisodos.checkins.filter((c) => c.enotita_id === katastasi.enotita.id);
+      const checkins = eisodos.checkins.filter(
+        (c) =>
+          c.enotita_id === katastasi.enotita.id &&
+          (c.kodikos_mathimatos === undefined || c.kodikos_mathimatos === grammi.kodikos_mathimatos)
+      );
       const olokliro = checkins.some((c) => c.oloklirothike);
       const merika = checkins.filter((c) => !c.oloklirothike).reduce((s, c) => s + c.pragmatika_lepta, 0);
       const ypoloipo_arxiko = olokliro ? 0 : Math.max(0, arxiki - merika);

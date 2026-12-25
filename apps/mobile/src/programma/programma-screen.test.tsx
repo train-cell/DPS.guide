@@ -4,14 +4,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 
 import { MemoryRouter } from 'react-router-dom';
-import type { DedomenaMathimatosMeleti, DraftProgrammatos, Exetasi, Mathima, Rytheseis } from '@dps/core';
+import type { Exetasi, Mathima } from '@dps/core';
+import type { Rytheseis } from '../apothiki/index.js';
+import type { Periballon } from '../periballon/index.js';
 import { pseudos_xartis, pseudos_mathimata } from '../../test-fixtures/pseudomata/index.js';
 import { me_periballon_test } from '../../test-fixtures/periballon-test-provider.js';
 import { ftiaxe_periballon_test } from '../../test-fixtures/ftiaxe-test-periballon.js';
 import { MnimiApothiki } from '@dps/core/testing';
-import RythmiseisProgrammatos from './programma.js';
-import { PROEDAFO_TEMPLATE, enimerose_template, kilise_lepta, synolika_lepta_template } from './programma-vohthia.js';
-import { XronodiagrammaMeletis } from './programma.js';
+import RythmiseisProgrammatos, { XronodiagrammaMeletis, type DraftProgrammatos } from './programma.js';
+import { PROEDAFO_TEMPLATE } from './programma-vohthia.js';
 
 /** Κλείδωση ημερολογίου για ντετερμινιστικούς υπολογισμούς. */
 function klidwsei_rologi(): void {
@@ -52,7 +53,7 @@ function rytheseis_με_εξετάσεις(overrides: Partial<Rytheseis> = {}): 
     templateLepton: PROEDAFO_TEMPLATE,
     overridesLepton: [{ imerominia: '2027-01-21', lepta: 90 }],
     tropos: 'kleista_vivlia',
-    yfos_exigisis: 1,
+    yfos_exigisis: 'kanoniko',
     ...overrides,
   };
 }
@@ -92,7 +93,7 @@ async function ekgrafe_apodosi(apothiki: MnimiApothiki, kodikos: string, apodosi
 }
 
 /** Σενάριο Α: πλήρως αποθηκευμένο πρόγραμμα, μαθήματα με όλα τα status συγχρονισμού. */
-async function skenario_pilou(): Promise<{ apothiki: MnimiApothiki; periballon: unknown }> {
+async function skenario_pilou(): Promise<{ apothiki: MnimiApothiki; periballon: Periballon }> {
   const apothiki = new MnimiApothiki();
   const rytheseis_ = rytheseis_με_εξετάσεις({ mathimataSynch: ['ΠΛΗ201'] });
   await ekgrafe_rytheseis(apothiki, rytheseis_);
@@ -207,7 +208,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('αποθηκεύει έγκυρο πρόγραμμα (L258-L272)', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -229,7 +230,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('δείχνει σφάλμα άκυρης εξέτασης (L241-L243)', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -250,7 +251,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('δείχνει σφάλμα άκυρης έναρξης (L245-L248)', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -272,7 +273,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('δείχνει σφάλμα άκυρης εξαίρεσης (L250-L256)', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -294,7 +295,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('προσθέτει και αλλάζει εξετάσεις', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -327,7 +328,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('αλλάζει το εβδομαδιαίο template και την έναρξη', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -348,7 +349,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('αλλάζει εξαίρεση (ημερομηνία και λεπτά)', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>
@@ -371,7 +372,7 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
   });
 
   it('εξαγωγή ημερολογίου ics', async () => {
-    const { apothiki, periballon } = await skenario_pilou();
+    const { periballon } = await skenario_pilou();
     render(
       me_periballon_test(
         <MemoryRouter>

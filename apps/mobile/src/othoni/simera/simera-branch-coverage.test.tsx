@@ -3,19 +3,19 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Checkin, Exetasi, Mathima, XartisMathimatos } from '@dps/core';
+import { topiki_imerominia_iso } from '@dps/core';
 import { proedapes_rytheseis } from '../../apothiki/apothiki-ypiresies.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 import { pseudos_mathimata, pseudos_xartis } from '../../../test-fixtures/pseudomata/index.js';
 import { ParoxeApothekisis } from '../../apothiki/aperixirto.js';
-import { MnimiApothiki } from '@dps/core/testing';
+import { MnimiApothiki, type FakeRologi } from '@dps/core/testing';
 import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-periballon.js';
-import type { Periballon } from '../../periballon/periballon.js';
 import Simera from './simera.js';
 
-/** Η ημερομηνία που επιστρέφει το πραγματικό ρολόι (2026-11-11 στο περιβάλλον). */
-const SHIMERINA = new Date().toISOString().slice(0, 10);
-/** Η χθεσινή ημερομηνία (μία μέρα πριν τη σημερινή) με βάση το ίδιο χρονικό σημείο. */
-const EITA = new Date(new Date().getTime() - 86400000).toISOString().slice(0, 10);
+/** Η σημερινή τοπική ημερομηνία (Europe/Athens) — ταυτόσημη με το ρολόι της οθόνης. */
+const SHIMERINA = topiki_imerominia_iso(new Date());
+/** Η χθεσινή τοπική ημερομηνία με βάση το ίδιο χρονικό σημείο. */
+const EITA = topiki_imerominia_iso(new Date(Date.now() - 86400000));
 
 /** Πλαστική καταγραφή check-in· η πραγματική γράφει στο proodhos.json. */
 const mocks = vi.hoisted(() => ({ katagrapse_checkin: vi.fn() }));
@@ -70,6 +70,9 @@ async function apodosi_simeras(
     );
   }
   const periballon = ftiaxe_periballon_test({ apothiki });
+  // Η οθόνη διαβάζει τη σημερινή ημερομηνία από το ρολόι του περιβάλλοντος·
+  // το ψεύτικο ρολόι πρέπει να δείχνει την πραγματική τρέχουσα ημέρα (D12).
+  (periballon.rologi as FakeRologi).theste_xrono(new Date());
   return render(
     me_periballon_test(
       <ParoxeApothekisis periballon={periballon} kodikosMathimatos={epidoseis.kodikos ?? 'ΠΛΗ201'}>
@@ -242,14 +245,18 @@ describe('simera — σειρά μελέτης και check-in', () => {
       },
       { timeout: 3000 }
     );
-    const koumpi = result.getByTestId('simera-checkin');
+    const koumpi = result.getByTestId('simera-checkin') as HTMLButtonElement;
     fireEvent.click(koumpi);
+    // D11: check-in χωρίς ενότητα απορρίπτεται ρητά — δεν καλείται η καταγραφή.
     await waitFor(
       () => {
-        expect(mocks.katagrapse_checkin).toHaveBeenCalled();
+        expect(
+          result.queryByText('Επίλεξε και ανέλυσε πρώτα ένα μάθημα πριν καταγράψεις check-in μελέτης.')
+        ).not.toBeNull();
       },
       { timeout: 3000 }
     );
+    expect(mocks.katagrapse_checkin).not.toHaveBeenCalled();
     result.unmount();
   });
 
@@ -281,8 +288,23 @@ describe('simera — σειρά μελέτης και check-in', () => {
     // κάθε κουμπί κλείνει το modal· το ανοίγουν ξανά πριν το επόμενο κλικ
     await anoikse();
     fireEvent.click(result.getByTestId('streak-freeze-close'));
+    await waitFor(
+      () => {
+        expect(result.queryByTestId('streak-freeze-modal')).toBeNull();
+      },
+      { timeout: 3000 }
+    );
     await anoikse();
     fireEvent.click(result.getByTestId('streak-freeze-use-token'));
+    // Η χρήση token επαναφορτώνει την πρόοδο· περιμένουμε τη βεβαίωση πριν το επόμενο άνοιγμα.
+    await waitFor(
+      () => {
+        expect(
+          result.queryByText('Το Freeze Token αποθηκεύτηκε και προστάτευσε το σερί σου.')
+        ).not.toBeNull();
+      },
+      { timeout: 3000 }
+    );
     await anoikse();
     fireEvent.click(result.getByTestId('streak-freeze-start-blitz'));
     await waitFor(
@@ -306,7 +328,7 @@ describe('simera — σειρά μελέτης και check-in', () => {
   it('καταγράφει το check-in και το επιβεβαιώνει', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    const koumpi = result.getByTestId('simera-checkin');
+    const koumpi = result.getByTestId('simera-checkin') as HTMLButtonElement;
     expect(koumpi).not.toBeNull();
     fireEvent.click(koumpi);
     await waitFor(
@@ -333,7 +355,7 @@ describe('simera — σειρά μελέτης και check-in', () => {
     });
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    const koumpi = result.getByTestId('simera-checkin');
+    const koumpi = result.getByTestId('simera-checkin') as HTMLButtonElement;
     fireEvent.click(koumpi);
     fireEvent.click(koumpi);
     await waitFor(
@@ -359,19 +381,24 @@ describe('simera — σειρά μελέτης και check-in', () => {
 
   it('δεν έχει κωδικό μαθήματος όταν δεν υπάρχει συγχρονισμένη λίστα', async () => {
     const result = await apodosi_simeras({ mathimata: [], kodikos: '' });
-    await periimeno_fortosi(result);
-    const koumpi = result.getByTestId('simera-checkin');
-    fireEvent.click(koumpi);
     await waitFor(
       () => {
-        expect(mocks.katagrapse_checkin).toHaveBeenCalled();
+        expect(result.getByTestId('simera-checkin')).not.toBeNull();
       },
       { timeout: 3000 }
     );
-    const kliseis = mocks.katagrapse_checkin.mock.calls;
-    expect(kliseis.length).toBe(1);
-    expect(kliseis[0][1]).toBe('');
-    expect(kliseis[0][2]).toBe('en-1');
+    const koumpi = result.getByTestId('simera-checkin') as HTMLButtonElement;
+    fireEvent.click(koumpi);
+    // D11: χωρίς μάθημα/ενότητα η καταγραφή απορρίπτεται ρητά.
+    await waitFor(
+      () => {
+        expect(
+          result.queryByText('Επίλεξε και ανέλυσε πρώτα ένα μάθημα πριν καταγράψεις check-in μελέτης.')
+        ).not.toBeNull();
+      },
+      { timeout: 3000 }
+    );
+    expect(mocks.katagrapse_checkin).not.toHaveBeenCalled();
     result.unmount();
   });
 });
@@ -422,7 +449,7 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
     await periimeno_fortosi(result);
     const kapsules = result.queryAllByRole('button', { name: 'ΠΛΗ101' });
     expect(kapsules.length).toBe(1);
-    fireEvent.click(kapsules[0]);
+    fireEvent.click(kapsules[0]!);
     await waitFor(
       () => {
         expect(result.getByTestId('simera-checkin')).not.toBeNull();
@@ -435,7 +462,7 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
   it('ορίζει τα λεπτά σε 0', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    const input = result.getByLabelText('Λεπτά μελέτης');
+    const input = result.getByLabelText('Λεπτά μελέτης') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '0' } });
     expect(input.value).toBe('0');
     result.unmount();
@@ -504,8 +531,12 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
 
   it('δεν έχει επιλεγεί μάθημα όταν λείπει ο κωδικός', async () => {
     const result = await apodosi_simeras({ mathimata: [], kodikos: '' });
-    await periimeno_fortosi(result);
-    expect(result.getByText((text) => text.includes('Δεν έχει επιλεγεί μάθημα')));
+    await waitFor(
+      () => {
+        expect(result.queryByText((text) => text.includes('Δεν έχει επιλεγεί μάθημα'))).not.toBeNull();
+      },
+      { timeout: 3000 }
+    );
     expect(result.queryByText('ΠΛΗ201')).toBeNull();
     result.unmount();
   });
@@ -515,7 +546,7 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
     await periimeno_fortosi(result);
     const kapsules = result.queryAllByRole('button', { name: 'ΠΛΗ201' });
     expect(kapsules.length).toBe(1);
-    expect(kapsules[0].getAttribute('aria-pressed')).toBe('true');
+    expect(kapsules[0]!.getAttribute('aria-pressed')).toBe('true');
     result.unmount();
   });
 });
@@ -533,12 +564,16 @@ describe('simera — στόχοι και ολοκλήρωση', () => {
   it('κάνει κλικ στο κουμπί σήμανσης και αλλάζει την κατάσταση', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    const koumpi = result.queryAllByTestId('simera-telos')[0];
+    const koumpi = result.queryAllByTestId('simera-telos')[0]!;
     expect(koumpi).not.toBeNull();
+    const stoxos = koumpi.closest('[data-testid="simera-stochos"]');
+    const titlos = stoxos?.querySelector('.simera-stoxos-titlos')?.textContent ?? '';
+    expect(titlos.length).toBeGreaterThan(0);
     fireEvent.click(koumpi);
+    // D12: η ολοκληρωμένη ενότητα φεύγει από τους στόχους της ημέρας και μένει αποθηκευμένη.
     await waitFor(
       () => {
-        expect(result.queryAllByTestId('simera-telos')[0].getAttribute('aria-pressed')).toBe('true');
+        expect(result.queryByTestId('simera-stoxoi')?.textContent).not.toContain(titlos);
       },
       { timeout: 3000 }
     );
@@ -549,7 +584,7 @@ describe('simera — στόχοι και ολοκλήρωση', () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
     const links = result.getAllByRole('link');
-    expect(links[0].getAttribute('href')).toBe('/odigos/en-1');
+    expect(links[0]!.getAttribute('href')).toBe('/odigos/en-1');
     result.unmount();
   });
 
@@ -562,14 +597,14 @@ describe('simera — στόχοι και ολοκλήρωση', () => {
       { timeout: 3000 }
     );
     const links = result.getAllByRole('link');
-    expect(links[0].getAttribute('href')).toBe('/mathimata');
+    expect(links[0]!.getAttribute('href')).toBe('/mathimata');
     result.unmount();
   });
 
   it('αλλάζει τα λεπτά στο πεδίο του check-in', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    const input = result.getByLabelText('Λεπτά μελέτης');
+    const input = result.getByLabelText('Λεπτά μελέτης') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '60' } });
     expect(input.value).toBe('60');
     result.unmount();

@@ -107,7 +107,7 @@ describe('StreakFreezeModal Component (streak-freeze-modal.tsx)', () => {
       render(<StreakFreezeModal {...proepiloges} onKleisimo={onKleisimo} />);
 
       const box = screen.getByTestId('streak-freeze-modal');
-      const overlay = box.parentElement;
+      const overlay = box.parentElement!;
       fireEvent.click(overlay);
 
       expect(onKleisimo).toHaveBeenCalledTimes(1);

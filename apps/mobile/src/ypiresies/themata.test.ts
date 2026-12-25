@@ -18,7 +18,7 @@ beforeEach(() => {
 describe('themata ypiresia — διαδρομές και αρχεία', () => {
   it('επιστρέφει τις σωστές διαδρομές vault', () => {
     expect(diadromi_thematon('PLH101')).toBe('PLH101/themata');
-    expect(diadromi_apodosis('PLH101')).toBe('PLH101/apodosi.json');
+    expect(diadromi_apodosis('PLH101')).toBe('PLH101/.spoudes/apodosi.json');
   });
 
   it('fortose_themata_arxeia βρίσκει τα διαθέσιμα αρχεία θεμάτων', async () => {
@@ -74,7 +74,7 @@ describe('themata ypiresia — ανάγνωση και αποθήκευση απ
   it('fortose_themata_arxeia επιστρέφει κενή λίστα αν αποτύχει η λίστα φακέλου', async () => {
     const apothiki = new MnimiApothiki();
     vi.spyOn(apothiki, 'lista').mockResolvedValue(
-      apotyxia<string>('DEN_VRETHIKE', 'Δεν βρέθηκε ο φάκελος.')
+      apotyxia<string[]>('DEN_VRETHIKE', 'Δεν βρέθηκε ο φάκελος.')
     );
 
     expect(await fortose_themata_arxeia(apothiki, 'PLH101')).toEqual([]);

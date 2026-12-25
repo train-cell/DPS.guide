@@ -218,11 +218,16 @@ describe('ftiaxe_programma validation and branches', () => {
     expect(ftiaxe_programma(eisodos(base_mathimata, '2026-10-12', 'pote')).ok).toBe(false);
   });
 
-  it('rejects duplicate unit ids, cycles and bad checkins', () => {
-    const dipla = ftiaxe_programma(
+  it('rejects duplicate unit ids within the same course, allows same id across distinct courses (D12), rejects cycles and bad checkins', () => {
+    const diplaStoIdio = ftiaxe_programma(
+      eisodos([mathima('A', [enotita('e', 60), enotita('e', 30)], '2026-10-20')], '2026-10-12', null)
+    );
+    expect(diplaStoIdio.ok).toBe(false);
+
+    const idioIdSeDiaforetika = ftiaxe_programma(
       eisodos([mathima('A', [enotita('e', 60)], '2026-10-20'), mathima('B', [enotita('e', 30)], '2026-10-21')], '2026-10-12', null)
     );
-    expect(dipla.ok).toBe(false);
+    expect(idioIdSeDiaforetika.ok).toBe(true);
 
     const kyklos = ftiaxe_programma(
       eisodos([mathima('A', [enotita('e1', 60, ['e2']), enotita('e2', 30, ['e1'])], '2026-10-20')], '2026-10-12', null)

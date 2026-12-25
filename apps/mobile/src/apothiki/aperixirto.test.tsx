@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
-import { MnimiApothiki, type ApothikiPyli, type Proodhos } from '@dps/core/testing';
+import type { ApothikiPyli } from '@dps/core';
+import { MnimiApothiki } from '@dps/core/testing';
 import {
   ParoxeApothekisis,
   xrisiApothekisis,
@@ -16,23 +17,38 @@ afterEach(cleanup);
 
 /** Θύρα αποθήκευσης που καθυστερεί κάθε λειτουργία, για προσομοίωση αργής πύλης. */
 class ThrystoApotiki implements ApothikiPyli {
-  private base = new MnimiApothiki();
+  private base: ApothikiPyli = new MnimiApothiki();
   private async katestera() {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  private anasferi<K extends keyof ApothikiPyli>(fn: K) {
-    return (async (...args: unknown[]) => {
-      await this.katestera();
-      return (this.base[fn] as ApothikiPyli[K])(...args);
-    }) as ApothikiPyli[K];
+  async diavase_keimeno(diadromi: string) {
+    await this.katestera();
+    return this.base.diavase_keimeno(diadromi);
   }
-  diavase_keimeno = this.anasferi('diavase_keimeno');
-  grapse_keimeno = this.anasferi('grapse_keimeno');
-  diavase_dyadiko = this.anasferi('diavase_dyadiko');
-  grapse_dyadiko = this.anasferi('grapse_dyadiko');
-  yparxei = this.anasferi('yparxei');
-  lista = this.anasferi('lista');
-  diagrafi = this.anasferi('diagrafi');
+  async grapse_keimeno(diadromi: string, periexomeno: string) {
+    await this.katestera();
+    return this.base.grapse_keimeno(diadromi, periexomeno);
+  }
+  async diavase_dyadiko(diadromi: string) {
+    await this.katestera();
+    return this.base.diavase_dyadiko(diadromi);
+  }
+  async grapse_dyadiko(diadromi: string, dedomena: Uint8Array) {
+    await this.katestera();
+    return this.base.grapse_dyadiko(diadromi, dedomena);
+  }
+  async yparxei(diadromi: string) {
+    await this.katestera();
+    return this.base.yparxei(diadromi);
+  }
+  async lista(fakelos: string) {
+    await this.katestera();
+    return this.base.lista(fakelos);
+  }
+  async diagrafi(diadromi: string) {
+    await this.katestera();
+    return this.base.diagrafi(diadromi);
+  }
 }
 
 /** Γράφει το αρχείο μαθημάτων σε μια θύρα. */
@@ -204,10 +220,21 @@ describe('aperixirto — ParoxeApothekisis (jsdom)', () => {
 describe('aperixirto — allaxe μέθοδοι', () => {
   it('επισημαίνει και αθετοίει τελεία ενοτήτων', async () => {
     const apothiki = new MnimiApothiki();
-    const { value } = await paroxe_se_jsdom(apothiki);
+    const { value } = await paroxe_se_jsdom(apothiki, 'CS101');
 
     await value.allaxe_telia('ENOTITA-1');
+    const afterFirst = await apothiki.diavase_keimeno('CS101/proodhos.json');
+    expect(afterFirst.ok).toBe(true);
+    if (afterFirst.ok) {
+      expect(JSON.parse(afterFirst.timi).aristeiesEnotiton).toContain('ENOTITA-1');
+    }
+
     await value.allaxe_telia('ENOTITA-1');
+    const afterSecond = await apothiki.diavase_keimeno('CS101/proodhos.json');
+    expect(afterSecond.ok).toBe(true);
+    if (afterSecond.ok) {
+      expect(JSON.parse(afterSecond.timi).aristeiesEnotiton).not.toContain('ENOTITA-1');
+    }
   });
 
   it('αποθηκεύει νέες ρυθμίσεις', async () => {

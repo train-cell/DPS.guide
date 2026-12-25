@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IonButton } from '@ionic/react';
-import type { Checkin, EisodosProgrammatos, Enotita, MathimaProgrammatos, Programma } from '@dps/core';
-import { ftiaxe_programma, parage_arxeio_ics } from '@dps/core';
-import { deliverEncryptedBackup } from '../vault/backup-file.js';
+import type { Checkin, Enotita, KatastasiMathisis, Programma } from '@dps/core';
+import { parage_arxeio_ics } from '@dps/core';
+import { deliverPlaintextExport } from '../vault/backup-file.js';
 import { Karta, OloniKatastasis, Pilegma, ProskelesioOmonimas } from '../koinima/index.js';
-import { etimo, type Katastasi } from '../kathstasi/index.js';
+import { etimo, sfalma, type Katastasi } from '../kathstasi/index.js';
 import type { Rytheseis } from '../apothiki/index.js';
-import { fortose_proodho, fortose_rytheseis, grapse_rytheseis, xrisiApothekisis } from '../apothiki/index.js';
-import { fortose_apodosi, fortose_mathimata_apo_apothiki, fortose_xartis_apo_apothiki } from '../ypiresies/index.js';
+import {
+  diavase_rytheseis_me_katastasi,
+  enimerose_rytheseis,
+  pare_programma_profil,
+  xrisiApothekisis,
+} from '../apothiki/index.js';
 import { xrisiPeriballontos } from '../periballon/index.js';
+import {
+  fortose_dedomena_planou,
+  ypologise_koino_programma,
+  type DedomenaMathimatosPlanou,
+} from './koino-programma.js';
 import {
   IMERES_EVDOMADAS,
   TROPOI_EXETASIS,
@@ -53,8 +62,11 @@ export interface DraftProgrammatos {
 /** Δεδομένα μαθήματος για τον υπολογισμό του προγράμματος μελέτης. */
 export interface DedomenaMathimatosMeleti {
   readonly kodikos: string;
+  readonly titlos?: string | undefined;
   readonly enotites: readonly Enotita[];
+  readonly aristeiesEnotiton?: readonly string[] | undefined;
   readonly checkins: readonly Checkin[];
+  readonly katastasiMathisis?: readonly KatastasiMathisis[] | undefined;
   readonly apodosi?: Readonly<Record<string, number>> | undefined;
 }
 
@@ -72,18 +84,22 @@ const KEIMENO_PROSTHESIS_OVERRIDE = '+ Εξαίρεση';
 /** Σειρά νέων εξαιρέσεων όταν η λίστα είναι κενή. */
 const NEES_OVERRIDES_KEIMENO = 'Καμία εξαίρεση ακόμη.';
 
-/** Μετατρέπει αποθηκευμένες ρυθμίσεις σε προσχέδιο φόρμας. */
+/** Μετατρέπει αποθηκευμένες ρυθμίσεις σε προσχέδιο φόρμας (απομονωμένα ανά προφίλ - D03). */
 export function draft_apo_rytheseis(rytheseis: Rytheseis): DraftProgrammatos {
-  const programma = pare_programma_rytheseis(rytheseis);
+  const profilProgramma = pare_programma_profil(rytheseis);
+  const programma = pare_programma_rytheseis({
+    ...rytheseis,
+    exetaseis: profilProgramma.exetaseis,
+  });
   return {
     exetaseis: programma.exetaseis.map((e) => ({
       kodikos: e.kodikos_mathimatos,
       imerominia: e.imerominia ?? '',
       tropos: e.tropos,
     })),
-    arxiExetastikis: rytheseis.arxiExetastikis ?? '',
+    arxiExetastikis: profilProgramma.arxiExetastikis ?? '',
     templateLepton: programma.templateLepton,
-    overrides: rytheseis.overridesLepton.map((o) => ({
+    overrides: (profilProgramma.overridesLepton ?? []).map((o) => ({
       imerominia: o.imerominia,
       lepta: String(o.lepta),
     })),
@@ -118,116 +134,39 @@ export default function RythmiseisProgrammatos({
 
   const fortose = useCallback(() => {
     void (async () => {
-      const fotismenes = await fortose_rytheseis(periballon.apothiki);
+      const fotismenesRes = await diavase_rytheseis_me_katastasi(periballon.apothiki);
+      if (!fotismenesRes.ok) {
+        setKatastasi(sfalma<Rytheseis>(fotismenesRes.sfalma));
+        return;
+      }
+      const fotismenes = fotismenesRes.timi;
       setKatastasi(etimo<Rytheseis>(fotismenes));
       setRytheseis(fotismenes);
       setDraft(draft_apo_rytheseis(fotismenes));
 
-      const mathimataApotelesma = await fortose_mathimata_apo_apothiki(periballon.apothiki);
-      const mathimataLista = mathimataApotelesma.katastasi === 'etimo' ? mathimataApotelesma.dedomena : [];
-      const sygxronismena = mathimataLista.filter(
-        (m) =>
-          fotismenes.mathimataSynch.includes(m.kodikos) ||
-          m.katastasi_sygxronismou === 'Συγχρονισμένο' ||
-          m.epilegmeno
-      );
-      const mathimataGiaFortosi = sygxronismena.length > 0 ? sygxronismena : mathimataLista;
-
-      const dedomena: DedomenaMathimatosMeleti[] = [];
-      for (const m of mathimataGiaFortosi) {
-        const [xartisApotelesma, proodhos, apodosiRecord] = await Promise.all([
-          fortose_xartis_apo_apothiki(periballon.apothiki, m.kodikos),
-          fortose_proodho(periballon.apothiki, m.kodikos),
-          fortose_apodosi(periballon.apothiki, m.kodikos),
-        ]);
-        if (xartisApotelesma.katastasi === 'etimo' && xartisApotelesma.dedomena.enotites.length > 0) {
-          const enotitesMeApodosi: Enotita[] = xartisApotelesma.dedomena.enotites.map((en) => ({
-            ...en,
-            apodosi_exetasis: apodosiRecord[en.id] ?? en.apodosi_exetasis ?? null,
-          }));
-          dedomena.push({
-            kodikos: m.kodikos,
-            enotites: enotitesMeApodosi,
-            checkins: proodhos.checkins ?? [],
-            apodosi: apodosiRecord,
-          });
-        }
-      }
+      const dedomena = await fortose_dedomena_planou(periballon.apothiki, fotismenes);
       setMathimataMeletis(dedomena);
     })();
   }, [periballon.apothiki]);
 
-  const programma = useMemo<Programma | null>(() => {
+  const koinoPlanno = useMemo(() => {
     if (draft === null || mathimataMeletis.length === 0) {
-      return null;
+      return { simeraImerominia: '', programma: null, sfalmaProgrammatos: null, simerinesErgasies: [] };
     }
+    const normalized: DedomenaMathimatosPlanou[] = mathimataMeletis.map((m) => ({
+      kodikos: m.kodikos,
+      titlos: m.titlos ?? m.kodikos,
+      enotites: m.enotites,
+      aristeiesEnotiton: m.aristeiesEnotiton ?? [],
+      checkins: m.checkins,
+      katastasiMathisis: m.katastasiMathisis ?? [],
+      apodosi: m.apodosi ?? {},
+    }));
+    return ypologise_koino_programma(normalized, draft, periballon.rologi);
+  }, [draft, mathimataMeletis, periballon.rologi]);
 
-    const simeraImerominia = new Date().toISOString().slice(0, 10);
-    const arxiKathari = draft.arxiExetastikis.trim();
-    const arxiExetastikis =
-      arxiKathari.length > 0 && stilise_imerominia(arxiKathari) !== null ? arxiKathari : null;
-
-    const mathimataProgrammatos: MathimaProgrammatos[] = [];
-    for (const m of mathimataMeletis) {
-      const exetasi = draft.exetaseis.find((e) => e.kodikos === m.kodikos);
-      const imerominiaExetasis =
-        exetasi && exetasi.imerominia.trim().length > 0 && stilise_imerominia(exetasi.imerominia.trim()) !== null
-          ? exetasi.imerominia.trim()
-          : null;
-
-      if (imerominiaExetasis === null && arxiExetastikis === null) {
-        continue;
-      }
-
-      const enotites: Enotita[] = m.enotites.map((en) => ({
-        ...en,
-        apodosi_exetasis: m.apodosi?.[en.id] ?? en.apodosi_exetasis ?? null,
-        lepta_ektimisi:
-          en.lepta_ektimisi !== null && Number.isFinite(en.lepta_ektimisi) && en.lepta_ektimisi >= 0
-            ? en.lepta_ektimisi
-            : 30,
-      }));
-
-      mathimataProgrammatos.push({
-        kodikos_mathimatos: m.kodikos,
-        enotites,
-        imerominia_exetasis: imerominiaExetasis,
-      });
-    }
-
-    if (mathimataProgrammatos.length === 0) {
-      return null;
-    }
-
-    const templateLepton = draft.templateLepton;
-    const ana_imera_evdomadas = [1, 2, 3, 4, 5, 6, 7].map((imeraNum) => {
-      const grammi = templateLepton.find((g) => g.imera === imeraNum);
-      return grammi ? kilise_lepta(grammi.lepta) : 0;
-    });
-
-    const overrides: Record<string, number> = {};
-    for (const o of draft.overrides) {
-      if (o.imerominia.trim().length > 0 && stilise_imerominia(o.imerominia.trim()) !== null) {
-        overrides[o.imerominia.trim()] = kilise_lepta(Number(o.lepta));
-      }
-    }
-
-    const checkins: Checkin[] = mathimataMeletis.flatMap((m) => [...m.checkins]);
-
-    const eisodos: EisodosProgrammatos = {
-      mathimata: mathimataProgrammatos,
-      diathesimotita: {
-        ana_imera_evdomadas,
-        overrides,
-      },
-      checkins,
-      simera: simeraImerominia,
-      arxi_exetastikis: arxiExetastikis,
-    };
-
-    const apotelesma = ftiaxe_programma(eisodos);
-    return apotelesma.ok ? apotelesma.timi : null;
-  }, [draft, mathimataMeletis]);
+  const programma = koinoPlanno.programma;
+  const sfalmaProgrammatos = koinoPlanno.sfalmaProgrammatos;
 
   useEffect(() => {
     fortose();
@@ -258,15 +197,31 @@ export default function RythmiseisProgrammatos({
     const exetaseis = draft.exetaseis
       .map(exetasi_simvolaiou)
       .filter((e): e is NonNullable<typeof e> => e !== null);
-    const nees: Rytheseis = {
-      ...rytheseis,
+    const arxiTimh = arxiKathari.length > 0 ? arxiKathari : null;
+    const energoId = rytheseis.energoProfilId?.trim();
+    const programmaAnaProfil = energoId
+      ? {
+          ...(rytheseis.programmaAnaProfil ?? {}),
+          [energoId]: {
+            exetaseis,
+            arxiExetastikis: arxiTimh,
+            overridesLepton: overrides,
+          },
+        }
+      : rytheseis.programmaAnaProfil;
+    const saved = await enimerose_rytheseis(periballon.apothiki, {
       exetaseis,
-      arxiExetastikis: arxiKathari.length > 0 ? arxiKathari : null,
+      arxiExetastikis: arxiTimh,
       templateLepton: draft.templateLepton,
       overridesLepton: overrides,
-    };
-    await grapse_rytheseis(periballon.apothiki, nees);
-    setRytheseis(nees);
+      ...(programmaAnaProfil !== undefined ? { programmaAnaProfil } : {}),
+    });
+    if (!saved.ok) {
+      setMinimaSfalmatos(saved.sfalma.minima);
+      return;
+    }
+    setRytheseis(saved.timi);
+    await apothiki.ananeose?.();
     setApothikefthike(true);
   }
 
@@ -278,7 +233,7 @@ export default function RythmiseisProgrammatos({
     try {
       const icsString = parage_arxeio_ics(
         programma ?? { meres: [], slack_ana_mathima: {}, protasi_epiviosis: [] },
-        rytheseis?.exetaseis ? [...rytheseis.exetaseis] : [],
+        rytheseis ? [...pare_programma_profil(rytheseis).exetaseis] : [],
         mathimataMeletis.map((m) => ({
           kodikos: m.kodikos,
           titlos: m.kodikos,
@@ -287,7 +242,7 @@ export default function RythmiseisProgrammatos({
         }))
       );
       const blob = new Blob([icsString], { type: 'text/calendar;charset=utf-8' });
-      await deliverEncryptedBackup(blob, 'dps-programma.ics');
+      await deliverPlaintextExport(blob, 'dps-programma.ics', 'Εξαγωγή ημερολογίου μελέτης (.ics)');
     } finally {
       setEksagete(false);
     }
@@ -640,12 +595,18 @@ export default function RythmiseisProgrammatos({
                 >
                   {eksagete ? 'Εξαγωγή…' : 'Εξαγωγή Ημερολογίου (.ics)'}
                 </IonButton>
+                <p className="karta-ypokeimeno" data-testid="programma-ics-plaintext-note">
+                  Το αρχείο .ics εξάγεται σε απλή (μη κρυπτογραφημένη) μορφή ημερολογίου.
+                </p>
                 {apothikefthike && <Pilegma keimeno="Αποθηκεύτηκε" entono />}
                 {minimaSfalmatos !== null && (
                   <Pilegma keimeno={minimaSfalmatos} />
                 )}
               </div>
 
+              {sfalmaProgrammatos !== null && (
+                <p role="alert" className="karta-ypokeimeno">{sfalmaProgrammatos}</p>
+              )}
               <XronodiagrammaMeletis programma={programma} mathimata={mathimataMeletis} />
             </>
           )

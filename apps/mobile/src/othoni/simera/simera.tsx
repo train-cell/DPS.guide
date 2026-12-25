@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MouseEvent as GeventoPedomati } from 'react';
-import { Link } from 'react-router-dom';
-import type { Enotita, Mathima, XartisMathimatos } from '@dps/core';
-import { ypologise_streak_me_pagwma } from '@dps/core';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Enotita, ErgasiaImaras, Mathima, XartisMathimatos } from '@dps/core';
+import { topiki_imerominia_iso, ypologise_streak_me_pagwma } from '@dps/core';
 import { xrisiApothekisis } from '../../apothiki/index.js';
-import { katagrapse_checkin, ypologismos_seri_meletis } from '../../apothiki/index.js';
+import {
+  allaxe_aristeia,
+  katagrapse_checkin,
+  katagrapse_pagoma_streak,
+  pare_programma_profil,
+} from '../../apothiki/index.js';
 import { xrisiPeriballontos } from '../../periballon/index.js';
 import {
   Karta,
@@ -23,6 +28,12 @@ import {
 import { EikonidioPanepistimiou, PANEPISTIMIA_LISTA } from '../../design/eikonidia-panepistimion.js';
 import type { PanepistimioId } from '../../design/eikonidia-panepistimion.js';
 import { stilise_imerominia } from '../../programma/programma-vohthia.js';
+import { draft_apo_rytheseis } from '../../programma/programma.js';
+import {
+  fortose_dedomena_planou,
+  ypologise_koino_programma,
+  type DedomenaMathimatosPlanou,
+} from '../../programma/koino-programma.js';
 import { diadromi_odigou } from '../../navigasi/dromoi.js';
 import { GapRadar } from './gap-radar.js';
 import { StreakFreezeModal } from './streak-freeze-modal.js';
@@ -92,13 +103,18 @@ export function RadarEtoimotitasSimeras({ enotites }: SimeraEnotitesProps) {
 /** Ιδιότητες μιας ενότητας-στόχου στην οθόνη Σήμερα. */
 export interface StoxoiEnotitasProps {
   readonly enotita: Enotita;
+  readonly kodikosMathimatos?: string | undefined;
   readonly tetagmeni: boolean;
   readonly allaxe_telia: (id: string) => Promise<void>;
 }
 
 /** Ενότητα-στόχος με τον δεσμό προς τον οδό μελέτης και το κουμπί σήμανσης ολοκλήρωσης. */
-export function StoxosEnotitas({ enotita, tetagmeni, allaxe_telia }: StoxoiEnotitasProps) {
-  const dromos = diadromi_odigou(enotita.id);
+export function StoxosEnotitas({ enotita, kodikosMathimatos, tetagmeni, allaxe_telia }: StoxoiEnotitasProps) {
+  const baseDromos = diadromi_odigou(enotita.id);
+  const dromos =
+    baseDromos !== null && kodikosMathimatos
+      ? `${baseDromos}?mathima=${encodeURIComponent(kodikosMathimatos)}`
+      : baseDromos;
   const simaProspatheias = useCallback(
     async (gevento: GeventoPedomati<HTMLButtonElement>): Promise<void> => {
       gevento.preventDefault();
@@ -116,7 +132,7 @@ export function StoxosEnotitas({ enotita, tetagmeni, allaxe_telia }: StoxoiEnoti
         </div>
       ) : (
         <Link to={dromos} className="simera-stoxos-titlos">
-          {enotita.titlos}
+          {kodikosMathimatos ? `${kodikosMathimatos} · ${enotita.titlos}` : enotita.titlos}
         </Link>
       )}
       <div className="odoni-xeiris">
@@ -141,17 +157,97 @@ export function StoxosEnotitas({ enotita, tetagmeni, allaxe_telia }: StoxoiEnoti
   );
 }
 
-/** Λίστα «Στοχοί σήμερα» με τις πρώτες ενότητες του χάρτη, σημεισμένες από την αποθηκευμένη πρόοδο. */
-export function StochoiSimeras({ enotites }: SimeraEnotitesProps) {
+/** Ιδιότητες της λίστας «Στοχοί σήμερα» (κοινός planner + προσαρμοστική fallback λίστα - D12). */
+export interface StochoiSimerasProps extends SimeraEnotitesProps {
+  readonly simerinesErgasies?: readonly ErgasiaImaras[] | undefined;
+  readonly dedomenaPlanou?: readonly DedomenaMathimatosPlanou[] | undefined;
+  readonly onAllaxeTeliaMathimatos?: ((kodikosMathimatos: string, enotitaId: string) => Promise<void>) | undefined;
+}
+
+/** Λίστα «Στοχοί σήμερα» από τον κοινό planner (EDF/προαπαιτούμενα/Leitner), απομονωμένη ανά (μάθημα, ενότητα) (D12). */
+export function StochoiSimeras({
+  enotites,
+  simerinesErgasies,
+  dedomenaPlanou,
+  onAllaxeTeliaMathimatos,
+}: StochoiSimerasProps) {
   const apothiki = xrisiApothekisis();
   const telies = apothiki.proodhos.aristeiesEnotiton;
 
-  const stoichia = enotites.slice(0, PLITOS_STOCHOIS).map((enotita) => (
+  const epiloges: {
+    readonly enotita: Enotita;
+    readonly kodikosMathimatos?: string;
+    readonly tetagmeni: boolean;
+    readonly etiketa?: string;
+    readonly leptaOverride?: number;
+  }[] = [];
+
+  if (simerinesErgasies && simerinesErgasies.length > 0) {
+    const planouByCourse = new Map((dedomenaPlanou ?? []).map((m) => [m.kodikos, m] as const));
+    const activeEnotitesById = new Map(enotites.map((e) => [e.id, e] as const));
+    for (const ergasia of simerinesErgasies) {
+      const courseData = planouByCourse.get(ergasia.kodikos_mathimatos);
+      const isSameCourse =
+        !ergasia.kodikos_mathimatos || ergasia.kodikos_mathimatos === apothiki.kodikosMathimatos;
+      const matched =
+        courseData?.enotites.find((e) => e.id === ergasia.enotita_id) ??
+        (isSameCourse ? activeEnotitesById.get(ergasia.enotita_id) : undefined);
+      const enotita: Enotita = matched ?? {
+        id: ergasia.enotita_id,
+        titlos: ergasia.titlos,
+        piges: [],
+        ennoies: [],
+        proapaitoumenes: [],
+        seira: 0,
+        lepta_ektimisi: Math.round(ergasia.lepta),
+        apodosi_exetasis: null,
+      };
+      const courseTelies = isSameCourse
+        ? telies
+        : (courseData?.aristeiesEnotiton ?? []);
+      epiloges.push({
+        enotita,
+        ...(ergasia.kodikos_mathimatos ? { kodikosMathimatos: ergasia.kodikos_mathimatos } : {}),
+        tetagmeni: courseTelies.includes(ergasia.enotita_id),
+        etiketa: ergasia.eidos === 'epanalipsi' ? 'Επανάληψη' : 'Νέα ύλη',
+        leptaOverride: Math.round(ergasia.lepta),
+      });
+    }
+  } else {
+    // Όταν δεν έχουν οριστεί ακόμη ημερομηνίες εξετάσεων: προτείνουμε τις επόμενες
+    // μη ολοκληρωμένες ενότητες με τη σειρά τους (και αν όλες ολοκληρώθηκαν, τις πρώτες 3).
+    const miOlokliromenes = enotites.filter((en) => !telies.includes(en.id));
+    const pigi = miOlokliromenes.length > 0 ? miOlokliromenes : enotites;
+    for (const enotita of pigi.slice(0, PLITOS_STOCHOIS)) {
+      epiloges.push({
+        enotita,
+        ...(apothiki.kodikosMathimatos ? { kodikosMathimatos: apothiki.kodikosMathimatos } : {}),
+        tetagmeni: telies.includes(enotita.id),
+      });
+    }
+  }
+
+  const stoichia = epiloges.map((item, idx) => (
     <StoxosEnotitas
-      key={enotita.id}
-      enotita={enotita}
-      tetagmeni={telies.includes(enotita.id)}
-      allaxe_telia={apothiki.allaxe_telia}
+      key={`${item.kodikosMathimatos ?? 'active'}::${item.enotita.id}-${item.etiketa ?? idx}`}
+      enotita={
+        item.leptaOverride !== undefined
+          ? { ...item.enotita, lepta_ektimisi: item.leptaOverride }
+          : item.enotita
+      }
+      kodikosMathimatos={
+        item.kodikosMathimatos && item.kodikosMathimatos !== apothiki.kodikosMathimatos
+          ? item.kodikosMathimatos
+          : undefined
+      }
+      tetagmeni={item.tetagmeni}
+      allaxe_telia={
+        item.kodikosMathimatos &&
+        item.kodikosMathimatos !== apothiki.kodikosMathimatos &&
+        onAllaxeTeliaMathimatos
+          ? (id) => onAllaxeTeliaMathimatos(item.kodikosMathimatos as string, id)
+          : apothiki.allaxe_telia
+      }
     />
   ));
 
@@ -162,19 +258,22 @@ export function StochoiSimeras({ enotites }: SimeraEnotitesProps) {
   );
 }
 
-/** Οθόνη «Σήμερα»: η αρχική καρτέλα με πρόοδο μαθήματος και τους στόχους της ημέρας. */
+/** Οθόνη «Σήμερα»: η αρχική καρτέλα με πρόοδο μαθήματος και τους προσαρμοστικούς στόχους της ημέρας. */
 export function Simera() {
+  const navigate = useNavigate();
   const apothiki = xrisiApothekisis();
   const periballon = xrisiPeriballontos();
+  const profilId = apothiki.rytheseis.energoProfilId;
   const [katastasi, set_katastasi] = useState<Katastasi<XartisMathimatos>>(
     fortosi<XartisMathimatos>()
   );
   const [proseis, set_proseis] = useState(0);
   const [mathimata, setMathimata] = useState<readonly Mathima[]>([]);
+  const [dedomenaPlanou, setDedomenaPlanou] = useState<readonly DedomenaMathimatosPlanou[]>([]);
 
   useEffect(() => {
     let zontas = true;
-    void fortose_mathimata_apo_apothiki(periballon.apothiki).then((fortotiki) => {
+    void fortose_mathimata_apo_apothiki(periballon.apothiki, profilId).then((fortotiki) => {
       if (zontas) {
         setMathimata(fortotiki.katastasi === 'etimo' ? fortotiki.dedomena : []);
       }
@@ -182,7 +281,19 @@ export function Simera() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki]);
+  }, [periballon.apothiki, profilId]);
+
+  useEffect(() => {
+    let zontas = true;
+    void fortose_dedomena_planou(periballon.apothiki, apothiki.rytheseis).then((dedomena) => {
+      if (zontas) {
+        setDedomenaPlanou(dedomena);
+      }
+    });
+    return () => {
+      zontas = false;
+    };
+  }, [periballon.apothiki, apothiki.rytheseis, apothiki.proodhos, proseis]);
 
   const epanalipsi = useCallback(() => {
     set_katastasi(fortosi<XartisMathimatos>());
@@ -191,7 +302,7 @@ export function Simera() {
 
   useEffect(() => {
     let zontas = true;
-    void fortose_xartis_apo_apothiki(periballon.apothiki, apothiki.kodikosMathimatos).then(
+    void fortose_xartis_apo_apothiki(periballon.apothiki, apothiki.kodikosMathimatos, profilId).then(
       (fortotiki) => {
         if (zontas) {
           set_katastasi(fortotiki);
@@ -201,7 +312,12 @@ export function Simera() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki, apothiki.kodikosMathimatos, proseis]);
+  }, [periballon.apothiki, apothiki.kodikosMathimatos, profilId, proseis]);
+
+  const koinoPlanno = useMemo(() => {
+    const draft = draft_apo_rytheseis(apothiki.rytheseis);
+    return ypologise_koino_programma(dedomenaPlanou, draft, periballon.rologi);
+  }, [dedomenaPlanou, apothiki.rytheseis, periballon.rologi]);
 
   const sygxronismena = mathimata.filter(
     (m) =>
@@ -223,14 +339,24 @@ export function Simera() {
 
   const xartisDedomena = xoris_katastasi(katastasi);
   const telies = apothiki.proodhos.aristeiesEnotiton;
+  const protiErgasia = koinoPlanno.simerinesErgasies[0];
+  const protiKodikosMathimatos =
+    protiErgasia?.kodikos_mathimatos || apothiki.kodikosMathimatos || (sygxronismena[0]?.kodikos ?? '');
   const protiMiOlokliromeni =
+    protiErgasia?.enotita_id ??
     xartisDedomena?.enotites.find((e) => !telies.includes(e.id))?.id ??
     xartisDedomena?.enotites[0]?.id ??
     '';
-  const dromosProtisEnotitas = diadromi_odigou(protiMiOlokliromeni) ?? '/mathimata';
+  const baseDromosProtis = diadromi_odigou(protiMiOlokliromeni);
+  const dromosProtisEnotitas =
+    baseDromosProtis !== null
+      ? protiKodikosMathimatos && protiKodikosMathimatos !== apothiki.kodikosMathimatos
+        ? `${baseDromosProtis}?mathima=${encodeURIComponent(protiKodikosMathimatos)}`
+        : baseDromosProtis
+      : '/mathimata';
 
-  const exetaseis = apothiki.rytheseis.exetaseis ?? [];
-  const simeraImerominia = new Date().toISOString().slice(0, 10);
+  const exetaseis = pare_programma_profil(apothiki.rytheseis).exetaseis;
+  const simeraImerominia = topiki_imerominia_iso(periballon.rologi.tora());
   const mellontikesExetaseis = [...exetaseis]
     .filter((e) => (e.imerominia ?? '') >= simeraImerominia)
     .sort((a, b) => (a.imerominia as string).localeCompare(b.imerominia as string));
@@ -248,45 +374,70 @@ export function Simera() {
 
   const [checkinLepta, setCheckinLepta] = useState(30);
   const [checkinMinima, setCheckinMinima] = useState<string | null>(null);
+  const [checkinSfalma, setCheckinSfalma] = useState<string | null>(null);
   const [checkinEktelountai, setCheckinEktelountai] = useState(false);
   const [anoiktoStreakModal, setAnoiktoStreakModal] = useState(false);
 
   const checkins = apothiki.proodhos.checkins ?? [];
-  const seri = ypologismos_seri_meletis(checkins, simeraImerominia);
+  const pagomenesImerominies = apothiki.proodhos.pagomenesImerominies ?? [];
   const streakPagwma = useMemo(
     () =>
       ypologise_streak_me_pagwma(
         checkins.map((c) => c.imerominia),
-        [],
+        pagomenesImerominies,
         simeraImerominia,
-        2
+        Math.max(0, 2 - pagomenesImerominies.length),
       ),
-    [checkins, simeraImerominia]
+    [checkins, pagomenesImerominies, simeraImerominia]
+  );
+  const seri = streakPagwma.trexwnStreak;
+  const diathesimaFreezeTokens = Math.max(
+    0,
+    2 - pagomenesImerominies.length - streakPagwma.xrisimopoihmenaTokens,
+  );
+
+  const onAllaxeTeliaMathimatos = useCallback(
+    async (kodikos: string, enotitaId: string) => {
+      const courseData = dedomenaPlanou.find((m) => m.kodikos === kodikos);
+      const yparxei = courseData?.aristeiesEnotiton.includes(enotitaId) ?? false;
+      await allaxe_aristeia(periballon.apothiki, kodikos, enotitaId, !yparxei, profilId);
+      set_proseis((p) => p + 1);
+      await apothiki.ananeose?.();
+    },
+    [dedomenaPlanou, periballon.apothiki, profilId, apothiki],
   );
 
   const xeirismosCheckin = useCallback(async () => {
     setCheckinEktelountai(true);
     setCheckinMinima(null);
+    setCheckinSfalma(null);
     try {
-      const kodikos = apothiki.kodikosMathimatos || (sygxronismena[0]?.kodikos ?? '');
-      const enotitaId = protiMiOlokliromeni || (xartisDedomena?.enotites[0]?.id ?? 'en-1');
+      const kodikos = protiKodikosMathimatos;
+      const enotitaId = protiMiOlokliromeni || (xartisDedomena?.enotites[0]?.id ?? '');
+      if (!kodikos || !enotitaId) {
+        setCheckinSfalma('Επίλεξε και ανέλυσε πρώτα ένα μάθημα πριν καταγράψεις check-in μελέτης.');
+        return;
+      }
       await katagrapse_checkin(
         periballon.apothiki,
         kodikos,
         enotitaId,
         checkinLepta,
         false,
-        simeraImerominia
+        simeraImerominia,
+        profilId,
       );
       setCheckinMinima('Καταγράφηκε επιτυχώς!');
-      if (kodikos) {
-        apothiki.allaxe_kodiko_mathimatos(kodikos);
-      }
+      await apothiki.ananeose?.();
+      apothiki.allaxe_kodiko_mathimatos(kodikos);
+    } catch (sf) {
+      setCheckinSfalma(
+        sf instanceof Error ? sf.message : 'Η καταγραφή μελέτης απέτυχε κατά την αποθήκευση.',
+      );
     } finally {
       setCheckinEktelountai(false);
     }
   }, [
-    checkinEktelountai,
     apothiki,
     sygxronismena,
     protiMiOlokliromeni,
@@ -294,7 +445,42 @@ export function Simera() {
     periballon.apothiki,
     checkinLepta,
     simeraImerominia,
+    profilId,
   ]);
+
+  const xeirismosXrisisToken = useCallback(async () => {
+    const kodikos = apothiki.kodikosMathimatos || (sygxronismena[0]?.kodikos ?? '');
+    if (!kodikos || diathesimaFreezeTokens <= 0) {
+      setCheckinSfalma('Δεν υπάρχουν διαθέσιμα Freeze Tokens ή ενεργό μάθημα.');
+      setAnoiktoStreakModal(false);
+      return;
+    }
+    const res = await katagrapse_pagoma_streak(
+      periballon.apothiki,
+      kodikos,
+      simeraImerominia,
+      profilId,
+    );
+    if (!res.ok) {
+      setCheckinSfalma(res.sfalma.minima);
+    } else {
+      await apothiki.ananeose?.();
+      setCheckinMinima('Το Freeze Token αποθηκεύτηκε και προστάτευσε το σερί σου.');
+    }
+    setAnoiktoStreakModal(false);
+  }, [apothiki, sygxronismena, diathesimaFreezeTokens, periballon.apothiki, simeraImerominia, profilId]);
+
+  const xeirismosEnarxisBlitz = useCallback(() => {
+    setAnoiktoStreakModal(false);
+    if (protiMiOlokliromeni) {
+      const target = diadromi_odigou(protiMiOlokliromeni);
+      if (target !== null) {
+        navigate(`${target}?tool=exetasi`);
+        return;
+      }
+    }
+    setCheckinSfalma('Δημιούργησε πρώτα χάρτη και οδηγό ενότητας για να ξεκινήσεις Rapid Blitz Quiz.');
+  }, [protiMiOlokliromeni, navigate]);
 
   return (
     <div className="odoni-lista" data-testid="simera-ekran">
@@ -334,11 +520,11 @@ export function Simera() {
       <StreakFreezeModal
         anoikto={anoiktoStreakModal}
         trexwnStreak={streakPagwma.trexwnStreak}
-        diathesimaTokens={2 - streakPagwma.xrisimopoihmenaTokens}
+        diathesimaTokens={diathesimaFreezeTokens}
         kindynosDiakopis={streakPagwma.kindynosDiakopis}
         onKleisimo={() => setAnoiktoStreakModal(false)}
-        onXrisiToken={() => setAnoiktoStreakModal(false)}
-        onEnarxiBlitz={() => setAnoiktoStreakModal(false)}
+        onXrisiToken={() => { void xeirismosXrisisToken(); }}
+        onEnarxiBlitz={xeirismosEnarxisBlitz}
       />
 
       <div className="simera-checkin-karta">
@@ -372,7 +558,10 @@ export function Simera() {
             {checkinEktelountai ? 'Καταγραφή…' : 'Καταγραφή μελέτης'}
           </button>
           {checkinMinima !== null && (
-            <span className="simera-checkin-minima">{checkinMinima}</span>
+            <span className="simera-checkin-minima" role="status">{checkinMinima}</span>
+          )}
+          {checkinSfalma !== null && (
+            <span className="simera-checkin-minima" role="alert">{checkinSfalma}</span>
           )}
         </div>
       </div>
@@ -440,6 +629,9 @@ export function Simera() {
           )}
         </div>
       </div>
+      {koinoPlanno.sfalmaProgrammatos !== null && (
+        <p role="alert" className="karta-ypokeimeno">{koinoPlanno.sfalmaProgrammatos}</p>
+      )}
       <OloniKatastasis
         katastasi={katastasi}
         adeioMinima="Δεν υπάρχουν ενότητες για να προτείνουμε σήμερα."
@@ -449,7 +641,12 @@ export function Simera() {
           <>
             <MetrikesSimeras enotites={xartis.enotites} />
             <RadarEtoimotitasSimeras enotites={xartis.enotites} />
-            <StochoiSimeras enotites={xartis.enotites} />
+            <StochoiSimeras
+              enotites={xartis.enotites}
+              simerinesErgasies={koinoPlanno.simerinesErgasies}
+              dedomenaPlanou={dedomenaPlanou}
+              onAllaxeTeliaMathimatos={onAllaxeTeliaMathimatos}
+            />
           </>
         )}
       </OloniKatastasis>

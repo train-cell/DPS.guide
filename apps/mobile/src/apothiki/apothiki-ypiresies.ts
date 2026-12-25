@@ -1,6 +1,6 @@
 import type { ApothikiPyli, Apotelesma, Checkin, KatastasiMathisis } from '@dps/core';
-import { add_imeres, arxikopoiisi_mathisis, katagrafe_apotelesma, parse_meri } from '@dps/core';
-import type { Rytheseis, Proodhos } from './apothiki-typoi.js';
+import { add_imeres, apotyxia, arxikopoiisi_mathisis, katagrafe_apotelesma, ok, parse_meri } from '@dps/core';
+import type { Rytheseis, Proodhos, ProgrammaProfil } from './apothiki-typoi.js';
 import { DIALOMI_RYTHMISEON, dialomos_proodhou } from './apothiki-typoi.js';
 import { PROEDAFO_TEMPLATE } from '../programma/programma-vohthia.js';
 import { migrateGeminiModel, PROEPILOGI_GEMINI_MONTELO } from '../ypiresies/ai-models.js';
@@ -40,19 +40,14 @@ function anagnose_json<T>(keimeno: string): T | null {
   }
 }
 
-/** Διαβάζει τις ρυθμίσεις από τη θύρα αποθήκευσης· αν λείπουν ή είναι χαλασμένες, δίνει τις προεπιλογές. */
-export async function fortose_rytheseis(apothiki: ApothikiPyli): Promise<Rytheseis> {
-  const diavase = await apothiki.diavase_keimeno(DIALOMI_RYTHMISEON);
-  if (!diavase.ok) {
-    return proedapes_rytheseis();
-  }
-  const anagnose = anagnose_json<Rytheseis>(diavase.timi);
-  if (anagnose === null) return proedapes_rytheseis();
+function kanonikopoiise_rytheseis(anagnose: Partial<Rytheseis>): Rytheseis {
+  const defaults = proedapes_rytheseis();
   const onomaMontelou =
     typeof anagnose.onomaMontelou === 'string' && anagnose.onomaMontelou.trim()
       ? migrateGeminiModel(anagnose.onomaMontelou.trim())
       : PROEPILOGI_GEMINI_MONTELO;
   return {
+    ...defaults,
     ...anagnose,
     onomaMontelou,
     paroxosLlm:
@@ -62,39 +57,152 @@ export async function fortose_rytheseis(apothiki: ApothikiPyli): Promise<Rythese
   };
 }
 
+/**
+ * Διαβάζει τις ρυθμίσεις με ρητή διάκριση ανύπαρκτου αρχείου (πρώτη εκτέλεση → defaults)
+ * από σφάλμα ανάγνωσης ή κατεστραμμένο JSON (MI_EGKYRO_SXIMA / I/O error - D11).
+ */
+export async function diavase_rytheseis_me_katastasi(
+  apothiki: ApothikiPyli,
+): Promise<Apotelesma<Rytheseis>> {
+  const diavase = await apothiki.diavase_keimeno(DIALOMI_RYTHMISEON);
+  if (!diavase.ok) {
+    if (diavase.sfalma.kodikos === 'DEN_VRETHIKE') {
+      return ok(proedapes_rytheseis());
+    }
+    return diavase;
+  }
+  const anagnose = anagnose_json<unknown>(diavase.timi);
+  if (anagnose === null || typeof anagnose !== 'object' || Array.isArray(anagnose)) {
+    return apotyxia('MI_EGKYRO_SXIMA', 'Το αρχείο ρυθμίσεων (rythmiseis.json) είναι κατεστραμμένο.');
+  }
+  return ok(kanonikopoiise_rytheseis(anagnose as Partial<Rytheseis>));
+}
+
+/** Διαβάζει τις ρυθμίσεις από τη θύρα αποθήκευσης· αν λείπουν ή είναι χαλασμένες, δίνει τις προεπιλογές. */
+export async function fortose_rytheseis(apothiki: ApothikiPyli): Promise<Rytheseis> {
+  const res = await diavase_rytheseis_me_katastasi(apothiki);
+  return res.ok ? res.timi : proedapes_rytheseis();
+}
+
 /** Αποθηκεύει τις ρυθμίσεις στη θύρα αποθήκευσης. */
 export async function grapse_rytheseis(apothiki: ApothikiPyli, rytheseis: Rytheseis): Promise<Apotelesma<void>> {
   return apothiki.grapse_keimeno(DIALOMI_RYTHMISEON, JSON.stringify(rytheseis, null, 2));
 }
 
-/** Διαβάζει την πρόοδο ενός μαθήματος· αν λείπει, δίνει κενή πρόοδο. */
-export async function fortose_proodho(apothiki: ApothikiPyli, kodikos: string): Promise<Proodhos> {
-  const diadromi = dialomos_proodhou(kodikos);
+/**
+ * Συγχωνεύει επιμέρους πεδία στις αποθηκευμένες ρυθμίσεις χωρίς να χάνει ανεξάρτητες αλλαγές
+ * άλλων οθονών (D11). Αποτυγχάνει κλειστά αν το υπάρχον αρχείο είναι κατεστραμμένο.
+ */
+export async function enimerose_rytheseis(
+  apothiki: ApothikiPyli,
+  patch: Partial<Rytheseis>,
+): Promise<Apotelesma<Rytheseis>> {
+  const trexouses = await diavase_rytheseis_me_katastasi(apothiki);
+  if (!trexouses.ok) {
+    return trexouses;
+  }
+  const nees: Rytheseis = { ...trexouses.timi, ...patch };
+  const saved = await grapse_rytheseis(apothiki, nees);
+  if (!saved.ok) {
+    return saved;
+  }
+  return ok(nees);
+}
+
+/**
+ * Διαβάζει την πρόοδο μαθήματος με διάκριση ανύπαρκτου αρχείου (κενή πρόοδος)
+ * από κατεστραμμένο JSON ή σφάλμα αποθήκευσης (D11).
+ */
+export async function diavase_proodho_me_katastasi(
+  apothiki: ApothikiPyli,
+  kodikos: string,
+  profilId?: string,
+): Promise<Apotelesma<Proodhos>> {
+  if (!kodikos.trim()) {
+    return ok(proedapes_proodhou());
+  }
+  const diadromi = dialomos_proodhou(kodikos, profilId);
   const diavase = await apothiki.diavase_keimeno(diadromi);
   if (!diavase.ok) {
-    return proedapes_proodhou();
+    if (diavase.sfalma.kodikos === 'DEN_VRETHIKE') {
+      return ok(proedapes_proodhou());
+    }
+    return diavase;
   }
-  const anagnose = anagnose_json<Proodhos>(diavase.timi);
-  return anagnose ?? proedapes_proodhou();
+  const anagnose = anagnose_json<unknown>(diavase.timi);
+  if (anagnose === null || typeof anagnose !== 'object' || Array.isArray(anagnose)) {
+    return apotyxia('MI_EGKYRO_SXIMA', `Το αρχείο προόδου (${diadromi}) είναι κατεστραμμένο.`);
+  }
+  const obj = anagnose as Partial<Proodhos>;
+  return ok({
+    ...obj,
+    aristeiesEnotiton: Array.isArray(obj.aristeiesEnotiton) ? obj.aristeiesEnotiton : [],
+  });
+}
+
+/** Διαβάζει την πρόοδο ενός μαθήματος· αν λείπει, δίνει κενή πρόοδο. */
+export async function fortose_proodho(
+  apothiki: ApothikiPyli,
+  kodikos: string,
+  profilId?: string,
+): Promise<Proodhos> {
+  const res = await diavase_proodho_me_katastasi(apothiki, kodikos, profilId);
+  return res.ok ? res.timi : proedapes_proodhou();
 }
 
 /** Γράφει την πρόοδο ενός μαθήματος. */
 export async function grapse_proodho(
   apothiki: ApothikiPyli,
   kodikos: string,
-  proodhos: Proodhos
+  proodhos: Proodhos,
+  profilId?: string,
 ): Promise<Apotelesma<void>> {
-  return apothiki.grapse_keimeno(dialomos_proodhou(kodikos), JSON.stringify(proodhos, null, 2));
+  if (!kodikos.trim()) {
+    return apotyxia('MI_EGKYRO_SXIMA', 'Απαιτείται έγκυρος κωδικός μαθήματος για αποθήκευση προόδου.');
+  }
+  return apothiki.grapse_keimeno(dialomos_proodhou(kodikos, profilId), JSON.stringify(proodhos, null, 2));
 }
 
-/** Επιστρέφει την ενημερωμένη πρόοδο αφού προστεθεί ή αφαιρεθεί μια ενότητα. */
+/**
+ * Επιστρέφει τις εξετάσεις, την αρχή εξεταστικής και τις εξαιρέσεις λεπτών για το ενεργό προφίλ,
+ * αποτρέποντας διαρροή ημερομηνιών εξέτασης μεταξύ ιδρυμάτων με ίδιο κωδικό μαθήματος (D03).
+ */
+export function pare_programma_profil(rytheseis: Rytheseis, profilId?: string): ProgrammaProfil {
+  const id = (profilId ?? rytheseis.energoProfilId ?? '').trim();
+  const map = rytheseis.programmaAnaProfil;
+  if (id && map) {
+    if (map[id]) {
+      return {
+        exetaseis: map[id].exetaseis ?? [],
+        arxiExetastikis: map[id].arxiExetastikis ?? null,
+        overridesLepton: map[id].overridesLepton ?? [],
+      };
+    }
+    if (Object.keys(map).length > 0) {
+      // Άλλο προφίλ έχει ήδη δικό του ημερολόγιο· δεν διαρρέουμε top-level εξετάσεις στο νέο προφίλ.
+      return { exetaseis: [], arxiExetastikis: null, overridesLepton: [] };
+    }
+  }
+  return {
+    exetaseis: rytheseis.exetaseis ?? [],
+    arxiExetastikis: rytheseis.arxiExetastikis ?? null,
+    overridesLepton: rytheseis.overridesLepton ?? [],
+  };
+}
+
+/** Επιστρέφει την ενημερωμένη πρόοδο αφού προστεθεί ή αφαιρεθεί μια ενότητα· αποτυγχάνει κλειστά σε σφάλμα ανάγνωσης/εγγραφής (D11). */
 export async function allaxe_aristeia(
   apothiki: ApothikiPyli,
   kodikos: string,
   enotitaId: string,
-  telia: boolean
+  telia: boolean,
+  profilId?: string,
 ): Promise<Proodhos> {
-  const trexousa = await fortose_proodho(apothiki, kodikos);
+  const trexousaRes = await diavase_proodho_me_katastasi(apothiki, kodikos, profilId);
+  if (!trexousaRes.ok) {
+    throw new Error(trexousaRes.sfalma.minima);
+  }
+  const trexousa = trexousaRes.timi;
   const yparxei = trexousa.aristeiesEnotiton.includes(enotitaId);
   let nees: string[];
   if (telia && !yparxei) {
@@ -105,8 +213,31 @@ export async function allaxe_aristeia(
     nees = [...trexousa.aristeiesEnotiton];
   }
   const neosProodhos: Proodhos = { ...trexousa, aristeiesEnotiton: nees };
-  await grapse_proodho(apothiki, kodikos, neosProodhos);
+  const saved = await grapse_proodho(apothiki, kodikos, neosProodhos, profilId);
+  if (!saved.ok) {
+    throw new Error(saved.sfalma.minima);
+  }
   return neosProodhos;
+}
+
+/** Καταγράφει ημερομηνία παγώματος streak (Streak Freeze Token) στο proodhos.json (D10). */
+export async function katagrapse_pagoma_streak(
+  apothiki: ApothikiPyli,
+  kodikosMathimatos: string,
+  imerominia: string,
+  profilId?: string,
+): Promise<Apotelesma<Proodhos>> {
+  if (!kodikosMathimatos.trim() || parse_meri(imerominia) === null) {
+    return apotyxia('MI_EGKYRO_SXIMA', 'Μη έγκυρο μάθημα ή ημερομηνία για πάγωμα σερί.');
+  }
+  const trexousa = await diavase_proodho_me_katastasi(apothiki, kodikosMathimatos, profilId);
+  if (!trexousa.ok) return trexousa;
+  const yparxouses = trexousa.timi.pagomenesImerominies ?? [];
+  const nees = yparxouses.includes(imerominia) ? yparxouses : [...yparxouses, imerominia];
+  const neaProodhos: Proodhos = { ...trexousa.timi, pagomenesImerominies: nees };
+  const saved = await grapse_proodho(apothiki, kodikosMathimatos, neaProodhos, profilId);
+  if (!saved.ok) return saved;
+  return ok(neaProodhos);
 }
 
 /**
@@ -117,9 +248,14 @@ export async function katagrapse_leitner_apantisi(
   kodikosMathimatos: string,
   ennoia: string,
   sosto: boolean,
-  simera: string
+  simera: string,
+  profilId?: string,
 ): Promise<Apotelesma<KatastasiMathisis[]>> {
-  const trexousa = await fortose_proodho(apothiki, kodikosMathimatos);
+  const trexousaRes = await diavase_proodho_me_katastasi(apothiki, kodikosMathimatos, profilId);
+  if (!trexousaRes.ok) {
+    return trexousaRes;
+  }
+  const trexousa = trexousaRes.timi;
   let katastaseis: KatastasiMathisis[] = trexousa.katastasiMathisis
     ? [...trexousa.katastasiMathisis]
     : [];
@@ -141,7 +277,7 @@ export async function katagrapse_leitner_apantisi(
     ...trexousa,
     katastasiMathisis: apotelesma.timi,
   };
-  const grapse = await grapse_proodho(apothiki, kodikosMathimatos, neaProodhos);
+  const grapse = await grapse_proodho(apothiki, kodikosMathimatos, neaProodhos, profilId);
   if (!grapse.ok) {
     return grapse;
   }
@@ -159,9 +295,17 @@ export async function katagrapse_checkin(
   enotitaId: string,
   lepta: number,
   oloklirothike: boolean,
-  imerominia: string
+  imerominia: string,
+  profilId?: string,
 ): Promise<Proodhos> {
-  const trexousa = await fortose_proodho(apothiki, kodikosMathimatos);
+  if (!enotitaId.trim()) {
+    throw new Error('Απαιτείται έγκυρο αναγνωριστικό ενότητας για καταγραφή check-in.');
+  }
+  const trexousaRes = await diavase_proodho_me_katastasi(apothiki, kodikosMathimatos, profilId);
+  if (!trexousaRes.ok) {
+    throw new Error(trexousaRes.sfalma.minima);
+  }
+  const trexousa = trexousaRes.timi;
   const neoCheckin: Checkin = {
     enotita_id: enotitaId,
     imerominia,
@@ -181,7 +325,10 @@ export async function katagrapse_checkin(
     checkins,
   };
 
-  await grapse_proodho(apothiki, kodikosMathimatos, neaProodhos);
+  const saved = await grapse_proodho(apothiki, kodikosMathimatos, neaProodhos, profilId);
+  if (!saved.ok) {
+    throw new Error(saved.sfalma.minima);
+  }
   return neaProodhos;
 }
 

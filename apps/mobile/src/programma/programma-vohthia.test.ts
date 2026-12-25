@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Exetasi } from '@dps/core';
 import {
   einai_egkyri_exetasi,
   einai_iso_imerominia,
@@ -19,9 +20,7 @@ import {
 import {
   IMERES_EVDOMADAS,
   MEGISTA_LEPTA_IMERAS,
-  ONOMATA_MINON,
   type ArithmosImeras,
-  type Exetasi,
   type ExetasiP1,
   type OverrideLepton,
 } from './programma-typoi.js';
@@ -64,16 +63,16 @@ describe('programma-vohthia.ts — template', () => {
     const perIma = IMERES_EVDOMADAS;
     for (const [i, imera] of perIma.entries()) {
       const lepta = i === 6 ? 0 : i === 5 ? 60 : 120;
-      expect(PROEDAFO_TEMPLATE[i].imera).toBe(imera.arithmos);
-      expect(PROEDAFO_TEMPLATE[i].lepta).toBe(lepta);
+      expect(PROEDAFO_TEMPLATE[i]?.imera).toBe(imera.arithmos);
+      expect(PROEDAFO_TEMPLATE[i]?.lepta).toBe(lepta);
     }
   });
 
   it('αλλάζει τα λεπτά μίας ημέρας χωρίς να αλλάζει το υπόλοιπο', () => {
     const template = enimerose_template(PROEDAFO_TEMPLATE, 1 as ArithmosImeras, 200);
-    expect(template[0].imera).toBe(1);
-    expect(template[0].lepta).toBe(200);
-    expect(template[1].lepta).toBe(120);
+    expect(template[0]?.imera).toBe(1);
+    expect(template[0]?.lepta).toBe(200);
+    expect(template[1]?.lepta).toBe(120);
   });
 
   it('συνολικά λεπτά template', () => {
@@ -140,8 +139,8 @@ describe('programma-vohthia.ts — εξετάσεις', () => {
 
   it('διαχειρίζεται κενό imerominia στον χαμηλότερο δείκτη', () => {
     const exetaseis: readonly Exetasi[] = [
-      { kodikos_mathimatos: 'CS101' },
-      { kodikos_mathimatos: 'CS102', imerominia: '2026-11-11' },
+      { kodikos_mathimatos: 'CS101', imerominia: null, tropos: 'anoixta_vivlia' },
+      { kodikos_mathimatos: 'CS102', imerominia: '2026-11-11', tropos: 'anoixta_vivlia' },
     ];
     const neo: Exetasi = { kodikos_mathimatos: 'CS103', imerominia: '2026-11-12', tropos: 'anoixta_vivlia' };
     const nees = prosthese_exetasi(exetaseis, neo);
@@ -151,8 +150,8 @@ describe('programma-vohthia.ts — εξετάσεις', () => {
 
   it('διαχειρίζεται κενό imerominia στον υψηλότερο δείκτη', () => {
     const exetaseis: readonly Exetasi[] = [
-      { kodikos_mathimatos: 'CS102', imerominia: '2026-11-11' },
-      { kodikos_mathimatos: 'CS101' },
+      { kodikos_mathimatos: 'CS102', imerominia: '2026-11-11', tropos: 'anoixta_vivlia' },
+      { kodikos_mathimatos: 'CS101', imerominia: null, tropos: 'anoixta_vivlia' },
     ];
     const neo: Exetasi = { kodikos_mathimatos: 'CS103', imerominia: '2026-11-12', tropos: 'anoixta_vivlia' };
     const nees = prosthese_exetasi(exetaseis, neo);

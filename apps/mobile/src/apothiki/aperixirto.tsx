@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Periballon } from '../periballon/periballon.js';
 import { xrisiPeriballontos } from '../periballon/provolos.js';
@@ -6,12 +6,13 @@ import type { Rytheseis, Proodhos } from './apothiki-typoi.js';
 import {
   fortose_proodho,
   fortose_rytheseis,
-  grapse_rytheseis,
+  enimerose_rytheseis,
   allaxe_aristeia,
   proedapes_proodhou,
   proedapes_rytheseis,
 } from './apothiki-ypiresies.js';
 import { fortose_mathimata_apo_apothiki } from '../ypiresies/mathimata.js';
+import { metavasi_palaiou_vault_se_profil } from '../ypiresies/profil.js';
 import { pare_trexon_thema, thete_thema } from '../design/themata.js';
 
 /** Τι εκθέτει ο πάροχος της κατάστασης αποθήκευσης στην εφαρμογή. */
@@ -28,9 +29,12 @@ export interface ApothikiSyntheseon {
   readonly allaxe_rytheseis: (rytheseis: Rytheseis) => Promise<void>;
   /** Αλλάζει το ενεργό μάθημα και επαναφορτώνει την πρόοδο. */
   readonly allaxe_kodiko_mathimatos: (kodikos: string) => void;
+  /** Επαναφορτώνει ρυθμίσεις, ενεργό μάθημα και πρόοδο από το vault (π.χ. μετά από sync/offline). */
+  readonly ananeose?: () => Promise<void>;
 }
 
-const ApothikiSunexo = createContext<ApothikiSyntheseon | null>(null);
+/** Το κοινό context της κατάστασης αποθήκευσης (εξάγεται για δοκιμές στατικής απόδοσης). */
+export const ApothikiSunexo = createContext<ApothikiSyntheseon | null>(null);
 
 /** Ιδιότητες του παρόχου. */
 export interface ParoxeProps {
@@ -50,6 +54,8 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
   );
   const [rytheseis, setRytheseis] = useState<Rytheseis>(proedapes_rytheseis);
   const [proodhos, setProodhos] = useState<Proodhos>(proedapes_proodhou);
+  const proodhosRef = useRef<Proodhos>(proodhos);
+  proodhosRef.current = proodhos;
   const [kodikosMathimatos, setKodikosMathimatos] = useState<string>(arxikosKodikos);
   const [fortizomeni, setFortizomeni] = useState(true);
 
@@ -61,14 +67,16 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
     thete_thema(pare_trexon_thema(rytheseis.themaId));
   }, [rytheseis.themaId]);
 
+  const [ananeosiCounter, setAnaneosiCounter] = useState(0);
+
   useEffect(() => {
     let zalive = true;
     void (async () => {
       try {
-        const [fortesRytheseis, mathimataKatastasi] = await Promise.all([
-          fortose_rytheseis(pyles.apothiki),
-          fortose_mathimata_apo_apothiki(pyles.apothiki),
-        ]);
+        const migrated = await metavasi_palaiou_vault_se_profil(pyles.apothiki, pyles.mystika);
+        const fortesRytheseis = await fortose_rytheseis(pyles.apothiki);
+        const profilId = fortesRytheseis.energoProfilId ?? migrated?.id;
+        const mathimataKatastasi = await fortose_mathimata_apo_apothiki(pyles.apothiki, profilId);
 
         let trexonKodikos = kodikosMathimatos;
         if (mathimataKatastasi.katastasi === 'etimo' && mathimataKatastasi.dedomena.length > 0) {
@@ -79,7 +87,7 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
           }
         }
 
-        const fortesProodhos = await fortose_proodho(pyles.apothiki, trexonKodikos);
+        const fortesProodhos = await fortose_proodho(pyles.apothiki, trexonKodikos, profilId);
         if (zalive) {
           setRytheseis(fortesRytheseis);
           setProodhos(fortesProodhos);
@@ -94,25 +102,35 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
     return () => {
       zalive = false;
     };
-  }, [pyles, kodikosMathimatos]);
+  }, [pyles, kodikosMathimatos, ananeosiCounter]);
+
+  const ananeose = useCallback(async () => {
+    setAnaneosiCounter((c) => c + 1);
+  }, []);
 
   const allaxe_telia = useCallback(
     async (enotitaId: string) => {
+      const trexousa = proodhosRef.current;
       const nea = await allaxe_aristeia(
         pyles.apothiki,
         kodikosMathimatos,
         enotitaId,
-        !proodhos.aristeiesEnotiton.includes(enotitaId)
+        !trexousa.aristeiesEnotiton.includes(enotitaId),
+        rytheseis.energoProfilId,
       );
+      proodhosRef.current = nea;
       setProodhos(nea);
     },
-    [pyles, kodikosMathimatos, proodhos]
+    [pyles, kodikosMathimatos, rytheseis.energoProfilId]
   );
 
   const allaxe_rytheseis_cb = useCallback(
     async (nees: Rytheseis) => {
-      await grapse_rytheseis(pyles.apothiki, nees);
-      setRytheseis(nees);
+      const saved = await enimerose_rytheseis(pyles.apothiki, nees);
+      if (!saved.ok) {
+        throw new Error(saved.sfalma.minima);
+      }
+      setRytheseis(saved.timi);
     },
     [pyles]
   );
@@ -120,11 +138,11 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
   const allaxe_kodiko_mathimatos = useCallback(
     (kodikos: string) => {
       setKodikosMathimatos(kodikos);
-      void fortose_proodho(pyles.apothiki, kodikos).then((neaProodhos) => {
+      void fortose_proodho(pyles.apothiki, kodikos, rytheseis.energoProfilId).then((neaProodhos) => {
         setProodhos(neaProodhos);
       });
     },
-    [pyles]
+    [pyles, rytheseis.energoProfilId]
   );
 
   const timi = useMemo<ApothikiSyntheseon>(
@@ -135,8 +153,9 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
       allaxe_telia,
       allaxe_rytheseis: allaxe_rytheseis_cb,
       allaxe_kodiko_mathimatos,
+      ananeose,
     }),
-    [rytheseis, proodhos, kodikosMathimatos, allaxe_telia, allaxe_rytheseis_cb, allaxe_kodiko_mathimatos]
+    [rytheseis, proodhos, kodikosMathimatos, allaxe_telia, allaxe_rytheseis_cb, allaxe_kodiko_mathimatos, ananeose]
   );
 
   if (fortizomeni) {

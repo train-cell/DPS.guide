@@ -6,6 +6,8 @@
  * από αλλαγές ώρας (DST). Κοινό σημείο αλήθειας για mathisi και programma.
  */
 
+import { ZONE_ORAS } from '../statheres.js';
+
 /** Ημερολογιακά μέρη μιας έγκυρης ημερομηνίας. */
 export interface MeriImorominias {
   etos: number;
@@ -49,4 +51,35 @@ export function parse_meri(imerominia: string): MeriImorominias | null {
 export function add_imeres(meri: MeriImorominias, imeres: number): string {
   const millis = Date.UTC(meri.etos, meri.minas - 1, meri.imera);
   return new Date(millis + imeres * MILLIS_ANA_IMERA).toISOString().slice(0, 10);
+}
+
+/**
+ * Μετατρέπει ένα `Date` στην τοπική ημερολογιακή ημερομηνία `YYYY-MM-DD`
+ * στη ζώνη ώρας `timeZone` (προεπιλογή `Europe/Athens`), αποφεύγοντας
+ * σφάλματα μεσανυχτίων/DST από UTC `.toISOString().slice(0, 10)` (D12).
+ */
+export function topiki_imerominia_iso(
+  hmerominia: Date,
+  timeZone: string = ZONE_ORAS
+): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(hmerominia);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) {
+      return `${y}-${m}-${d}`;
+    }
+  } catch {
+    // Fallback σε τοπικό ημερολόγιο της συσκευής αν το timeZone δεν υποστηρίζεται.
+  }
+  const y = hmerominia.getFullYear();
+  const m = String(hmerominia.getMonth() + 1).padStart(2, '0');
+  const d = String(hmerominia.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
