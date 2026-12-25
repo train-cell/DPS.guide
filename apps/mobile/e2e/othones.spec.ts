@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { navigateWithinApp, openTestVault } from './support/vault.js';
+import { elegxe_ygii_othoni, navigateWithinApp, openTestVault } from './support/vault.js';
 
 test.beforeEach(async ({ page }) => {
   await openTestVault(page);
@@ -68,6 +68,7 @@ async function perimene_na_fortothei(page: import('@playwright/test').Page, ekra
   const activeScreen = page.getByRole('main').getByTestId(ekran);
   await expect(activeScreen).toBeVisible();
   await expect(page.getByRole('main').getByTestId('katastasi-fortosi')).toBeHidden({ timeout: 10_000 });
+  await elegxe_ygii_othoni(page, activeScreen);
 }
 
 for (const othoni of OTHONES) {

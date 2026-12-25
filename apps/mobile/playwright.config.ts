@@ -20,7 +20,7 @@ export default defineConfig({
   projects: [
     {
       name: 'iphone',
-      testIgnore: '**/pwa.spec.ts',
+      testIgnore: '**/pwa*.spec.ts',
       use: { ...devices['iPhone 13'] },
     },
     {
