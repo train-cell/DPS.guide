@@ -1,10 +1,11 @@
 import type { ApothikiPyli } from '@dps/core';
 import type { XartisMathimatos } from '@dps/core';
 import { adeio, etimo, sfalma, type Katastasi } from '../kathstasi/index.js';
+import { diadromi_sto_profil } from './profil.js';
 
-/** Διαδρομή του χάρτη ενοτήτων ενός μαθήματος στο layout §5.3. */
-export function diadromi_xarti(kodikos_mathimatos: string): string {
-  return `${kodikos_mathimatos}/.spoudes/xartis.json`;
+/** Διαδρομή του χάρτη ενοτήτων ενός μαθήματος, απομονωμένη ανά προφίλ. */
+export function diadromi_xarti(kodikos_mathimatos: string, profilId?: string): string {
+  return diadromi_sto_profil(`${kodikos_mathimatos}/.spoudes/xartis.json`, profilId);
 }
 
 /** Διαβάζει ένα JSON από τη θύρα αποθήκευσης· η απουσία αρχείου δεν είναι σφάλμα. */
@@ -29,11 +30,12 @@ async function diavase_json<T>(
  */
 export async function fortose_xartis_apo_apothiki(
   apothiki: ApothikiPyli,
-  kodikos_mathimatos: string
+  kodikos_mathimatos: string,
+  profilId?: string,
 ): Promise<Katastasi<XartisMathimatos>> {
   const diavase = await diavase_json<XartisMathimatos>(
     apothiki,
-    diadromi_xarti(kodikos_mathimatos)
+    diadromi_xarti(kodikos_mathimatos, profilId)
   );
   if (!diavase.ok) {
     if (diavase.kodikos === 'MI_EGKYRO_SXIMA') {

@@ -4,8 +4,10 @@ import { BiometricAuth, AndroidBiometryStrength } from '@aparajita/capacitor-bio
 import type { Periballon } from '../periballon/periballon.js';
 import { ParoxosPeriballontos } from '../periballon/provolos.js';
 import { createDeviceStorage, createProductionPeriballon } from './runtime.js';
+import { katharise_diapistevtiria_synedrias } from '../ypiresies/profil.js';
 import type { VaultSession } from './vault.js';
 import {
+  VaultError,
   createVault,
   createEncryptedBackup,
   exportBiometricUnlockKey,
@@ -17,9 +19,10 @@ import {
 
 interface Props {
   readonly children: ReactNode;
+  readonly deviceStorage?: import('./runtime.js').DeviceStorage;
 }
 
-type Mode = 'loading' | 'setup' | 'unlock' | 'recovery' | 'ready';
+type Mode = 'loading' | 'error' | 'setup' | 'unlock' | 'recovery' | 'ready';
 
 export interface VaultSecurityControls {
   readonly biometricEnabled: boolean;
@@ -37,8 +40,8 @@ export function useVaultSecurity(): VaultSecurityControls | null {
   return useContext(VaultSecurityContext);
 }
 
-export function VaultGate({ children }: Props) {
-  const device = useMemo(createDeviceStorage, []);
+export function VaultGate({ children, deviceStorage }: Props) {
+  const device = useMemo(() => deviceStorage ?? createDeviceStorage(), [deviceStorage]);
   const [mode, setMode] = useState<Mode>('loading');
   const [session, setSession] = useState<VaultSession | null>(null);
   const [pendingSession, setPendingSession] = useState<VaultSession | null>(null);
@@ -57,18 +60,22 @@ export function VaultGate({ children }: Props) {
     [device, session],
   );
 
-  useEffect(() => {
+  const checkVault = useCallback((): (() => void) => {
     let active = true;
+    setMode('loading');
+    setError(null);
     void vaultExists(device.apothiki)
       .then((exists) => { if (active) setMode(exists ? 'unlock' : 'setup'); })
       .catch((reason: unknown) => {
         if (active) {
           setError(reason instanceof Error ? reason.message : 'Δεν ήταν δυνατός ο έλεγχος της συσκευής.');
-          setMode('setup');
+          setMode('error');
         }
       });
     return () => { active = false; };
   }, [device.apothiki]);
+
+  useEffect(() => checkVault(), [checkVault]);
 
   useEffect(() => {
     let active = true;
@@ -91,6 +98,8 @@ export function VaultGate({ children }: Props) {
 
   const lock = useCallback((): void => {
     if (session === null && pendingSession === null) return;
+    katharise_diapistevtiria_synedrias();
+    periballon?.http?.katharise_cookies?.();
     setSession(null);
     setPendingSession(null);
     setRecoveryKey(null);
@@ -98,7 +107,7 @@ export function VaultGate({ children }: Props) {
     setConfirmation('');
     setCredential('');
     setMode('unlock');
-  }, [session, pendingSession]);
+  }, [session, pendingSession, periballon]);
 
   useEffect(() => {
     const onVisibility = (): void => {
@@ -168,16 +177,25 @@ export function VaultGate({ children }: Props) {
 
   const restoreBackupFromFile = useCallback(
     async (file: File, password: string): Promise<void> => {
+      if (session !== null || pendingSession !== null) {
+        throw new VaultError('Η επαναφορά backup επιτρέπεται μόνο σε καθαρή εγκατάσταση. Η συσκευή περιέχει ήδη ενεργό vault.');
+      }
       setError(null);
       setBusy(true);
       try {
-        const existing = await device.apothiki.lista('.dps-vault');
-        if (existing.ok) {
-          for (const filePath of existing.timi) {
-            await device.apothiki.diagrafi(filePath);
-          }
+        let exists = false;
+        try {
+          exists = await vaultExists(device.apothiki);
+        } catch {
+          throw new VaultError('Η κατάσταση του vault δεν μπορεί να επαληθευτεί. Η επαναφορά επιτρέπεται μόνο σε καθαρή εγκατάσταση.');
         }
-        await device.mystika.svise('vault_biometric_unlock');
+        const existing = await device.apothiki.lista('.dps-vault');
+        if (!existing.ok) {
+          throw new VaultError('Δεν ήταν δυνατή η επαλήθευση ότι η εγκατάσταση είναι κενή. Η επαναφορά επιτρέπεται μόνο σε καθαρή εγκατάσταση.');
+        }
+        if (exists || existing.timi.length > 0) {
+          throw new VaultError('Η συσκευή περιέχει ήδη ενεργό vault. Η επαναφορά επιτρέπεται μόνο σε καθαρή εγκατάσταση.');
+        }
         await restoreEncryptedBackup(device.apothiki, device.mystika, file, password);
         setSession(null);
         setPendingSession(null);
@@ -192,7 +210,7 @@ export function VaultGate({ children }: Props) {
         setBusy(false);
       }
     },
-    [device],
+    [device, session, pendingSession],
   );
 
   async function enableBiometrics(): Promise<void> {
@@ -260,6 +278,14 @@ export function VaultGate({ children }: Props) {
         <div aria-hidden="true" className="vault-gate-eikonidio">🔐</div>
         <h1 className="vault-gate-titlos">DPS.guide · τοπικό vault</h1>
         {mode === 'loading' && <p>Έλεγχος τοπικής αποθήκευσης…</p>}
+        {mode === 'error' && (
+          <div className="vault-gate-forma">
+            <p>Η κατάσταση της τοπικής αποθήκευσης δεν μπόρεσε να επαληθευτεί. Δεν επιτρέπεται νέα εγκατάσταση ή επαναφορά μέχρι να αποκατασταθεί η ανάγνωση.</p>
+            <button type="button" className="vault-gate-koumpi" onClick={() => { checkVault(); }}>
+              Επανάληψη ελέγχου
+            </button>
+          </div>
+        )}
         {mode === 'setup' && (
           <>
             <form onSubmit={(event) => void setup(event)} className="vault-gate-forma">

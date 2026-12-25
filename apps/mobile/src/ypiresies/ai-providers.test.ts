@@ -11,6 +11,6 @@ describe('AI provider settings', () => {
     expect(entopise_paroxo_montelou('gemini-3.8-flash')).toBe('gemini');
     expect(entopise_paroxo_montelou('qwen3.5:9b')).toBe('ollama');
     expect(entopise_paroxo_montelou('deepseek-coder:6.7b')).toBe('ollama');
-    expect(entopise_paroxo_montelou('unrecognized-old-model')).toBe('gemini');
+    expect(entopise_paroxo_montelou('unrecognized-old-model')).toBe('ollama');
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { FakeMystika, MnimiApothiki } from '@dps/core/testing';
 import {
   EncryptedMystikaPyli,
@@ -54,7 +54,7 @@ async function createV2Backup(records: { kind: number; path: string; data: Uint8
 
   const parts: Uint8Array[] = [prefix];
   for (let index = 0; index < records.length; index++) {
-    const record = records[index];
+    const record = records[index]!;
     const header = new Uint8Array(11);
     header[0] = record.kind;
     const pathBytes = encoder.encode(record.path);
@@ -115,7 +115,7 @@ describe('encrypted vault restore — edge cases', () => {
     const blob = truncatedBlob(0);
     await expect(restoreEncryptedBackup(targetStorage, targetSecrets, blob, BACKUP_PASSWORD))
       .rejects.toThrow('Το αρχείο δεν είναι έγκυρο DPS.guide encrypted backup');
-    expect((await targetStorage.lista('.dps-vault')).ok && (await targetStorage.lista('.dps-vault')).timi).toEqual([]);
+    expect(((await targetStorage.lista('.dps-vault')) as { ok: true; timi: string[] }).timi).toEqual([]);
   });
 
   it('απορρίπτείνει κομμένο backup όταν τελειώνουν τα bytes πριν το prefix', async () => {
@@ -124,7 +124,7 @@ describe('encrypted vault restore — edge cases', () => {
     const blob = truncatedBlob(10);
     await expect(restoreEncryptedBackup(targetStorage, targetSecrets, blob, BACKUP_PASSWORD))
       .rejects.toThrow('Το backup είναι κομμένο ή αλλοιωμένο');
-    expect((await targetStorage.lista('.dps-vault')).ok && (await targetStorage.lista('.dps-vault')).timi).toEqual([]);
+    expect(((await targetStorage.lista('.dps-vault')) as { ok: true; timi: string[] }).timi).toEqual([]);
   });
 
   it('απορρίπτείνει backup με δεδομένα μετά το τελικό chunk', async () => {

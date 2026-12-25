@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
-import type { ApothikiPyli, LlmPyli, MystikaPyli } from '@dps/core';
+import type { ApothikiPyli, LlmAitimaJson, LlmPyli, MystikaPyli } from '@dps/core';
 import { ok } from '@dps/core';
 
 const ai = vi.hoisted(() => ({
@@ -14,10 +14,12 @@ vi.mock('@dps/ai', () => ({
 }));
 
 import { createProductionPeriballon, createDeviceStorage, type DeviceStorage } from './runtime.js';
-import { PROEPILOGI_GEMINI_MONTELO } from '../ypiresies/ai-models.js';
 import type { VaultSession } from './vault.js';
 
 const customModel = 'lab/custom-chat:latest';
+const dummySchema = {
+  safeParse: (value: unknown) => ({ success: true as const, data: value }),
+} as unknown as LlmAitimaJson<unknown>['sxima'];
 const responseLlm: LlmPyli = {
   montelo: customModel,
   parage_json: async () => ok({} as never),
@@ -125,7 +127,8 @@ describe('createProductionPeriballon AI provider dispatch', () => {
 
     await expect(periballon.llm.parage_json({
       systima: '',
-      minimata: [{ rolos: 'xristis', keimeno: 'Summarize this lesson.' }],
+      xristis: 'Summarize this lesson.',
+      sxima: dummySchema,
       ekdosi_prompt: 'runtime-provider-test@2',
       thermokrasia: 0,
     })).resolves.toEqual(ok({} as never));
@@ -186,7 +189,8 @@ describe('createProductionPeriballon AI provider dispatch', () => {
 
     const result = await periballon.llm.parage_json({
       systima: '',
-      minimata: [{ rolos: 'xristis', keimeno: 'Summarize this lesson.' }],
+      xristis: 'Summarize this lesson.',
+      sxima: dummySchema,
       ekdosi_prompt: 'runtime-provider-test@5',
       thermokrasia: 0,
     });
@@ -247,7 +251,7 @@ describe('createProductionPeriballon AI provider dispatch', () => {
     }
   });
 
-  it('αγνοεί τη ρύθμιση όταν δεν βρεθεί το αρχείο ρυθμίσεων', async () => {
+  it('δεν κάνει σιωπηλό fallback σε cloud Gemini όταν λείπει το αρχείο ρυθμίσεων', async () => {
     const periballon = createRuntimeWith(
       async () => ({ ok: false, sfalma: { kodikos: 'DEN_VRETHIKE', minima: 'δεν βρέθηκε' } } as never),
       false,
@@ -260,13 +264,13 @@ describe('createProductionPeriballon AI provider dispatch', () => {
       thermokrasia: 0,
     });
 
-    expect(result.ok).toBe(true);
-    expect(result.timi).toBe('READY');
-    expect(ai.ftiaxeGemini).toHaveBeenCalledOnce();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    expect(ai.ftiaxeGemini).not.toHaveBeenCalled();
     expect(periballon.rologi.tora()).toBeDefined();
   });
 
-  it('αγνοεί τις ρυθμίσεις όταν δεν είναι αντικείμενο', async () => {
+  it('δεν κάνει σιωπηλό fallback σε cloud Gemini όταν οι ρυθμίσεις είναι αλλοιωμένες', async () => {
     const periballon = createRuntimeWith(
       async () => ok('όχι αντικείμενο'),
       false,
@@ -279,11 +283,12 @@ describe('createProductionPeriballon AI provider dispatch', () => {
       thermokrasia: 0,
     });
 
-    expect(result.ok).toBe(true);
-    expect(ai.ftiaxeGemini).toHaveBeenCalledOnce();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    expect(ai.ftiaxeGemini).not.toHaveBeenCalled();
   });
 
-  it('αγνοεί το onomaMontelou όταν δεν είναι έγκυρη συμβολοσειρά', async () => {
+  it('απορρίπτει το Ollama όταν το onomaMontelou δεν είναι έγκυρη συμβολοσειρά (χωρίς fallback σε Gemini)', async () => {
     const periballon = createRuntimeWith(
       async () => ok(JSON.stringify({ onomaMontelou: null, paroxosLlm: 'ollama' })),
       false,
@@ -296,9 +301,11 @@ describe('createProductionPeriballon AI provider dispatch', () => {
       thermokrasia: 0,
     });
 
-    expect(result.ok).toBe(true);
-    expect(ai.ftiaxeOllama).toHaveBeenCalledOnce();
-    // το άκυρο onomaMontelou μένει το προεπιλεγμένο μοντέλο
-    expect(ai.ftiaxeOllama.mock.calls[0]?.[1]).toBe(PROEPILOGI_GEMINI_MONTELO);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+    }
+    expect(ai.ftiaxeOllama).not.toHaveBeenCalled();
+    expect(ai.ftiaxeGemini).not.toHaveBeenCalled();
   });
 });

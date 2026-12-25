@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, cleanup, waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { ODOI, OdoiNavigisis } from './odoi.js';
@@ -105,12 +105,13 @@ describe('odoi — χάρτης διαδρομών εφαρμογής', () => {
   });
 
   it('καθαρίζει την επίδραση αν απομεταφερθεί η οθόνη πριν τελειώσει η φόρτωση', async () => {
+    let rejectPare!: (err: Error) => void;
     const mystika = {
-      pare: async () => { throw new Error('αδύνατο'); },
+      pare: () => new Promise<string | null>((_resolve, reject) => { rejectPare = reject; }),
       vale: async () => undefined,
       svise: async () => undefined,
     };
-    const { unmount } = render(
+    const { container, unmount } = render(
       me_periballon_test(
         <MemoryRouter initialEntries={['/']}>
           <OdoiNavigisis />
@@ -119,7 +120,9 @@ describe('odoi — χάρτης διαδρομών εφαρμογής', () => {
       )
     );
     unmount();
-    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    rejectPare?.(new Error('αδύνατο'));
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(container.innerHTML).toBe('');
   });
 
   it('φορτώνει κάθε διαδρομή του χάρτη', async () => {
@@ -138,12 +141,13 @@ describe('odoi — χάρτης διαδρομών εφαρμογής', () => {
   });
 
   it('καθαρίζει την επίδραση αν απομεταφερθεί η οθόνη πριν ανανέξει τη σύνδεση', async () => {
+    const resolvers: Array<(v: string | null) => void> = [];
     const mystika = {
-      pare: async (k: string) => (k === 'eclass_onoma_xristi' || k === 'eclass_base_url' ? 'user' : null),
+      pare: () => new Promise<string | null>((resolve) => { resolvers.push(resolve); }),
       vale: async () => undefined,
       svise: async () => undefined,
     };
-    const { unmount } = render(
+    const { container, unmount } = render(
       me_periballon_test(
         <MemoryRouter initialEntries={['/']}>
           <OdoiNavigisis />
@@ -152,6 +156,8 @@ describe('odoi — χάρτης διαδρομών εφαρμογής', () => {
       )
     );
     unmount();
-    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    for (const resolve of resolvers) resolve('user');
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(container.innerHTML).toBe('');
   });
 });

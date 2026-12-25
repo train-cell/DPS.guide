@@ -1657,9 +1657,14 @@ button.pilegma:disabled {
    ========================================================================== */
 
 .vault-gate-selida {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   padding: var(--diastima-5);
   background-color: var(--xroma-fonto);
   color: var(--xroma-keimeno-prwtarxiko);
@@ -1668,6 +1673,8 @@ button.pilegma:disabled {
 
 .vault-gate-kouti {
   width: min(100%, 520px);
+  margin: auto 0;
+  flex-shrink: 0;
   display: grid;
   gap: var(--diastima-4);
   padding: var(--diastima-5);

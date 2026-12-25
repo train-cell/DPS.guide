@@ -208,6 +208,10 @@ export class CapacitorHttpPyli implements HttpPyli {
     this.cookie_jar = jar ?? new CookieJar();
   }
 
+  katharise_cookies(): void {
+    this.cookie_jar.adeia();
+  }
+
   async aitima(a: HttpAitima): Promise<Apotelesma<HttpApantisi>> {
     const soma = dimiourgia_somatos(a);
     if (!soma.ok) {

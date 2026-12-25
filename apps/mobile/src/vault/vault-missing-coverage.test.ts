@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { FakeMystika, MnimiApothiki } from '@dps/core/testing';
+import type { Apotelesma } from '@dps/core';
 import {
   EncryptedMystikaPyli,
   createEncryptedBackup,
@@ -140,7 +141,7 @@ function chunkedBlob(chunks: readonly Uint8Array[]): Blob {
   Blob.prototype.stream = function () {
     return new ReadableStream({
       start(controller) {
-        for (const chunk of chunks) controller.enqueue(chunk);
+        for (const chunk of chunks) controller.enqueue(chunk as Uint8Array<ArrayBuffer>);
         controller.close();
       },
     });
@@ -213,6 +214,9 @@ describe('BackupPlaintextReader — ακριβής κάλυψη εγγραφών
     const targetStorage = new MnimiApothiki();
     const targetSecrets = new FakeMystika();
     await restoreEncryptedBackup(targetStorage, targetSecrets, backup, BACKUP_PASSWORD);
+    const restored = await targetStorage.diavase_dyadiko('.dps-vault/header.json');
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.timi).toEqual(VALID_HEADER_JSON);
   });
 
   it('απορρίπτείνει header με πολύ μεγάλο μέγεθος δεδομένου (MAX_BACKUP_RECORD_BYTES)', async () => {
@@ -262,6 +266,9 @@ describe('BackupPlaintextReader — ακριβής κάλυψη εγγραφών
     const targetStorage = new MnimiApothiki();
     const targetSecrets = new FakeMystika();
     await restoreEncryptedBackup(targetStorage, targetSecrets, backup, BACKUP_PASSWORD);
+    const restored = await targetStorage.diavase_dyadiko('.dps-vault/header.json');
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.timi).toEqual(VALID_HEADER_JSON);
   });
 
   it('δέχεται εγγραφή με μηδενικό μήκος δεδομένων', async () => {
@@ -274,7 +281,7 @@ describe('BackupPlaintextReader — ακριβής κάλυψη εγγραφών
     const targetStorage = new MnimiApothiki();
     const targetSecrets = new FakeMystika();
     await restoreEncryptedBackup(targetStorage, targetSecrets, backup, BACKUP_PASSWORD);
-    expect((await targetStorage.diavase_dyadiko('.dps-vault/empty.bin')).timi).toEqual(new Uint8Array(0));
+    expect(((await targetStorage.diavase_dyadiko('.dps-vault/empty.bin')) as { ok: true; timi: Uint8Array }).timi).toEqual(new Uint8Array(0));
   });
 
   it('απορρίπτείνει backup χωρίς κρυπτογράφηση επαναλήψεων (24 bytes μόνο)', async () => {
@@ -388,7 +395,7 @@ describe('restore — συσκευή με ήδη υπάρχον vault', () => {
 
   it('απορρίπτείνει όταν η λίστα της συσκευής αποτυγχάνει', async () => {
     class BrokenStorage extends MnimiApothiki {
-      override async lista(): Promise<ReturnType<MnimiApothiki['lista']>> {
+      override async lista(_fakelos: string): Promise<Apotelesma<string[]>> {
         return { ok: false, sfalma: { kodikos: 'AGNOSTO', minima: 'den mporei' } };
       }
     }
@@ -404,9 +411,9 @@ describe('restore — αποτυχία εγγραφής στο vault', () => {
   it('απορρίπτείνει όταν αποτυγχάνει η εγγραφή ενός αρχείου', async () => {
     class FailingStorage extends MnimiApothiki {
       override async grapse_dyadiko(
-        diadromi: string,
-        dedomena: Uint8Array
-      ): Promise<ReturnType<MnimiApothiki['grapse_dyadiko']>> {
+        _diadromi: string,
+        _dedomena: Uint8Array
+      ): Promise<Apotelesma<void>> {
         return { ok: false, sfalma: { kodikos: 'AGNOSTO', minima: 'disk full' } };
       }
     }
@@ -415,7 +422,7 @@ describe('restore — αποτυχία εγγραφής στο vault', () => {
     await expect(restoreEncryptedBackup(targetStorage, targetSecrets, backup, BACKUP_PASSWORD)).rejects.toThrow(
       'Δεν ήταν δυνατή η εγγραφή των δεδομένων στο vault'
     );
-    expect((await targetStorage.lista('.dps-vault')).timi).toEqual([]);
+    expect(((await targetStorage.lista('.dps-vault')) as { ok: true; timi: string[] }).timi).toEqual([]);
   });
 });
 
@@ -455,7 +462,7 @@ describe('enclosed storage — κρυπτογραφημένος κατάλογο
     await createVault(storage, MASTER_PASSWORD);
     const session = await unlockVault(storage, MASTER_PASSWORD);
     const original = crypto.subtle.encrypt;
-    (crypto.subtle as Record<string, unknown>).encrypt = async () => {
+    (crypto.subtle as unknown as Record<string, unknown>).encrypt = async () => {
       throw new Error('crypto failure');
     };
     try {
@@ -465,7 +472,7 @@ describe('enclosed storage — κρυπτογραφημένος κατάλογο
         expect(res.sfalma.minima).toContain('κρυπτογράφηση και αποθήκευση');
       }
     } finally {
-      (crypto.subtle as Record<string, unknown>).encrypt = original;
+      (crypto.subtle as unknown as Record<string, unknown>).encrypt = original;
     }
   });
 });
@@ -476,7 +483,7 @@ describe('backup — ακριβές 1MB plaintext', () => {
     const secrets = new FakeMystika();
     await createVault(storage, MASTER_PASSWORD);
     const headerRes = await storage.diavase_keimeno(HEADER_PATH);
-    const headerBytes = encoder.encode(headerRes.timi).byteLength;
+    const headerBytes = encoder.encode((headerRes as { ok: true; timi: string }).timi).byteLength;
     // Overhead without pad file:
     // header: 11 header + 22 path + headerBytes data
     // pad: 11 header + 19 path
@@ -488,6 +495,6 @@ describe('backup — ακριβές 1MB plaintext', () => {
     const targetStorage = new MnimiApothiki();
     const targetSecrets = new FakeMystika();
     await restoreEncryptedBackup(targetStorage, targetSecrets, blob, BACKUP_PASSWORD);
-    expect((await targetStorage.lista('.dps-vault')).timi.length).toBeGreaterThan(0);
+    expect(((await targetStorage.lista('.dps-vault')) as { ok: true; timi: string[] }).timi.length).toBeGreaterThan(0);
   });
 });

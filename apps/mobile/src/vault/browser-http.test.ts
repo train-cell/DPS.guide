@@ -6,12 +6,13 @@ import { getLocalBridgeToken, pairLocalBridge } from './local-bridge-client.js';
 const TOKEN = 'a'.repeat(32);
 
 /** Φτιάχνει μια απάντηση fetch με τις κεφαλίδες που θέλει ο χρήστης. */
-class FakeHeaders extends Map {
+class FakeHeaders {
+  private readonly map: Map<string, string>;
   constructor(entries: Record<string, string> = {}) {
-    super(Object.entries(entries).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v]));
+    this.map = new Map(Object.entries(entries).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v]));
   }
   get(key: string): string | null {
-    return super.has(key) ? super.get(key) as string : null;
+    return this.map.get(key) ?? null;
   }
 }
 
@@ -72,7 +73,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
+    }
   });
 
   it('δεν στέλνει αίτημα χωρίς paired token', async () => {
@@ -86,7 +89,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('DIKTYO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('DIKTYO');
+    }
   });
 
   it('στέλνει JSON σώμα και αποκρίνεται με κείμενο', async () => {
@@ -102,9 +107,11 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.katastasi).toBe(200);
-    expect(apotelesma.timi?.teliko_url).toBe('https://localhost/redirect/');
-    expect(apotelesma.timi?.keimeno).toBe('{"apotelesma":"ok"}');
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.katastasi).toBe(200);
+      expect(apotelesma.timi.teliko_url).toBe('https://localhost/redirect/');
+      expect(apotelesma.timi.keimeno).toBe('{"apotelesma":"ok"}');
+    }
   });
 
   it('στέλνει φόρμα σώμα και δυαδική απάντηση', async () => {
@@ -129,7 +136,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'dyadiko',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.dyadiko).toEqual(new Uint8Array([1, 2, 3]));
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.dyadiko).toEqual(new Uint8Array([1, 2, 3]));
+    }
   });
 
   it('δεν περνάει κεφαλίδα χωρίς κατάσταση απάντησης', async () => {
@@ -146,7 +155,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('DIKTYO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('DIKTYO');
+    }
   });
 
   it('αγνοεί κεφαλίδες που δεν είναι multi-map', async () => {
@@ -165,7 +176,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.kefalides).toEqual({});
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.kefalides).toEqual({});
+    }
   });
 
   it('αγνοεί μη έγκυρη βάση 64 των κεφαλίδων', async () => {
@@ -184,7 +197,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.kefalides).toEqual({});
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.kefalides).toEqual({});
+    }
   });
 
   it('διαλύει σφάλμα δικτύου όταν η αίτηση απέτυχε', async () => {
@@ -203,7 +218,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(false);
-    expect(apotelesma.sfalma?.kodikos).toBe('DIKTYO');
+    if (!apotelesma.ok) {
+      expect(apotelesma.sfalma.kodikos).toBe('DIKTYO');
+    }
   });
 
   it('δεν έχει κεφαλίδα headers όταν η απάντηση δεν την στέλνει', async () => {
@@ -222,7 +239,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.kefalides).toEqual({});
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.kefalides).toEqual({});
+    }
   });
 
   it('αγνοεί κεφαλίδα που δεν είναι JSON αντικείμενο', async () => {
@@ -241,7 +260,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.kefalides).toEqual({});
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.kefalides).toEqual({});
+    }
   });
 
   it('αγνοεί κεφαλίδα που είναι null JSON', async () => {
@@ -260,7 +281,9 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.kefalides).toEqual({});
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.kefalides).toEqual({});
+    }
   });
 
   it('αγνοεί κεφαλίδα που είναι JSON λίστα', async () => {
@@ -279,6 +302,8 @@ describe('browser-http.ts', () => {
       typos_apantisis: 'keimeno',
     });
     expect(apotelesma.ok).toBe(true);
-    expect(apotelesma.timi?.kefalides).toEqual({});
+    if (apotelesma.ok) {
+      expect(apotelesma.timi.kefalides).toEqual({});
+    }
   });
 });

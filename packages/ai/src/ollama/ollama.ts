@@ -88,6 +88,7 @@ export function ftiaxe_ollama_llm(
 
   return {
     montelo,
+    paroxos: 'ollama',
     async parage_keimeno(a: LlmAitimaKeimenou): Promise<Apotelesma<string>> {
       return complete(
         [

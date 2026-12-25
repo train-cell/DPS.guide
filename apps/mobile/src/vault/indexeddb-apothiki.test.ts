@@ -2,8 +2,31 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IndexedDbApothiki } from './indexeddb-apothiki.js';
 
+interface FakeDbState {
+  readonly stores: Set<string>;
+  readonly data: Record<string, Map<string, unknown>>;
+}
+
+interface FakeIdbRequest {
+  result?: unknown;
+  error: Error | null;
+  onsuccess: ((ev: unknown) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  onblocked?: ((ev: unknown) => void) | null;
+  onupgradeneeded?: ((ev: unknown) => void) | null;
+}
+
+interface FakeIdbTransaction {
+  error: Error | null;
+  oncomplete: ((ev: unknown) => void) | null;
+  onabort: ((ev: unknown) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  objectStore: (storeName: string) => Record<string, unknown>;
+  abort: () => void;
+}
+
 /** Κεντρική μνήμη: `db -> store -> key -> item`. */
-const fakeStorage: Record<string, Record<string, unknown>> = {};
+const fakeStorage: Record<string, FakeDbState> = {};
 /** Ενεργοποιεί σφάλματα σε συναλλαγές (πρόσβαση σε `transaction.error`). */
 let transactionErrors = false;
 /** Εναλλακτικά: το `onerror` τρέχει με `transaction.error` null. */
@@ -20,7 +43,13 @@ function fakeIndexedDb(): Record<string, unknown> {
   return {
     open(name: string, version: number) {
       const db = fakeStorage[name] ?? (fakeStorage[name] = { stores: new Set<string>(), data: {} });
-      const request: Record<string, unknown> = { error: null };
+      const request: FakeIdbRequest = {
+        error: null,
+        onsuccess: () => {},
+        onerror: () => {},
+        onblocked: () => {},
+        onupgradeneeded: () => {},
+      };
       request.result = {
         name,
         version,
@@ -30,8 +59,8 @@ function fakeIndexedDb(): Record<string, unknown> {
           db.data[storeName] = new Map();
           return {};
         },
-        transaction(storeName: string, mode: string) {
-          const tx: Record<string, unknown> = {
+        transaction(_storeName: string, _mode: string) {
+          const tx: FakeIdbTransaction = {
             error: null,
             oncomplete: null,
             onabort: null,
@@ -56,10 +85,6 @@ function fakeIndexedDb(): Record<string, unknown> {
           return tx;
         },
       };
-      request.onsuccess = () => {};
-      request.onerror = () => {};
-      request.onblocked = () => {};
-      request.onupgradeneeded = () => {};
       queueMicrotask(() => {
         request.onupgradeneeded?.({});
         if (openErrorMode !== 'none') {
@@ -77,15 +102,16 @@ function fakeIndexedDb(): Record<string, unknown> {
 }
 
 /** Πλαστό `objectStore` με κεντρική μνήμη. */
-function fakeObjectStore(db: Record<string, unknown>, store: string): Record<string, unknown> {
-  const map = (db.data[store] ?? (db.data[store] = new Map())) as Map<string, unknown>;
+function fakeObjectStore(db: FakeDbState, store: string): Record<string, unknown> {
+  const map = db.data[store] ?? (db.data[store] = new Map<string, unknown>());
   return {
     get(key: string) {
-      const r: Record<string, unknown> = {};
-      r.result = map.get(key);
-      r.onsuccess = () => {};
-      r.onerror = () => {};
-      r.error = null;
+      const r: FakeIdbRequest = {
+        result: map.get(key),
+        onsuccess: () => {},
+        onerror: () => {},
+        error: null,
+      };
       queueMicrotask(() => {
         if (objectStoreErrorMode === 'none') {
           r.onsuccess?.({});
@@ -97,34 +123,39 @@ function fakeObjectStore(db: Record<string, unknown>, store: string): Record<str
       return r;
     },
     put(item: unknown) {
-      const r: Record<string, unknown> = {};
-      const data = item as Record<string, unknown>;
+      const data = item as { path: string };
       map.set(data.path, item);
-      r.result = undefined;
-      r.onsuccess = () => {};
-      r.onerror = () => {};
+      const r: FakeIdbRequest = {
+        result: undefined,
+        error: null,
+        onsuccess: () => {},
+        onerror: () => {},
+      };
       queueMicrotask(() => {
         r.onsuccess?.({});
       });
       return r;
     },
     delete(key: string) {
-      const r: Record<string, unknown> = {};
       map.delete(key);
-      r.result = undefined;
-      r.onsuccess = () => {};
-      r.onerror = () => {};
+      const r: FakeIdbRequest = {
+        result: undefined,
+        error: null,
+        onsuccess: () => {},
+        onerror: () => {},
+      };
       queueMicrotask(() => {
         r.onsuccess?.({});
       });
       return r;
     },
     getKey(key: string) {
-      const r: Record<string, unknown> = {};
-      r.result = map.has(key) ? key : undefined;
-      r.onsuccess = () => {};
-      r.onerror = () => {};
-      r.error = null;
+      const r: FakeIdbRequest = {
+        result: map.has(key) ? key : undefined,
+        onsuccess: () => {},
+        onerror: () => {},
+        error: null,
+      };
       queueMicrotask(() => {
         if (objectStoreErrorMode === 'none') {
           r.onsuccess?.({});
@@ -136,11 +167,12 @@ function fakeObjectStore(db: Record<string, unknown>, store: string): Record<str
       return r;
     },
     getAllKeys() {
-      const r: Record<string, unknown> = {};
-      r.result = Array.from(map.keys());
-      r.onsuccess = () => {};
-      r.onerror = () => {};
-      r.error = null;
+      const r: FakeIdbRequest = {
+        result: Array.from(map.keys()),
+        onsuccess: () => {},
+        onerror: () => {},
+        error: null,
+      };
       queueMicrotask(() => {
         if (objectStoreErrorMode === 'none') {
           r.onsuccess?.({});

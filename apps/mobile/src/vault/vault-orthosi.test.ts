@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { apotyxia, ok } from '@dps/core';
-import { FakeMystika, MnimiApothiki } from '@dps/core/testing';
+import { FakeMystika } from '@dps/core/testing';
 import type { ApothikiPyli, MystikaPyli, Apotelesma } from '@dps/core';
 import {
   ApothikiMystikaPyli,
@@ -525,14 +525,24 @@ describe('vault — EncryptedApothiki σφάλματα', () => {
   it('διαγράφει το προηγούμενο αντικείμενο όταν υπάρχει', async () => {
     const key = await dataKey();
     const index = await encryptedIndex(key, { 'x': 'old-id' });
-    const storage = klono_storage({
+    const deleted: string[] = [];
+    const base = klono_storage({
       'diavase_dyadiko:.dps-vault/index.enc': index,
       'grapse_dyadiko:.dps-vault/objects/*.enc': ok(undefined),
       'grapse_dyadiko:.dps-vault/index.enc': ok(undefined),
       'diagrafi:.dps-vault/objects/old-id.enc': ok(undefined),
     });
+    const storage: ApothikiPyli = {
+      ...base,
+      async diagrafi(diadromi: string) {
+        deleted.push(diadromi);
+        return base.diagrafi(diadromi);
+      },
+    };
     const vault = new EncryptedApothiki(storage, key);
-    await vault.grapse_keimeno('x', 'content');
+    const writeRes = await vault.grapse_keimeno('x', 'content');
+    expect(writeRes.ok).toBe(true);
+    expect(deleted).toContain('.dps-vault/objects/old-id.enc');
   });
 
   it('επιστρέφει DEN_VRETHIKE όταν η αποθήκη δεν διαβάζει το αντικείμενο', async () => {
@@ -634,7 +644,7 @@ describe('vault — EncryptedApothiki σφάλματα', () => {
 
 describe('vault — restoreEncryptedBackup σφάλματα', () => {
   const encoder = new TextEncoder();
-  const dataKey = () => crypto.subtle.importKey(
+  const _dataKey = () => crypto.subtle.importKey(
     'raw', new Uint8Array(32), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt'],
   );
 

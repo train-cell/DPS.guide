@@ -5,7 +5,6 @@ import {
   createEncryptedBackup,
   createVault,
   restoreEncryptedBackup,
-  unlockVault,
 } from './vault.js';
 
 const MASTER_PASSWORD = 'master-password-test-2026';
@@ -57,7 +56,7 @@ afterEach(() => {
 });
 
 /** Κωδικοποιεί ένα plaintext backup ως blob v2· το τελευταίο record γίνεται το τελικό chunk. */
-async function createV2Backup(records: { kind: number; path: string; data: Uint8Array }[]): Promise<Blob> {
+async function _createV2Backup(records: { kind: number; path: string; data: Uint8Array }[]): Promise<Blob> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const material = await crypto.subtle.importKey(
     'raw', Uint8Array.from(encoder.encode(BACKUP_PASSWORD)).buffer, 'PBKDF2', false, ['deriveKey'],
@@ -76,7 +75,7 @@ async function createV2Backup(records: { kind: number; path: string; data: Uint8
 
   const parts: Uint8Array[] = [prefix];
   for (let index = 0; index < records.length; index++) {
-    const record = records[index];
+    const record = records[index]!;
     const header = new Uint8Array(11);
     header[0] = record.kind;
     const pathBytes = encoder.encode(record.path);
@@ -124,7 +123,7 @@ async function ftiaxe_backup_ameio(secretData: Uint8Array): Promise<Blob> {
       wrappingKey,
       Uint8Array.from(plaintext).buffer,
     ));
-    return encryptedBackupRecord(kind, iv, ciphertext);
+    return encryptedBackupRecord(kind as 0 | 1, iv, ciphertext);
   };
   const header = encoder.encode(JSON.stringify({ version: 1, master: {}, recovery: {} }));
   const recordHeader = (kind: number, path: string, data: Uint8Array): Uint8Array => {
@@ -189,7 +188,7 @@ describe('vault backup — μεγάλος όγκος δεδομένων', () => 
     const targetStorage = new MnimiApothiki();
     const targetSecrets = new FakeMystika();
     await restoreEncryptedBackup(targetStorage, targetSecrets, blob, BACKUP_PASSWORD);
-    expect((await targetStorage.lista('.dps-vault')).timi.length).toBeGreaterThan(2);
+    expect(((await targetStorage.lista('.dps-vault')) as { ok: true; timi: string[] }).timi.length).toBeGreaterThan(2);
   });
 });
 
@@ -232,7 +231,7 @@ describe('vault restore — σπασμένα αρχεία', () => {
     const targetSecrets = new FakeMystika();
     await expect(restoreEncryptedBackup(targetStorage, targetSecrets, backup, BACKUP_PASSWORD))
       .rejects.toThrow('Το backup περιέχει μη έγκυρο κρυπτογραφημένο μυστικό');
-    expect((await targetStorage.lista('.dps-vault')).timi).toEqual([]);
+    expect(((await targetStorage.lista('.dps-vault')) as { ok: true; timi: string[] }).timi).toEqual([]);
   });
 });
 

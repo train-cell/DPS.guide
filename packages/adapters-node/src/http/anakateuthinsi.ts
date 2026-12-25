@@ -27,6 +27,8 @@ const ANAKATEUTHINSEIS_ME_MONIMO_METHODO: readonly number[] = [KODIKI_307, KODIK
 const KEFALIDES_EYAISTHITES_STIN_TAYTOTITA: readonly string[] = [
   'authorization',
   'proxy-authorization',
+  'cookie',
+  'x-goog-api-key',
 ];
 
 /** Κατώφλι χρονικού ορίου σε ms. Τιμή `0` (ή μικρότερη) ΣΗΜΑΙΝΕΙ «χωρίς όριο»:
@@ -329,6 +331,13 @@ export async function anakateuthinsi(
       if (nea_trexousa.origin !== trexon.origin) {
         for (const onoma of KEFALIDES_EYAISTHITES_STIN_TAYTOTITA) {
           diagrapse_kefalida(kefalides_trexouses, onoma);
+        }
+        if (apofasi.kratima_somatos && soma !== null) {
+          await adeiaze_soma(apantisi);
+          return apotyxia(
+            'MI_YPOSTIRIZOMENO',
+            'Αποκλείστηκε ανακατεύθυνση αιτήματος με δεδομένα (307/308) προς διαφορετικό origin.'
+          );
         }
       }
 

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FakeMystika, MnimiApothiki } from '@dps/core/testing';
+import type { ApothikiPyli } from '@dps/core';
 import {
   EncryptedMystikaPyli,
   createEncryptedBackup,

@@ -5,21 +5,22 @@ import { BridgePairingCard } from './bridge-pairing.js';
 import { pairLocalBridge } from './local-bridge-client.js';
 
 /** Πλαστικό `Capacitor` — η οθόνη εμφανίζεται μόνο σε browser (όχι native). */
-const capacitor = vi.hoisted(() => ({ isNativePlatform: () => false }));
+const capacitor = vi.hoisted(() => ({ isNativePlatform: (): boolean => false }));
 vi.mock('@capacitor/core', () => ({ Capacitor: capacitor }));
 
 /** Πλαστικό token: το `paired` ξεκινά συνδεδεμένο, τα τεστ το αλλάζουν. */
-let bridgeToken = 'x'.repeat(32);
+let bridgeToken: string | null = 'x'.repeat(32);
+const pairLocalBridgeMock = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock('./local-bridge-client.js', () => ({
   getLocalBridgeToken: () => bridgeToken,
-  pairLocalBridge: vi.fn(),
+  pairLocalBridge: pairLocalBridgeMock,
 }));
 
 describe('BridgePairingCard', () => {
   afterEach(() => {
     bridgeToken = 'x'.repeat(32);
-    pairLocalBridge.mockReset();
-    pairLocalBridge.mockResolvedValue(undefined);
+    pairLocalBridgeMock.mockReset();
+    pairLocalBridgeMock.mockResolvedValue(undefined);
     vi.unstubAllGlobals();
     cleanup();
   });
@@ -72,7 +73,7 @@ describe('BridgePairingCard', () => {
 
   it('δείχνει το μήνυμα του σφάλματος όταν είναι Error', async () => {
     bridgeToken = null;
-    pairLocalBridge.mockRejectedValue(new Error('Δεν υπήρξε απάντηση.'));
+    pairLocalBridgeMock.mockRejectedValue(new Error('Δεν υπήρξε απάντηση.'));
     render(<BridgePairingCard />);
     const input = screen.getByLabelText('Κωδικός pairing από το terminal');
     fireEvent.change(input, { target: { value: 'A1B2C3D4E5F60718' } });
@@ -84,7 +85,7 @@ describe('BridgePairingCard', () => {
 
   it('δείχνει το βασικό μήνυμα όταν το σφάλμα δεν είναι Error', async () => {
     bridgeToken = null;
-    pairLocalBridge.mockRejectedValue('Μόνο κείμενο');
+    pairLocalBridgeMock.mockRejectedValue('Μόνο κείμενο');
     render(<BridgePairingCard />);
     const input = screen.getByLabelText('Κωδικός pairing από το terminal');
     fireEvent.change(input, { target: { value: 'A1B2C3D4E5F60718' } });

@@ -1,5 +1,6 @@
 import type { ApothikiPyli } from '@dps/core';
 import { katagrapse_tilemetria } from '../tilemetria/tilemetria.js';
+import { diadromi_sto_profil } from './profil.js';
 
 /** Ποιος έγραψε ένα γράμμα στο ιστορικό της συνομιλίας. */
 export type RologosImerrologiou = 'xristis' | 'tutor';
@@ -10,9 +11,13 @@ export interface GrammiImerrologiou {
   readonly keimeno: string;
 }
 
-/** Διαδρομή του ιστορικού συνομιλίας μιας ενότητας στο layout §5.3. */
-export function diadromi_synomilias(kodikos_mathimatos: string, enotita_id: string): string {
-  return `${kodikos_mathimatos}/.spoudes/synomilies/${enotita_id}.jsonl`;
+/** Διαδρομή του ιστορικού συνομιλίας μιας ενότητας, απομονωμένη ανά προφίλ. */
+export function diadromi_synomilias(
+  kodikos_mathimatos: string,
+  enotita_id: string,
+  profilId?: string,
+): string {
+  return diadromi_sto_profil(`${kodikos_mathimatos}/.spoudes/synomilies/${enotita_id}.jsonl`, profilId);
 }
 
 /**
@@ -23,10 +28,11 @@ export function diadromi_synomilias(kodikos_mathimatos: string, enotita_id: stri
 export async function fortose_synomilia_apo_apothiki(
   apothiki: ApothikiPyli,
   kodikos_mathimatos: string,
-  enotita_id: string
+  enotita_id: string,
+  profilId?: string,
 ): Promise<readonly GrammiImerrologiou[]> {
   const diavase = await apothiki.diavase_keimeno(
-    diadromi_synomilias(kodikos_mathimatos, enotita_id)
+    diadromi_synomilias(kodikos_mathimatos, enotita_id, profilId)
   );
   if (!diavase.ok) {
     return [];

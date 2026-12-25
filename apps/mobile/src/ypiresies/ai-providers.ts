@@ -10,5 +10,6 @@ export function entopise_paroxo_montelou(onomaMontelou: string, apothikevmenosPa
   const mikro = onomaMontelou.trim().toLowerCase();
   if (/^gemini-[\w.-]+$/.test(mikro)) return 'gemini';
   if (/^(llama|mistral|deepseek|qwen|gemma|phi|codellama)([.:\d-]|$)/.test(mikro)) return 'ollama';
-  return 'gemini';
+  // Fail-safe local-first: άγνωστο custom model ID δεν δρομολογείται ποτέ σιωπηλά σε cloud Gemini.
+  return 'ollama';
 }

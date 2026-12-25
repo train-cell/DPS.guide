@@ -31,7 +31,12 @@ async function startBridge(): Promise<RunningBridge> {
     httpServer: server,
     config: { logger: { info: (message: string) => logs.push(message) } },
   } as unknown as ViteDevServer;
-  localBridgePlugin().configureServer?.(fakeViteServer);
+  const configureServer = localBridgePlugin().configureServer;
+  if (typeof configureServer === 'function') {
+    (configureServer as (this: unknown, server: ViteDevServer) => void | Promise<void>).call({}, fakeViteServer);
+  } else {
+    (configureServer?.handler as ((this: unknown, server: ViteDevServer) => void | Promise<void>) | undefined)?.call({}, fakeViteServer);
+  }
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);

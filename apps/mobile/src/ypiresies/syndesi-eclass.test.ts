@@ -23,7 +23,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
   it('επαναχρησιμοποιεί τα αποθηκευμένα στοιχεία για νέο πραγματικό discovery και sync', async () => {
     const apothiki = new MnimiApothiki();
     const mockHttp = {
-      aitima: vi.fn(async (request: HttpAitima): Promise<{ ok: true; timi: HttpApantisi }> => {
+      aitima: vi.fn(async (request: HttpAitima): Promise<Apotelesma<HttpApantisi>> => {
         if (request.methodos === 'GET' && request.url.includes('login_form.php')) {
           return {
             ok: true,
@@ -31,7 +31,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
               katastasi: 200,
               teliko_url: request.url,
               kefalides: { 'set-cookie': 'PHPSESSID=init456; path=/' },
-              keimeno: '<form action="login_form.php"><input name="uname"/><input name="pass"/></form>',
+              keimeno: '<form action="login_form.php"><input name="uname"/><input type="password" name="pass"/></form>',
             },
           };
         }
@@ -77,7 +77,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
     const token = 'moodle-file-download-secret';
     const fileUrl = 'https://moodle.example.edu/lms/webservice/pluginfile.php/42/mod_resource/content/1/notes.txt';
     const mockHttp = {
-      aitima: vi.fn(async (request: HttpAitima): Promise<{ ok: true; timi: HttpApantisi }> => {
+      aitima: vi.fn(async (request: HttpAitima): Promise<Apotelesma<HttpApantisi>> => {
         if (request.methodos === 'POST') {
           const functionName = request.soma_forma?.wsfunction;
           if (functionName === 'core_webservice_get_site_info') {
@@ -129,7 +129,11 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
     expect(result.ok).toBe(true);
     const downloadRequest = mockHttp.aitima.mock.calls.find(([request]) => request.methodos === 'GET' && request.url.startsWith(fileUrl))?.[0];
     expect(downloadRequest?.url).toBe(`${fileUrl}?token=${token}`);
-    const index = await apothiki.diavase_keimeno('42/.spoudes/eurethrio-arxeion.json');
+    const settings = await fortose_rytheseis(apothiki);
+    const indexPath = settings.energoProfilId
+      ? `profila/${settings.energoProfilId}/42/.spoudes/eurethrio-arxeion.json`
+      : '42/.spoudes/eurethrio-arxeion.json';
+    const index = await apothiki.diavase_keimeno(indexPath);
     expect(index).toMatchObject({ ok: true });
     if (index.ok) expect(index.timi).not.toContain(token);
   });
@@ -217,9 +221,13 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
       expect(res.timi[1]?.titlos).toBe('Αντικειμενοστρεφής Προγραμματισμός');
     }
 
-    // Επιβεβαίωση εγγραφής στο mathimata.json
-    expect(await apothiki.yparxei(DIADROMI_MATHIMATON)).toBe(true);
-    const mathimataJson = await apothiki.diavase_keimeno(DIADROMI_MATHIMATON);
+    // Επιβεβαίωση εγγραφής στο απομονωμένο mathimata.json του ενεργού προφίλ
+    const savedSettings = await fortose_rytheseis(apothiki);
+    const mathimataPath = savedSettings.energoProfilId
+      ? `profila/${savedSettings.energoProfilId}/${DIADROMI_MATHIMATON}`
+      : DIADROMI_MATHIMATON;
+    expect(await apothiki.yparxei(mathimataPath)).toBe(true);
+    const mathimataJson = await apothiki.diavase_keimeno(mathimataPath);
     expect(mathimataJson.ok).toBe(true);
     if (mathimataJson.ok) {
       const parsed = JSON.parse(mathimataJson.timi) as Mathima[];
@@ -313,7 +321,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
               katastasi: 200,
               teliko_url: a.url,
               kefalides: { 'set-cookie': 'PHPSESSID=session999; path=/' },
-              keimeno: '<form action="login_form.php"><input name="uname"/><input name="pass"/></form>',
+              keimeno: '<form action="login_form.php"><input name="uname"/><input type="password" name="pass"/></form>',
             },
           };
         }
@@ -375,7 +383,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
   it('ανιχνεύει Moodle login index.php', async () => {
     const apothiki = new MnimiApothiki();
     const mockHttp = {
-      aitima: vi.fn(async (request: HttpAitima): Promise<{ ok: true; timi: HttpApantisi }> => {
+      aitima: vi.fn(async (request: HttpAitima): Promise<Apotelesma<HttpApantisi>> => {
         if (request.url.includes('login_form.php')) {
           return {
             ok: true,
@@ -580,7 +588,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
   it('απορρίπτει το αρχείο όταν η απάντηση δεν είναι επιτυχής', async () => {
     const apothiki = new MnimiApothiki();
     const mockHttp = {
-      aitima: vi.fn(async (request: HttpAitima): Promise<{ ok: true; timi: HttpApantisi }> => {
+      aitima: vi.fn(async (request: HttpAitima): Promise<Apotelesma<HttpApantisi>> => {
         if (request.methodos === 'GET' && request.url.includes('login_form.php')) {
           return {
             ok: true,
@@ -588,7 +596,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
               katastasi: 200,
               teliko_url: request.url,
               kefalides: {},
-              keimeno: '<form action="login_form.php"><input name="uname"/></form>',
+              keimeno: '<form action="login_form.php"><input name="uname"/><input type="password" name="pass"/></form>',
             },
           };
         }
@@ -701,7 +709,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
         }
         if (request.url.endsWith('/document/notes.pdf')) {
           // 200 αλλά χωρίς bytes → `bytes === undefined` (L131)
-          return ok({ katastasi: 200, teliko_url: request.url, kefalides: {}, dyadiko: undefined });
+          return ok({ katastasi: 200, teliko_url: request.url, kefalides: {}, dyadiko: undefined } as unknown as HttpApantisi);
         }
         if (request.url.endsWith('/document/')) {
           return ok({ katastasi: 200, teliko_url: request.url, kefalides: {}, keimeno: '<a href="/courses/CS101/document/notes.pdf">Σημειώσεις</a>' });
@@ -917,7 +925,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
     // τα bytes λείπουν → DIKTYO, αλλά το σήμα ακύρωσης δεν περνάει ποτέ στο αίτημα
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.sfalma.kodikos).toBe('DIKTYO');
-    const request = mockHttp.aitima.mock.calls[0][0];
+    const request = mockHttp.aitima.mock.calls[0]![0];
     expect(request.simatodotis).toBeUndefined();
   });
 
@@ -1018,7 +1026,7 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
   it('στέλνει το token χωρίς διαπιστευτήρια LMS', async () => {
     const apothiki = new MnimiApothiki();
     const mockHttp = {
-      aitima: vi.fn(async (request: HttpAitima): Promise<{ ok: true; timi: HttpApantisi }> => {
+      aitima: vi.fn(async (request: HttpAitima): Promise<Apotelesma<HttpApantisi>> => {
         if (request.methodos === 'GET' && request.url.includes('login_form.php')) {
           return ok({ katastasi: 200, teliko_url: request.url, kefalides: {}, keimeno: '<form action="login_form.php"><input name="uname"/></form>' });
         }
@@ -1072,7 +1080,6 @@ describe('syndesi_kai_anaktisi_mathimaton', () => {
     await periballon.mystika.vale('eclass_base_url', 'https://eclass.unipi.gr');
     await periballon.mystika.vale('eclass_panepistimio_id', 'unipi');
 
-    const origGrapseDyadiko = apothiki.grapse_dyadiko;
     apothiki.grapse_dyadiko = vi.fn(async () => apotyxia('DIKTYO', 'Δεν γράφονται τα bytes'));
 
     const result = await epanasygxronise_mathimata_apo_apothiki(periballon);

@@ -24,6 +24,8 @@ export interface HttpApantisi {
 
 export interface HttpPyli {
   aitima(a: HttpAitima): Promise<Apotelesma<HttpApantisi>>;
+  /** Προαιρετικός καθαρισμός cookies συνεδρίας κατά την αλλαγή προφίλ ή ανάκληση σύνδεσης. */
+  katharise_cookies?(): void;
 }
 
 export interface KatevasmaPyli {
@@ -79,6 +81,8 @@ export interface LlmAitimaKeimenou {
 
 export interface LlmPyli {
   readonly montelo: string;
+  /** Προαιρετικό αναγνωριστικό παρόχου (π.χ. 'gemini' | 'ollama') για απομόνωση cache & εγκρίσεων. */
+  readonly paroxos?: string | undefined;
   parage_json<T>(a: LlmAitimaJson<T>): Promise<Apotelesma<T>>;
   parage_keimeno(a: LlmAitimaKeimenou): Promise<Apotelesma<string>>;
 }

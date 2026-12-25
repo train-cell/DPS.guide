@@ -40,6 +40,7 @@ describe('per-course generation approval', () => {
     expect(authorize).toHaveBeenCalledWith({
       model: 'gemini-2.5-flash',
       provider: 'gemini',
+      endpoint: 'https://generativelanguage.googleapis.com',
       purpose: 'δημιουργία χάρτη',
       prompt: 'SYSTEM\nOnly use the supplied course notes.\n\nUSER\nSummarize chapter 4.',
     });
@@ -151,11 +152,11 @@ describe('course analysis pipeline', () => {
       ok: false,
       sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'Η ανάλυση δεν ανακτά μαθήματα από το LMS.' },
     });
-    await expect(pipeline.eclass.fere_dentro_arxeion()).resolves.toEqual({
+    await expect(pipeline.eclass.fere_dentro_arxeion('CS101')).resolves.toEqual({
       ok: false,
       sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'Η ανάλυση δεν ανακτά αρχεία από το LMS.' },
     });
-    await expect(pipeline.katevasma.katevase('https://example.org')).resolves.toEqual({
+    await expect(pipeline.katevasma.katevase('https://example.org', 'CS101', {})).resolves.toEqual({
       ok: false,
       sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'Η ανάλυση δεν κατεβάζει αρχεία. Συγχρόνισε πρώτα το μάθημα.' },
     });

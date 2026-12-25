@@ -33,6 +33,10 @@ function decodeHeaderMap(value: string | null): Record<string, readonly string[]
 export class BrowserHttpPyli implements HttpPyli {
   private readonly cookieJar = new CookieJar();
 
+  katharise_cookies(): void {
+    this.cookieJar.adeia();
+  }
+
   async aitima(request: HttpAitima): Promise<Apotelesma<HttpApantisi>> {
     const isLoopbackPage =
       typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);

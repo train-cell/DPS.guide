@@ -199,6 +199,7 @@ katagrafi.sfalma('llm: σφάλμα HTTP από το Gemini', {
 
   return {
     montelo,
+    paroxos: 'gemini',
     async parage_json<T>(a: LlmAitimaJson<T>): Promise<Apotelesma<T>> {
       let sisma: SximaGemini;
       try {

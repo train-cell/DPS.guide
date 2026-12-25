@@ -311,6 +311,8 @@ async function* vaultBackupPlaintext(storage: ApothikiPyli, secrets: MystikaPyli
 
   for (const path of listed.timi) {
     if (!path.startsWith('.dps-vault/')) throw new VaultError('Το vault περιέχει μη αναμενόμενη διαδρομή.');
+    // Τα μυστικά εξάγονται ρητά μόνο από το BACKUP_SECRET_KEYS (χωρίς vault_biometric_unlock).
+    if (path.startsWith('.dps-vault/secrets/')) continue;
     const entry = await storage.diavase_dyadiko(path);
     if (!entry.ok) throw new VaultError('Δεν ήταν δυνατή η ανάγνωση όλων των κρυπτογραφημένων αρχείων του vault.');
     yield* record(0, path, entry.timi);
@@ -538,7 +540,40 @@ class BackupStreamReader {
 
 function validateBackupPath(path: string): boolean {
   const parts = path.replace(/\\/g, '/').split('/');
-  return path.startsWith('.dps-vault/') && parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\0'));
+  if (!path.startsWith('.dps-vault/') || !parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\0'))) {
+    return false;
+  }
+  if (path.startsWith('.dps-vault/secrets/')) {
+    return parts.length === 3 && (BACKUP_SECRET_KEYS as readonly string[]).includes(parts[2] ?? '');
+  }
+  return true;
+}
+
+function createBackupReader(backup: Blob): ReadableStreamDefaultReader<Uint8Array> {
+  if (typeof backup.stream === 'function') {
+    return backup.stream().getReader();
+  }
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        const buffer = await backup.arrayBuffer();
+        controller.enqueue(new Uint8Array(buffer));
+        controller.close();
+      } catch (reason) {
+        controller.error(reason);
+      }
+    },
+  }).getReader();
+}
+
+function validHeaderBytes(data: Uint8Array): boolean {
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(data));
+    return typeof parsed === 'object' && parsed !== null && 'version' in parsed &&
+      parsed.version === VAULT_VERSION && 'master' in parsed && 'recovery' in parsed;
+  } catch {
+    return false;
+  }
 }
 
 function validSecretEnvelope(value: string): boolean {
@@ -567,15 +602,23 @@ async function restoreEncryptedBackupUnlocked(
   backup: Blob,
   backupPassword: string,
 ): Promise<void> {
+  let exists = false;
+  try {
+    exists = await vaultExists(storage);
+  } catch {
+    throw new VaultError('Η κατάσταση του vault δεν μπορεί να επαληθευτεί. Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή και καθαρή εγκατάσταση.');
+  }
+  const existing = await storage.lista('.dps-vault');
+  if (!existing.ok) {
+    throw new VaultError('Δεν ήταν δυνατή η επαλήθευση ότι η εγκατάσταση είναι κενή. Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή και καθαρή εγκατάσταση.');
+  }
+  if (exists || existing.timi.length > 0) {
+    throw new VaultError('Η συσκευή περιέχει ήδη δεδομένα vault. Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή και καθαρή εγκατάσταση.');
+  }
   if (backupPassword.trim().length < 12) throw new VaultError('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.');
   if (backup.size < 40 || backup.size > 2 * 1024 * 1024 * 1024) throw new VaultError('Το μέγεθος του αρχείου backup δεν είναι έγκυρο.');
-  const existing = await storage.lista('.dps-vault');
-  if (!(await vaultExists(storage)) && existing.ok && existing.timi.length > 0) {
-    throw new VaultError('Η συσκευή περιέχει ήδη δεδομένα vault. Η επαναφορά επιτρέπεται μόνο σε καθαρή εγκατάσταση.');
-  }
-  if (!existing.ok || existing.timi.length > 0) throw new VaultError('Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή.');
 
-  const reader = new BackupStreamReader(backup.stream().getReader());
+  const reader = new BackupStreamReader(createBackupReader(backup));
   const writtenPaths = new Set<string>();
   const writtenSecrets = new Set<(typeof BACKUP_SECRET_KEYS)[number]>();
   const stagedFiles = new Map<string, Uint8Array>();
@@ -612,8 +655,13 @@ async function restoreEncryptedBackupUnlocked(
         if (!validateBackupPath(record.path) || stagedFiles.has(record.path)) {
           throw new VaultError('Το backup περιέχει άκυρη ή διπλή διαδρομή.');
         }
+        if (record.path === HEADER_PATH) {
+          if (!validHeaderBytes(record.data)) {
+            throw new VaultError('Το backup δεν περιέχει έγκυρη ρύθμιση vault.');
+          }
+          hasHeader = true;
+        }
         stagedFiles.set(record.path, record.data);
-        if (record.path === HEADER_PATH) hasHeader = true;
         return;
       }
 
@@ -665,6 +713,12 @@ async function restoreEncryptedBackupUnlocked(
     }
     if (await reader.hasTrailingBytes()) throw new VaultError('Το backup περιέχει δεδομένα μετά την τελική υπογραφή.');
     if (!hasHeader) throw new VaultError('Το backup δεν περιέχει πλήρες vault.');
+
+    // Επαναληπτικός έλεγχος κενού χώρου πριν από το commit (εντός του storage lock)
+    const recheck = await storage.lista('.dps-vault');
+    if (!recheck.ok || recheck.timi.length > 0) {
+      throw new VaultError('Η συσκευή περιέχει ήδη δεδομένα vault. Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή και καθαρή εγκατάσταση.');
+    }
 
     // Commit staged data only after full stream & MAC verification
     for (const [path, data] of stagedFiles) {

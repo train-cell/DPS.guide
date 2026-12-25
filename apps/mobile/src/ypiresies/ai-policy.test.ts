@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ok, apotyxia } from '@dps/core';
-import type { ApothikiPyli } from '@dps/core';
+import { ok } from '@dps/core';
+import type { ApothikiPyli, Apotelesma } from '@dps/core';
 import { course_ai_policy_path, read_course_gemini_opt_in, write_course_gemini_opt_in } from './ai-policy.js';
 
 describe('ai-policy.ts — διαδρομές και ανάγνωση', () => {
@@ -10,7 +10,7 @@ describe('ai-policy.ts — διαδρομές και ανάγνωση', () => {
 
   it('επιστρέφει false όταν λείπει το αρχείο', async () => {
     const apothiki: ApothikiPyli = {
-      diavase_keimeno: vi.fn(async () => ({ ok: false, sfalma: { kodikos: 'DEN_VRETHIKE', minima: 'Δεν βρέθηκε' } })),
+      diavase_keimeno: vi.fn(async (): Promise<Apotelesma<string>> => ({ ok: false, sfalma: { kodikos: 'DEN_VRETHIKE', minima: 'Δεν βρέθηκε' } })),
       grapse_keimeno: vi.fn(),
       diavase_dyadiko: vi.fn(),
       grapse_dyadiko: vi.fn(),
@@ -24,7 +24,7 @@ describe('ai-policy.ts — διαδρομές και ανάγνωση', () => {
 
   it('επιστρέφει false όταν το JSON είναι χαλασμένο', async () => {
     const apothiki: ApothikiPyli = {
-      diavase_keimeno: vi.fn(async () => ({ ok: true, timi: '{ mh egkyro json' })),
+      diavase_keimeno: vi.fn(async (): Promise<Apotelesma<string>> => ({ ok: true, timi: '{ mh egkyro json' })),
       grapse_keimeno: vi.fn(),
       diavase_dyadiko: vi.fn(),
       grapse_dyadiko: vi.fn(),
@@ -44,7 +44,7 @@ describe('ai-policy.ts — διαδρομές και ανάγνωση', () => {
 
   it('επιστρέφει false όταν δεν είναι αντικείμενο με version 1 και geminiOptIn', async () => {
     const apothiki: ApothikiPyli = {
-      diavase_keimeno: vi.fn(async () => ({ ok: true, timi: JSON.stringify({ version: 1 }) })),
+      diavase_keimeno: vi.fn(async (): Promise<Apotelesma<string>> => ({ ok: true, timi: JSON.stringify({ version: 1 }) })),
       grapse_keimeno: vi.fn(),
       diavase_dyadiko: vi.fn(),
       grapse_dyadiko: vi.fn(),
@@ -58,7 +58,7 @@ describe('ai-policy.ts — διαδρομές και ανάγνωση', () => {
 
   it('επιστρέφει true όταν είναι ενεργή η επιλογή', async () => {
     const apothiki: ApothikiPyli = {
-      diavase_keimeno: vi.fn(async () => ({
+      diavase_keimeno: vi.fn(async (): Promise<Apotelesma<string>> => ({
         ok: true,
         timi: JSON.stringify({ version: 1, geminiOptIn: true, updatedAt: new Date().toISOString() }),
       })),
@@ -78,7 +78,7 @@ describe('ai-policy.ts — γραφή πολιτικής', () => {
   it('πετάει σφάλμα όταν αποτύχει η γραφή', async () => {
     const apothiki: ApothikiPyli = {
       diavase_keimeno: vi.fn(),
-      grapse_keimeno: vi.fn(async () => ({ ok: false, sfalma: { kodikos: 'DEN_VRETHIKE', minima: 'Δεν γράφτηκε' } })),
+      grapse_keimeno: vi.fn(async (): Promise<Apotelesma<void>> => ({ ok: false, sfalma: { kodikos: 'DEN_VRETHIKE', minima: 'Δεν γράφτηκε' } })),
       diavase_dyadiko: vi.fn(),
       grapse_dyadiko: vi.fn(),
       yparxei: vi.fn(),

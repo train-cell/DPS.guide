@@ -20,7 +20,7 @@ interface AiPrivacyTestProps {
 /** Module-level handle for the stale write; only used by the stale-write test. */
 let staleWritePromise: Promise<void> | null = null;
 
-function AiPrivacyTest({ storage, courseCode, courseTitle, model, provider, delayRead }: AiPrivacyTestProps) {
+function AiPrivacyTest({ storage, courseCode, courseTitle, model, provider, delayRead: _delayRead }: AiPrivacyTestProps) {
   const privacy = useCourseAiPrivacy(storage, courseCode, courseTitle);
   /** Κρατάει την πρώτη έκδοση του `privacy`· χρησιμοποιείται για τον κλάδο όπου
    *  η `optInRef` έχει αλλάξει μάθημα από την τελευταία ανάγνωση. */
@@ -46,7 +46,7 @@ function AiPrivacyTest({ storage, courseCode, courseTitle, model, provider, dela
       <button
         data-testid="authorize"
         onClick={() =>
-          void privacy.authorizeGeneration({ model, provider, purpose: 'test', prompt: 'prompt' })
+          void privacy.authorizeGeneration({ model, ...(provider ? { provider } : {}), purpose: 'test', prompt: 'prompt' })
         }
       >
         authorize
@@ -72,7 +72,7 @@ interface FakeStorageOptions {
 
 function fakeStorage(options: FakeStorageOptions = {}): ApothikiPyli {
   const storage = new MnimiApothiki();
-  const { diavase_keimeno, grapse_keimeno } = storage;
+  const { diavase_keimeno } = storage;
   return {
     ...storage,
     diavase_keimeno: async (path) => {
@@ -186,7 +186,9 @@ describe('useCourseAiPrivacy', () => {
     fireEvent.click(screen.getByTestId('authorize'));
     await waitFor(() => expect(screen.getByTestId('dialog').textContent).toBe('yes'));
     expect(screen.getByText('Επιβεβαίωση αποστολής στο Gemini')).toBeTruthy();
-    expect(screen.getByText('Θα σταλεί στην Google μέσω Gemini το παρακάτω περιεχόμενο για το μάθημα «Προγραμματισμός», για: test.')).toBeTruthy();
+    expect(screen.getByRole('alertdialog').textContent).toContain('«Προγραμματισμός»');
+    expect(screen.getByRole('alertdialog').textContent).toContain('gemini-2.0-flash');
+    expect(screen.getByRole('alertdialog').textContent).toContain('για: test.');
   });
 
   it('δεν ζητάει επιβεβαίωση όταν η επιλογή είναι ανενεργή', async () => {
@@ -352,7 +354,8 @@ describe('useCourseAiPrivacy', () => {
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('no'));
     fireEvent.click(screen.getByTestId('authorize'));
     await waitFor(() => expect(screen.getByTestId('dialog').textContent).toBe('yes'));
-    expect(screen.getByText('Θα σταλεί στην Google μέσω Gemini το παρακάτω περιεχόμενο για το μάθημα «CS101», για: test.')).toBeTruthy();
+    expect(screen.getByRole('alertdialog').textContent).toContain('«CS101»');
+    expect(screen.getByRole('alertdialog').textContent).toContain('για: test.');
   });
 
   it('δεν δείχνει τις υπόλοιπες επιβεβαιώσεις όταν υπάρχει μόνο μία', async () => {
@@ -391,14 +394,13 @@ describe('useCourseAiPrivacy', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
   });
 
-  it('αποφασίζει όταν η συναίνεση απενεργοποιήθηκε πριν την αποστολή', async () => {
+  it('καθαρίζει την εκκρεμή ουρά όταν αλλάζει το μάθημα πριν την απόφαση', async () => {
     const storage = fakeStorage({ optIn: true });
     const { rerender } = render(<AiPrivacyTest storage={storage} courseCode="CS101" courseTitle="Προγραμματισμός" model="gemini-2.0-flash" provider="gemini" />);
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('no'));
     fireEvent.click(screen.getByTestId('authorize'));
     await waitFor(() => expect(screen.getByTestId('dialog').textContent).toBe('yes'));
-    rerender(<AiPrivacyTest storage={storage} courseCode="CS102" courseTitle="Προγραμματισμός" model="gemini-2.0-flash" provider="gemini" />);
-    fireEvent.click(screen.getByTestId('decide-true'));
-    expect(screen.getByTestId('error').textContent).toBe('Η συναίνεση Gemini απενεργοποιήθηκε πριν την αποστολή.');
+    rerender(<AiPrivacyTest storage={storage} courseCode="CS102" courseTitle="Δίκτυα" model="gemini-2.0-flash" provider="gemini" />);
+    await waitFor(() => expect(screen.getByTestId('dialog').textContent).toBe('no'));
   });
 });

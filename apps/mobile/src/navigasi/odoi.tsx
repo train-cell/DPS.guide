@@ -5,6 +5,8 @@ import { PlisiOmonimas } from './plisi.js';
 import type { ReactNode } from 'react';
 import type { EidopoiisiYpiresies } from '../eidopoiiseis/eidopoiiseis-typoi.js';
 import { xrisiPeriballontos } from '../periballon/provolos.js';
+import { fortose_mathimata_apo_apothiki } from '../ypiresies/mathimata.js';
+import { metavasi_palaiou_vault_se_profil, pare_energo_profil } from '../ypiresies/profil.js';
 
 const Simera = lazy(() => import('../othoni/simera/simera.js'));
 const Mathimata = lazy(() => import('../othoni/mathimata/mathimata.js'));
@@ -45,23 +47,31 @@ function meNav(children: ReactNode, xronos = true) {
   );
 }
 
-/** Έξυπνη αρχική δρομολόγηση: Onboarding για νέους χρήστες, Σήμερα για συνδεδεμένους. */
+/** Έξυπνη αρχική δρομολόγηση: Onboarding για νέους χρήστες, Σήμερα για συνδεδεμένους, token-only ή τοπικά συγχρονισμένους. */
 function ArxikiDromologisi() {
   const periballon = xrisiPeriballontos();
   const [exeiSindesi, setExeiSindesi] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      periballon.mystika.pare('eclass_onoma_xristi'),
-      periballon.mystika.pare('eclass_base_url'),
-    ]).then(([username, baseUrl]) => {
-      if (active) setExeiSindesi(Boolean(username && baseUrl));
-    }).catch(() => {
+    void (async () => {
+      const [username, baseUrl, moodleToken, existingProfile] = await Promise.all([
+        periballon.mystika.pare('eclass_onoma_xristi'),
+        periballon.mystika.pare('eclass_base_url'),
+        periballon.mystika.pare('moodle_webservice_token'),
+        pare_energo_profil(periballon.apothiki),
+      ]);
+      const profile = existingProfile ?? (await metavasi_palaiou_vault_se_profil(periballon.apothiki, periballon.mystika));
+      const courses = await fortose_mathimata_apo_apothiki(periballon.apothiki, profile?.id);
+      const hasLocalCourses = courses.katastasi === 'etimo' && courses.dedomena.length > 0;
+      const hasCredentials = Boolean(baseUrl && (username || moodleToken));
+      const hasConfiguredProfile = profile !== null && (hasLocalCourses || hasCredentials || profile.connector === 'offline');
+      if (active) setExeiSindesi(hasConfiguredProfile || hasCredentials || hasLocalCourses);
+    })().catch(() => {
       if (active) setExeiSindesi(false);
     });
     return () => { active = false; };
-  }, [periballon.mystika]);
+  }, [periballon.apothiki, periballon.mystika]);
 
   if (exeiSindesi === null) return meNav(<p role="status">Φόρτωση τοπικού προφίλ…</p>, false);
 

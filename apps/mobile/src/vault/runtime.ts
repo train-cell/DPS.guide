@@ -1,13 +1,14 @@
 import { Capacitor } from '@capacitor/core';
 import type {
   ApothikiPyli,
+  Apotelesma,
   HttpPyli,
   LlmAitimaJson,
   LlmAitimaKeimenou,
   LlmPyli,
   MystikaPyli,
 } from '@dps/core';
-import { apotyxia } from '@dps/core';
+import { apotyxia, ok } from '@dps/core';
 import {
   CapacitorApothiki,
   CapacitorHttpPyli,
@@ -22,18 +23,26 @@ import { BrowserHttpPyli } from './browser-http.js';
 import { ApothikiMystikaPyli, EncryptedMystikaPyli } from './vault.js';
 import type { VaultSession } from './vault.js';
 import { migrateGeminiModel, PROEPILOGI_GEMINI_MONTELO } from '../ypiresies/ai-models.js';
-import { entopise_paroxo_montelou } from '../ypiresies/ai-providers.js';
+import { entopise_paroxo_montelou, type IdParoxouAi } from '../ypiresies/ai-providers.js';
 
-const GEMINI_MODEL = PROEPILOGI_GEMINI_MONTELO;
+export const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com';
+export const DEFAULT_OLLAMA_ENDPOINT = 'http://localhost:11434';
+
+export interface ValidatedAiConfig {
+  readonly provider: IdParoxouAi;
+  readonly model: string;
+  readonly endpoint: string;
+}
 
 function isLoopbackPage(): boolean {
   if (typeof location === 'undefined') return false;
   return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 }
 
-function unsupportedLlm(model: string, message: string): LlmPyli {
+function unsupportedLlm(model: string, message: string, provider?: IdParoxouAi): LlmPyli {
   return {
     montelo: model,
+    ...(provider !== undefined ? { paroxos: provider } : {}),
     async parage_json<T>(_request: LlmAitimaJson<T>) {
       return apotyxia('MI_YPOSTIRIZOMENO', message);
     },
@@ -41,6 +50,93 @@ function unsupportedLlm(model: string, message: string): LlmPyli {
       return apotyxia('MI_YPOSTIRIZOMENO', message);
     },
   };
+}
+
+function invalidSettingsLlm(message: string): LlmPyli {
+  return {
+    montelo: '',
+    async parage_json<T>(_request: LlmAitimaJson<T>) {
+      return apotyxia('MI_EGKYRO_SXIMA', message);
+    },
+    async parage_keimeno(_request: LlmAitimaKeimenou) {
+      return apotyxia('MI_EGKYRO_SXIMA', message);
+    },
+  };
+}
+
+/**
+ * Διαβάζει και επικυρώνει αυστηρά τις αποθηκευμένες ρυθμίσεις AI από το vault.
+ * ΔΕΝ κάνει ποτέ σιωπηλό fallback σε cloud Gemini όταν λείπουν ή είναι κατεστραμμένες.
+ */
+export async function readValidatedAiConfig(
+  apothiki: ApothikiPyli,
+): Promise<Apotelesma<ValidatedAiConfig>> {
+  const saved = await apothiki.diavase_keimeno('rythmiseis.json');
+  if (!saved.ok) {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      'Δεν βρέθηκαν αποθηκευμένες ρυθμίσεις AI. Επίλεξε ρητά πάροχο AI από τις Ρυθμίσεις (χωρίς αυτόματο fallback σε cloud).',
+    );
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(saved.timi);
+  } catch {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      'Οι αποθηκευμένες ρυθμίσεις AI είναι αλλοιωμένες. Η αποστολή ακυρώθηκε χωρίς fallback σε cloud.',
+    );
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      'Οι αποθηκευμένες ρυθμίσεις AI δεν έχουν έγκυρη μορφή. Η αποστολή ακυρώθηκε.',
+    );
+  }
+  const record = parsed as { onomaMontelou?: unknown; paroxosLlm?: unknown; urlOllama?: unknown };
+  const rawModel = typeof record.onomaMontelou === 'string' ? record.onomaMontelou.trim() : '';
+  if (!rawModel && record.paroxosLlm !== 'gemini' && record.paroxosLlm !== 'ollama') {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      'Δεν έχει επιλεγεί πάροχος ή μοντέλο AI στις ρυθμίσεις. Η αποστολή ακυρώθηκε.',
+    );
+  }
+  if (!rawModel && record.paroxosLlm === 'ollama') {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      'Δεν έχει οριστεί τοπικό μοντέλο Ollama στις ρυθμίσεις. Η αποστολή ακυρώθηκε.',
+    );
+  }
+  const model = rawModel ? migrateGeminiModel(rawModel) : PROEPILOGI_GEMINI_MONTELO;
+  const provider = entopise_paroxo_montelou(model, record.paroxosLlm);
+  const rawOllamaUrl = typeof record.urlOllama === 'string' && record.urlOllama.trim()
+    ? record.urlOllama.trim().replace(/\/+$/, '')
+    : DEFAULT_OLLAMA_ENDPOINT;
+  const endpoint = provider === 'gemini' ? GEMINI_ENDPOINT : rawOllamaUrl;
+  return ok({ provider, model, endpoint });
+}
+
+type ValidatedLlmFactory = (config: ValidatedAiConfig) => Promise<LlmPyli>;
+const validatedLlmFactories = new WeakMap<LlmPyli, ValidatedLlmFactory>();
+
+/**
+ * Επιστρέφει LLM δεσμευμένο στο ακριβές επικυρωμένο στιγμιότυπο (χωρίς εκ νέου ανάγνωση ρυθμίσεων / TOCTOU)
+ * όταν ο πάροχος προέρχεται από το production runtime.
+ */
+export async function resolveBoundLlmProvider(
+  provider: LlmPyli,
+  config: ValidatedAiConfig,
+): Promise<LlmPyli> {
+  const factory = validatedLlmFactories.get(provider);
+  if (factory !== undefined) {
+    return factory(config);
+  }
+  return provider;
+}
+
+/** Ελέγχει αν ένας πάροχος LLM ανήκει στο production runtime (απαιτεί αυστηρό έλεγχο ρυθμίσεων). */
+export function isProductionRuntimeLlm(provider: LlmPyli): boolean {
+  return validatedLlmFactories.has(provider);
 }
 
 export interface DeviceStorage {
@@ -90,56 +186,65 @@ export function createProductionPeriballon(
   const http: HttpPyli = device.native ? new CapacitorHttpPyli() : new BrowserHttpPyli();
   const rologi = { tora: () => new Date() };
   const katagrafi = new ProductionKatagrafi();
-  let activeModel = GEMINI_MODEL;
-  const llm: LlmPyli = {
-    get montelo() { return activeModel; },
-    async parage_json<T>(request: LlmAitimaJson<T>) {
-      const provider = await chooseLlm();
-      return provider.parage_json(request);
-    },
-    async parage_keimeno(request: LlmAitimaKeimenou) {
-      const provider = await chooseLlm();
-      return provider.parage_keimeno(request);
-    },
-  };
+  let activeModel = PROEPILOGI_GEMINI_MONTELO;
+  let activeProvider: IdParoxouAi | undefined;
 
-  async function chooseLlm(): Promise<LlmPyli> {
-    const saved = await apothiki.diavase_keimeno('rythmiseis.json');
-    let model = GEMINI_MODEL;
-    let ollamaUrl = 'http://localhost:11434';
-    let savedProvider: unknown;
-    if (saved.ok) {
-      try {
-        const settings: unknown = JSON.parse(saved.timi);
-        if (typeof settings === 'object' && settings !== null) {
-          const record = settings as { onomaMontelou?: unknown; paroxosLlm?: unknown; urlOllama?: unknown };
-          if (typeof record.onomaMontelou === 'string' && record.onomaMontelou.trim()) {
-            model = migrateGeminiModel(record.onomaMontelou.trim());
-          }
-          savedProvider = record.paroxosLlm;
-          if (typeof record.urlOllama === 'string' && record.urlOllama.trim()) ollamaUrl = record.urlOllama.trim();
-        }
-      } catch {
-        // Invalid settings fail closed to the documented Gemini default.
-      }
-    }
-    activeModel = model;
-    if (entopise_paroxo_montelou(model, savedProvider) === 'gemini') {
+  async function instantiateLlm(config: ValidatedAiConfig, activeHttp: HttpPyli): Promise<LlmPyli> {
+    activeModel = config.model;
+    activeProvider = config.provider;
+    if (config.provider === 'gemini') {
       const { ftiaxe_gemini_llm } = await import('@dps/ai');
-      return ftiaxe_gemini_llm(http, mystika, rologi, katagrafi, { montelo: model });
+      return ftiaxe_gemini_llm(activeHttp, mystika, rologi, katagrafi, { montelo: config.model });
     }
     if (device.native) {
-      return unsupportedLlm(model, 'Το Ollama υποστηρίζεται μόνο σε Windows/macOS στον ίδιο υπολογιστή.');
+      return unsupportedLlm(config.model, 'Το Ollama υποστηρίζεται μόνο σε Windows/macOS στον ίδιο υπολογιστή.', 'ollama');
     }
     if (!isLoopbackPage()) {
-      return unsupportedLlm(model, 'Για χρήση από κινητό επίλεξε Gemini ή απενεργοποίησε την AI. Το Ollama παραμένει μόνο στον ίδιο υπολογιστή.');
+      return unsupportedLlm(config.model, 'Για χρήση από κινητό επίλεξε Gemini ή απενεργοποίησε την AI. Το Ollama παραμένει μόνο στον ίδιο υπολογιστή.', 'ollama');
     }
     try {
       const { ftiaxe_ollama_llm } = await import('@dps/ai');
-      return ftiaxe_ollama_llm(http, model, ollamaUrl, katagrafi);
+      return ftiaxe_ollama_llm(activeHttp, config.model, config.endpoint, katagrafi);
     } catch (reason) {
-      return unsupportedLlm(model, reason instanceof Error ? reason.message : 'Η ρύθμιση Ollama δεν είναι έγκυρη.');
+      return unsupportedLlm(config.model, reason instanceof Error ? reason.message : 'Η ρύθμιση Ollama δεν είναι έγκυρη.', 'ollama');
     }
   }
-  return ftiaxe_periballon({ apothiki, mystika, http, llm, rologi, katagrafi });
+
+  async function chooseLlm(activeHttp: HttpPyli): Promise<LlmPyli> {
+    const validated = await readValidatedAiConfig(apothiki);
+    if (!validated.ok) {
+      return invalidSettingsLlm(validated.sfalma.minima);
+    }
+    return instantiateLlm(validated.timi, activeHttp);
+  }
+
+  const makeLlm = (activeHttp: HttpPyli): LlmPyli => {
+    const wrapped: LlmPyli = {
+      get montelo() { return activeModel; },
+      get paroxos() { return activeProvider; },
+      async parage_json<T>(request: LlmAitimaJson<T>) {
+        const provider = await chooseLlm(activeHttp);
+        return provider.parage_json(request);
+      },
+      async parage_keimeno(request: LlmAitimaKeimenou) {
+        const provider = await chooseLlm(activeHttp);
+        return provider.parage_keimeno(request);
+      },
+    };
+    validatedLlmFactories.set(wrapped, (config) => instantiateLlm(config, activeHttp));
+    return wrapped;
+  };
+
+  const base = ftiaxe_periballon({ apothiki, mystika, http, llm: makeLlm(http), rologi, katagrafi });
+  const origReplace = base.me_antikatastasi;
+  return {
+    ...base,
+    me_antikatastasi(kleidi, timi) {
+      const replaced = origReplace(kleidi, timi);
+      if (kleidi === 'http') {
+        return replaced.me_antikatastasi('llm', makeLlm(timi as HttpPyli));
+      }
+      return replaced;
+    },
+  };
 }

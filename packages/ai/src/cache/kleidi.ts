@@ -29,7 +29,7 @@ export function typos_aitimatos(aitima: AilakiaPithou): TyposAitimatos {
   return einai_aitima_keimenou(aitima) ? TYPOS_KEIMENOU : TYPOS_JSON;
 }
 
-export function kanonikos_ilogos(montelo: string, aitima: AilakiaPithou): string {
+export function kanonikos_ilogos(montelo: string, aitima: AilakiaPithou, paroxos?: string): string {
   const soma = einai_aitima_keimenou(aitima)
     ? [
         TYPOS_KEIMENOU,
@@ -37,6 +37,16 @@ export function kanonikos_ilogos(montelo: string, aitima: AilakiaPithou): string
         aitima.minimata.map((minima) => [minima.rolos, katharise_arxi(minima.keimeno)]),
       ]
     : [TYPOS_JSON, katharise_arxi(aitima.systima), katharise_arxi(aitima.xristis)];
+  const katharosParoxos = paroxos?.trim();
+  if (katharosParoxos) {
+    return JSON.stringify([
+      ODOS_KLEIDIOU,
+      katharise_arxi(katharosParoxos),
+      katharise_arxi(montelo),
+      katharise_arxi(aitima.ekdosi_prompt),
+      soma,
+    ]);
+  }
   return JSON.stringify([
     ODOS_KLEIDIOU,
     katharise_arxi(montelo),
@@ -45,16 +55,16 @@ export function kanonikos_ilogos(montelo: string, aitima: AilakiaPithou): string
   ]);
 }
 
-export function kleidi_aitimatos(montelo: string, aitima: AilakiaPithou): string {
-  return sha256_heks(kanonikos_ilogos(montelo, aitima));
+export function kleidi_aitimatos(montelo: string, aitima: AilakiaPithou, paroxos?: string): string {
+  return sha256_heks(kanonikos_ilogos(montelo, aitima, paroxos));
 }
 
-export function kleidi_json(montelo: string, aitima: AilakiaAitimatosJson): string {
-  return kleidi_aitimatos(montelo, aitima);
+export function kleidi_json(montelo: string, aitima: AilakiaAitimatosJson, paroxos?: string): string {
+  return kleidi_aitimatos(montelo, aitima, paroxos);
 }
 
-export function kleidi_keimenou(montelo: string, aitima: AilakiaAitimatosKeimenou): string {
-  return kleidi_aitimatos(montelo, aitima);
+export function kleidi_keimenou(montelo: string, aitima: AilakiaAitimatosKeimenou, paroxos?: string): string {
+  return kleidi_aitimatos(montelo, aitima, paroxos);
 }
 
 export function enose_proorismon(proorismos: string): string {

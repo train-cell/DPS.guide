@@ -58,12 +58,14 @@ export function me_cache(
   proorismos: string = PROORISMOS_KACHE_LLM
 ): LlmPyli {
   const montelo = llm.montelo;
+  const paroxos = llm.paroxos;
 
   return {
     montelo,
+    ...(paroxos !== undefined ? { paroxos } : {}),
 
     async parage_json<T>(a: LlmAitimaJson<T>): Promise<Apotelesma<T>> {
-      const kleidi = kleidi_json(montelo, a);
+      const kleidi = kleidi_json(montelo, a, paroxos);
       const diadromi = arxeio_kleidiou(kleidi, proorismos);
       const arkeio = await diavase_arxeio(apothiki, diadromi, kleidi);
       if (arkeio !== null && arkeio.typos_aitimatos === TYPOS_JSON) {
@@ -89,7 +91,7 @@ export function me_cache(
     },
 
     async parage_keimeno(a: LlmAitimaKeimenou): Promise<Apotelesma<string>> {
-      const kleidi = kleidi_keimenou(montelo, a);
+      const kleidi = kleidi_keimenou(montelo, a, paroxos);
       const diadromi = arxeio_kleidiou(kleidi, proorismos);
       const arkeio = await diavase_arxeio(apothiki, diadromi, kleidi);
       if (arkeio !== null && arkeio.typos_aitimatos === TYPOS_KEIMENOU) {
