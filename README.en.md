@@ -38,8 +38,8 @@ background.
 - Other institutions appear as unsupported, unless their URL is recognized as a
   standard Open eClass or Moodle site.
 
-Credentials are used to log in to the LMS you choose and are sent only to that
-institution.
+- By default, LMS credentials are kept in memory for the current session only. Persisting credentials in the vault for future sync requires explicit user opt-in and can be revoked at any time in Settings.
+- Credentials are strictly bound to the normalized HTTPS origin, base path, connector, institution, and profile; changing URL or institution requires re-authentication and isolates all course data per profile.
 
 For some Moodle downloads, the LMS requires the token in the temporary download
 URL. The token is not stored in the app's index, but the Moodle server or an
@@ -154,10 +154,11 @@ Apple credentials must stay outside the repository.
 
 ```bash
 pnpm typecheck
+pnpm typecheck:tests
 pnpm lint
 pnpm test
 pnpm test:e2e
-pnpm check:ownership
+pnpm check:ownership --lane W0
 pnpm mobile:build
 pnpm audit --prod
 ```

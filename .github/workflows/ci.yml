@@ -1,0 +1,95 @@
+name: CI Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-lint-test-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck production code
+        run: pnpm typecheck
+
+      - name: Typecheck test suite
+        run: pnpm typecheck:tests
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Run unit & integration tests
+        run: pnpm test
+
+      - name: Run master smoke suite
+        run: pnpm test:smoke
+
+      - name: Check lane ownership
+        run: pnpm check:ownership --lane W0
+
+      - name: Build production web/PWA bundle
+        run: pnpm mobile:build
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Run Playwright browser E2E suite
+        run: pnpm test:e2e
+
+  android-build-and-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web assets and sync Capacitor Android
+        run: |
+          pnpm mobile:build
+          pnpm --filter @dps/mobile exec cap sync android
+
+      - name: Run Android JVM unit tests and build debug APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug

@@ -1,9 +1,52 @@
 import { spawn } from 'node:child_process';
-import { cp, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { access, cp, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findWindowsJdk21 } from './android-java.mjs';
+
+async function exists(targetPath) {
+  try {
+    await access(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveUnixAndroidEnv(baseEnv) {
+  const env = { ...baseEnv };
+  if (!env.JAVA_HOME) {
+    const candidates = [
+      '/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home',
+      '/usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home',
+      '/usr/lib/jvm/java-21-openjdk-amd64',
+      '/usr/lib/jvm/java-21-openjdk-arm64',
+    ];
+    for (const candidate of candidates) {
+      if (await exists(join(candidate, 'bin', 'java'))) {
+        env.JAVA_HOME = candidate;
+        env.PATH = `${join(candidate, 'bin')}${delimiter}${env.PATH ?? ''}`;
+        break;
+      }
+    }
+  }
+  if (!env.ANDROID_HOME && !env.ANDROID_SDK_ROOT) {
+    const sdkCandidates = [
+      join(homedir(), 'Library', 'Android', 'sdk'),
+      '/opt/homebrew/share/android-commandlinetools',
+      join(homedir(), 'Android', 'Sdk'),
+    ];
+    for (const candidate of sdkCandidates) {
+      if (await exists(join(candidate, 'platforms'))) {
+        env.ANDROID_HOME = candidate;
+        env.ANDROID_SDK_ROOT = candidate;
+        break;
+      }
+    }
+  }
+  return env;
+}
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const app = join(root, 'apps', 'mobile');
@@ -66,7 +109,8 @@ if (platform === 'android') {
     };
     await run(java, ['-classpath', wrapper, 'org.gradle.wrapper.GradleWrapperMain', 'assembleDebug'], android, environment);
   } else {
-    await run('./gradlew', ['assembleDebug'], android);
+    const environment = await resolveUnixAndroidEnv(process.env);
+    await run('sh', ['./gradlew', 'testDebugUnitTest', 'assembleDebug'], android, environment);
   }
   await copyFile(
     join(app, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'),

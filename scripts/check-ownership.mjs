@@ -45,20 +45,46 @@ function main() {
     process.exit(1);
   }
 
-  let changedFiles;
+  let changedFiles = null;
+  let gitError = null;
+  const collected = new Set();
+  let hadGitSuccess = false;
+
   try {
-    const diff = execSync('git diff --name-only contracts-v1...HEAD', { encoding: 'utf8' }).trim();
-    changedFiles = diff ? diff.split(/\r?\n/) : [];
-  } catch {
-    try {
-      const status = execSync('git status --porcelain', { encoding: 'utf8' }).trim();
-      changedFiles = status ? status.split(/\r?\n/).map(line => line.slice(3).trim()) : [];
-    } catch {
-      changedFiles = [];
+    const diff = execSync('git diff --name-only contracts-v1...HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    hadGitSuccess = true;
+    for (const line of diff ? diff.split(/\r?\n/) : []) {
+      if (line.trim()) collected.add(line.trim());
+    }
+  } catch (diffErr) {
+    gitError = diffErr instanceof Error ? diffErr.message : String(diffErr);
+  }
+
+  try {
+    const status = execSync('git status --porcelain', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    hadGitSuccess = true;
+    for (const line of status ? status.split(/\r?\n/) : []) {
+      const entry = line.slice(3).trim();
+      const arrow = entry.indexOf(' -> ');
+      const file = arrow >= 0 ? entry.slice(arrow + 4).trim() : entry;
+      if (file) collected.add(file);
+    }
+  } catch (statusErr) {
+    if (!hadGitSuccess) {
+      gitError = statusErr instanceof Error ? statusErr.message : String(statusErr);
     }
   }
 
-  const files = changedFiles ?? [];
+  if (hadGitSuccess) {
+    changedFiles = [...collected];
+  }
+
+  if (changedFiles === null) {
+    console.error(`[OWNERSHIP ERROR] Failed to determine changed files from git: ${gitError ?? 'unknown error'}`);
+    process.exit(1);
+  }
+
+  const files = changedFiles;
 
   const violations = [];
   for (const file of files) {
