@@ -96,7 +96,10 @@ describe('TilemetriaProvoli Component (tilemetria-provoli.tsx)', () => {
     });
 
     it('ο κώδικας δεν περιέχει inline styles (zero inline styles)', () => {
-      expect(PIGI_KODIKA).not.toMatch(/style\s*=\s*\\{\\{/);
+      const kanonasInlineStyle = /style\s*=\s*\{\{/;
+      // Θετικό δείγμα: ο κανόνας πρέπει να πιάνει πραγματικό inline style, αλλιώς ο έλεγχος παρακάτω είναι κενός.
+      expect(kanonasInlineStyle.test('<div style={{ color: "red" }} />')).toBe(true);
+      expect(PIGI_KODIKA).not.toMatch(kanonasInlineStyle);
     });
 
     it('διαθέτει προσβάσιμα ARIA roles και συνδέσεις label/input', () => {

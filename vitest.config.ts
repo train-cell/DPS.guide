@@ -9,6 +9,13 @@ export default defineConfig({
     alias: [
       { find: '@dps/core/testing', replacement: path.resolve(__dirname, 'packages/core/src/testing/index.ts') },
       { find: /^@dps\/core$/, replacement: path.resolve(__dirname, 'packages/core/src/index.ts') },
+      { find: /^@dps\/ai$/, replacement: path.resolve(__dirname, 'packages/ai/src/index.ts') },
+      { find: /^@dps\/eclass$/, replacement: path.resolve(__dirname, 'packages/eclass/src/index.ts') },
+      { find: /^@dps\/extract$/, replacement: path.resolve(__dirname, 'packages/extract/src/index.ts') },
+      { find: /^@dps\/pipeline$/, replacement: path.resolve(__dirname, 'packages/pipeline/src/index.ts') },
+      { find: /^@dps\/adapters-capacitor$/, replacement: path.resolve(__dirname, 'packages/adapters-capacitor/src/index.ts') },
+      { find: /^@dps\/adapters-node$/, replacement: path.resolve(__dirname, 'packages/adapters-node/src/index.ts') },
+      { find: /^@dps\/mock-eclass$/, replacement: path.resolve(__dirname, 'packages/mock-eclass/src/index.ts') },
     ],
   },
   test: {

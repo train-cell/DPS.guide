@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@dps/core": "workspace:*",
-    "fast-xml-parser": "^5.7.0",
+    "fast-xml-parser": "^5.12.2",
     "jszip": "^3.10.1",
     "pdfjs-dist": "^4.8.69"
   },

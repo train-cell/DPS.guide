@@ -37,6 +37,7 @@ import {
 import { diadromi_odigou } from '../../navigasi/dromoi.js';
 import { GapRadar } from './gap-radar.js';
 import { StreakFreezeModal } from './streak-freeze-modal.js';
+import { EpivevaiosiProfil } from '../rythisies/epivevaiosi-profil.js';
 
 export { GapRadar, StreakFreezeModal };
 
@@ -281,7 +282,9 @@ export function Simera() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki, profilId]);
+    // Η καρτέλα μένει ζωντανή στο Ionic: το `proodhos` αλλάζει ταυτότητα σε κάθε `ananeose`
+    // (sync, νέος χάρτης, check-in από άλλη οθόνη), οπότε ξαναδιαβάζονται μαθήματα και χάρτης.
+  }, [periballon.apothiki, profilId, apothiki.proodhos]);
 
   useEffect(() => {
     let zontas = true;
@@ -312,7 +315,7 @@ export function Simera() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki, apothiki.kodikosMathimatos, profilId, proseis]);
+  }, [periballon.apothiki, apothiki.kodikosMathimatos, apothiki.proodhos, profilId, proseis]);
 
   const koinoPlanno = useMemo(() => {
     const draft = draft_apo_rytheseis(apothiki.rytheseis);
@@ -439,7 +442,7 @@ export function Simera() {
     }
   }, [
     apothiki,
-    sygxronismena,
+    protiKodikosMathimatos,
     protiMiOlokliromeni,
     xartisDedomena,
     periballon.apothiki,
@@ -475,12 +478,13 @@ export function Simera() {
     if (protiMiOlokliromeni) {
       const target = diadromi_odigou(protiMiOlokliromeni);
       if (target !== null) {
-        navigate(`${target}?tool=exetasi`);
+        const alloMathima = protiKodikosMathimatos && protiKodikosMathimatos !== apothiki.kodikosMathimatos;
+        navigate(`${target}?tool=exetasi${alloMathima ? `&mathima=${encodeURIComponent(protiKodikosMathimatos)}` : ''}`);
         return;
       }
     }
     setCheckinSfalma('Δημιούργησε πρώτα χάρτη και οδηγό ενότητας για να ξεκινήσεις Rapid Blitz Quiz.');
-  }, [protiMiOlokliromeni, navigate]);
+  }, [protiMiOlokliromeni, protiKodikosMathimatos, apothiki.kodikosMathimatos, navigate]);
 
   return (
     <div className="odoni-lista" data-testid="simera-ekran">
@@ -494,6 +498,8 @@ export function Simera() {
           </div>
         ) : undefined}
       />
+
+      <EpivevaiosiProfil />
 
       <div className="simera-seri-karta">
         <div className="simera-seri-kefali">

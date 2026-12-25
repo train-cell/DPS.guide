@@ -11,6 +11,8 @@ import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-perib
 import { generateCourseGuide } from '../../ypiresies/pipeline-analisis.js';
 import type { OdigosEnotitas } from '../../ypiresies/index.js';
 import { katagrapse_leitner_apantisi } from '../../apothiki/index.js';
+import { PROEPILOGI_GEMINI_MONTELO } from '../../ypiresies/ai-models.js';
+import { GEMINI_ENDPOINT } from '../../vault/runtime.js';
 
 vi.mock('../../ypiresies/pipeline-analisis.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../ypiresies/pipeline-analisis.js')>();
@@ -77,6 +79,29 @@ async function energopoiisi_dimiourgias(result: ReturnType<typeof render>): Prom
   fireEvent.click(result.getByTestId('odigos-gemini-optin'));
   await waitFor(() => expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
   fireEvent.click(result.getByTestId('odigos-dimiourgia'));
+}
+
+const generateCourseGuideMock = generateCourseGuide as unknown as ReturnType<typeof vi.fn>;
+
+/**
+ * Ελέγχει τα ορίσματα της `generateCourseGuide` για ενότητα en-1 του ΠΛΗ201 με τις
+ * προεπιλογές (μοντέλο Gemini, χωρίς profil) και επιστρέφει το σήμα ακύρωσης της κλήσης.
+ */
+function elegxos_orismaton_paragogis(apothiki: MnimiApothiki): AbortSignal {
+  expect(generateCourseGuideMock).toHaveBeenCalledTimes(1);
+  const [periballon, , , , , , epiloges] = generateCourseGuideMock.mock.calls[0] as unknown[];
+  // το periballon είναι αυτό που παρέχει η οθόνη, άρα η αποθήκη του είναι η ίδια
+  expect((periballon as { apothiki: unknown }).apothiki).toBe(apothiki);
+  expect(generateCourseGuideMock).toHaveBeenCalledWith(
+    periballon,
+    'ΠΛΗ201',
+    'en-1',
+    PROEPILOGI_GEMINI_MONTELO,
+    expect.any(Function),
+    'gemini',
+    { endpoint: GEMINI_ENDPOINT, signal: expect.any(AbortSignal) },
+  );
+  return (epiloges as { signal: AbortSignal }).signal;
 }
 
 describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
@@ -362,8 +387,10 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
       )
     );
     await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 1000 });
-    // το κουμπί είναι απενεργοποιημένο· το κλικ φτάνει όμως στον χειριστή (kodikosMathimatos κενό)
+    // χωρίς κωδικό μαθήματος το κουμπί μένει απενεργοποιημένο και το κλικ δεν παράγει τίποτα
+    expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(result.getByTestId('odigos-dimiourgia'));
+    expect(generateCourseGuideMock).not.toHaveBeenCalled();
     result.unmount();
   });
 
@@ -377,7 +404,8 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
       }, [apothiki, navigate]);
       return null;
     }
-    const periballon = ftiaxe_periballon_test();
+    const apothiki = new MnimiApothiki();
+    const periballon = ftiaxe_periballon_test({ apothiki });
     const result = render(
       me_periballon_test(
         <ParoxeApothekisis periballon={periballon} kodikosMathimatos="ΠΛΗ201">
@@ -392,6 +420,14 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
       )
     );
     await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 2000 });
+    // η κενή ρύθμιση δίνει στην παραγωγή το προεπιλεγμένο μοντέλο Gemini
+    generateCourseGuideMock.mockResolvedValue({
+      ok: false,
+      sfalma: { kodikos: 'MI_EGKYRO_SXIMA', minima: 'Δοκιμή προεπιλεγμένου μοντέλου' },
+    });
+    await energopoiisi_dimiourgias(result);
+    await waitFor(() => expect(result.getByText('Δοκιμή προεπιλεγμένου μοντέλου')).not.toBeNull(), { timeout: 2000 });
+    elegxos_orismaton_paragogis(apothiki);
     result.unmount();
   });
 
@@ -727,6 +763,9 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 1000 });
     await energopoiisi_dimiourgias(result);
     await waitFor(() => expect(result.getByText('Μη έγκυρο αποτέλεσμα')).not.toBeNull(), { timeout: 2000 });
+    // το μη έγκυρο αποτέλεσμα δεν φορτώνεται· η παραγωγή κλήθηκε μία φορά με τα σωστά ορίσματα
+    expect((result.getByText('Δημιουργία ξανά') as HTMLButtonElement).disabled).toBe(false);
+    elegxos_orismaton_paragogis(apothiki);
     result.unmount();
   });
 
@@ -784,8 +823,13 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     await energopoiisi_dimiourgias(result);
     // D04: ειλικρινής ένδειξη ανάλυσης χωρίς ψεύτικα ποσοστά setInterval
     await waitFor(() => expect(result.queryAllByTestId('odigos-proodos-analisis')).toHaveLength(1), { timeout: 1000 });
+    expect(result.getByTestId('odigos-proodos-analisis').textContent).toContain('Στάδιο 1/3');
+    expect(result.queryByTestId('odigos-proodos-pososto')).toBeNull();
     // ολοκλήρωση παραγωγής· η ένδειξη εξαφανίζεται
     await waitFor(() => expect(result.queryAllByTestId('odigos-proodos-analisis')).toHaveLength(0), { timeout: 6000 });
+    // ο φορτωμένος οδηγός αντικαθιστά την κάρτα δημιουργίας
+    expect(result.queryByTestId('odigos-dimiourgia')).toBeNull();
+    elegxos_orismaton_paragogis(apothiki);
     result.unmount();
   });
 
@@ -808,6 +852,57 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 1000 });
     await energopoiisi_dimiourgias(result);
     await waitFor(() => expect(result.getByText('Δεν δημιουργήθηκε ο οδηγός.')).not.toBeNull(), { timeout: 2000 });
+    // η μη Error απόρριψη δίνει το γενικό μήνυμα· η ένδειξη προόδου έχει κλείσει
+    expect(result.queryByTestId('odigos-proodos-analisis')).toBeNull();
+    elegxos_orismaton_paragogis(apothiki);
+    result.unmount();
+  });
+
+  it('ακυρώνει την παραγωγή όταν αλλάζει η ενότητα και δεν εμφανίζει το παλιό αποτέλεσμα', async () => {
+    // κουμπί αλλαγής ενότητας έξω από τα Routes, ώστε να μένει ορατό πάνω στην οθόνη
+    function KoumpiAllagisEnotitas() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" data-testid="allagi-enotitas" onClick={() => navigate('/odigos/en-2')}>
+          Επόμενη ενότητα
+        </button>
+      );
+    }
+    const kratisi: { lysi?: (timi: unknown) => void } = {};
+    generateCourseGuideMock.mockImplementation(
+      () => new Promise((resolve) => { kratisi.lysi = resolve; })
+    );
+    const apothiki = new MnimiApothiki();
+    const periballon = ftiaxe_periballon_test({ apothiki });
+    const result = render(
+      me_periballon_test(
+        <ParoxeApothekisis periballon={periballon} kodikosMathimatos="ΠΛΗ201">
+          <MemoryRouter initialEntries={['/odigos/en-1']}>
+            <KoumpiAllagisEnotitas />
+            <Routes>
+              <Route path="/odigos/:enotitaId" element={<OdigosMeletis />} />
+            </Routes>
+          </MemoryRouter>
+        </ParoxeApothekisis>,
+        periballon
+      )
+    );
+    await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 1000 });
+    await energopoiisi_dimiourgias(result);
+    await waitFor(() => expect(result.getByTestId('odigos-proodos-analisis')).not.toBeNull(), { timeout: 1000 });
+    const signal = elegxos_orismaton_paragogis(apothiki);
+    expect(signal.aborted).toBe(false);
+
+    // αλλαγή ενότητας ενώ τρέχει η παραγωγή: η παλιά κλήση ακυρώνεται
+    fireEvent.click(result.getByTestId('allagi-enotitas'));
+    await waitFor(() => expect(signal.aborted).toBe(true), { timeout: 1000 });
+    // η καθυστερημένη απάντηση της παλιάς ενότητας φτάνει και δεν εμφανίζεται στη νέα
+    kratisi.lysi?.({ ok: false, sfalma: { kodikos: 'DIKTYO', minima: 'Παλιό σφάλμα παραγωγής' } });
+    await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 2000 });
+    expect(result.queryByText('Παλιό σφάλμα παραγωγής')).toBeNull();
+    // στη νέα ενότητα η ένδειξη προόδου της παλιάς παραγωγής έχει κλείσει και το κουμπί είναι ενεργό
+    expect(result.queryByTestId('odigos-proodos-analisis')).toBeNull();
+    expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false);
     result.unmount();
   });
 });

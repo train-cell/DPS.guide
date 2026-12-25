@@ -9,7 +9,7 @@
  */
 
 import type { Apotelesma, Perigramma, Selida, Tmima, XartisMathimatos } from '@dps/core';
-import { apotyxia, ektimisi_lepton, ok } from '@dps/core';
+import { EXAGOGESIMES_EPEKTASEIS, apotyxia, ektimisi_lepton, ok } from '@dps/core';
 
 import type { EisodosPipeline } from '../porte.js';
 import { arxeio_keimenou, arxeio_xarti, me_riza } from '../statheroi.js';
@@ -134,8 +134,8 @@ export async function megethi(
   return ok(xartis_nikos);
 }
 
-/** Επεκτάσεις με πραγματική εξαγωγή κειμένου (ίδιες με του `exagogi`). */
-const EXAGOGESIMES_EPITEKSEIS = new Set(['pdf', 'pptx', 'docx']);
+/** Επεκτάσεις με πραγματική εξαγωγή κειμένου: η ΙΔΙΑ λίστα του `@dps/core` με το `exagogi`, όχι αντίγραφο. */
+const EXAGOGESIMES_EPITEKSEIS: ReadonlySet<string> = new Set(EXAGOGESIMES_EPEKTASEIS);
 
 /** Άθροισμα των λεπτών μιας ενότητας από τα τμήματά της (μέσω core `ektimisi_lepton`). */
 async function lepta_enotitas(

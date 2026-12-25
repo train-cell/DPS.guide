@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import fs from 'fs';
-import { openTestVault } from './support/vault.js';
+import { elegxe_ygii_othoni, openTestVault } from './support/vault.js';
 
 const XROMA_FONTO = 'rgb(11, 11, 12)';
 
@@ -43,8 +43,14 @@ test('capture full-page screenshot at the browser viewport', async ({ page }, te
   const screenshotsDir = testInfo.outputPath('');
   fs.mkdirSync(screenshotsDir, { recursive: true });
 
-  await page.screenshot({
+  await elegxe_ygii_othoni(page, page.getByTestId('proedri-ekran'));
+  const eikona = await page.screenshot({
     path: screenshotPath,
     fullPage: true,
   });
+  // PNG IHDR: πλάτος/ύψος στα bytes 16-23
+  const parathyro = page.viewportSize();
+  const klimaka = await page.evaluate(() => window.devicePixelRatio);
+  expect(eikona.readUInt32BE(16)).toBe(Math.round((parathyro?.width ?? 0) * klimaka));
+  expect(eikona.readUInt32BE(20)).toBeGreaterThanOrEqual(Math.round((parathyro?.height ?? 0) * klimaka));
 });

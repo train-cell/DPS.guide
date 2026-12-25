@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { xrisiApothekisis } from '../../apothiki/index.js';
@@ -18,6 +18,8 @@ import { deliverEncryptedBackup, deliverPlaintextExport } from '../../vault/back
 import { dimiourgise_ypiresies_eidopoiseon } from '../../eidopoiiseis/sindesi.js';
 import { eksagoge_tilemetrias_json, me_tilemetria } from '../../tilemetria/tilemetria.js';
 import { TilemetriaProvoli } from './tilemetria-provoli.js';
+import { EpivevaiosiProfil } from './epivevaiosi-profil.js';
+import { SyngrouseisMetaforas } from './syngrouseis-metaforas.js';
 
 /** Επιλογές διαθέσιμων θεμάτων εμφάνισης. */
 const THEMATA_EPILOGES: readonly { readonly id: ThemaId; readonly titlos: string }[] = [
@@ -56,6 +58,7 @@ export default function Rythisies() {
   const [apothikefthike, setApothikefthike] = useState(false);
   const [trexonThema, setTrexonThema] = useState<ThemaId>(() => pare_trexon_thema(apothiki.rytheseis.themaId));
   const [backupMinima, setBackupMinima] = useState<string | null>(null);
+  const [minimaEidopoiseon, setMinimaEidopoiseon] = useState<string | null>(null);
   const [backupSeEkseliksi, setBackupSeEkseliksi] = useState(false);
   const [emfanisiTilemetrias, setEmfanisiTilemetrias] = useState(false);
   const [passphraseModal, setPassphraseModal] = useState<{
@@ -66,17 +69,21 @@ export default function Rythisies() {
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
   const [passphraseVisible, setPassphraseVisible] = useState(false);
 
+  const apothikevmena = useRef<GrammataRythmiseon>({ baseUrl, einaiEidopoieseis });
   useEffect(() => {
-    setGrammata({ baseUrl, einaiEidopoieseis });
+    // Ακολουθεί μόνο το πεδίο που άλλαξε στο store· μισογραμμένη διεύθυνση δεν χάνεται από άσχετη αποθήκευση.
+    const prin = apothikevmena.current;
+    apothikevmena.current = { baseUrl, einaiEidopoieseis };
+    setGrammata((trexon) => ({
+      baseUrl: prin.baseUrl === baseUrl ? trexon.baseUrl : baseUrl,
+      einaiEidopoieseis: prin.einaiEidopoieseis === einaiEidopoieseis ? trexon.einaiEidopoieseis : einaiEidopoieseis,
+    }));
   }, [baseUrl, einaiEidopoieseis]);
 
-  function trexouses(): Rytheseis {
-    return { ...apothiki.rytheseis, ...grammata };
-  }
-
-  async function apothikefse(vees: Rytheseis): Promise<void> {
+  /** Γράφει ΜΟΝΟ τα πεδία που άλλαξαν, ώστε να μη σβήνονται αλλαγές άλλων οθονών. */
+  async function apothikefse(allages: Partial<Rytheseis>): Promise<void> {
     try {
-      await apothiki.allaxe_rytheseis(vees);
+      await apothiki.allaxe_rytheseis(allages);
       setApothikefthike(true);
     } catch (sfalmaWrite) {
       setApothikefthike(false);
@@ -93,24 +100,29 @@ export default function Rythisies() {
     setApothikefthike(false);
   }
 
-  function allaze_eidopoieseis(): void {
+  async function allaze_eidopoieseis(): Promise<void> {
     const energo = !grammata.einaiEidopoieseis;
-    const nees: GrammataRythmiseon = {
-      ...grammata,
-      einaiEidopoieseis: energo,
-    };
-    setGrammata(nees);
-    setApothikefthike(false);
-    void apothikefse({ ...apothiki.rytheseis, ...nees });
-    if (!energo) {
-      void dimiourgise_ypiresies_eidopoiseon().akiro_ol().catch(() => undefined);
+    allaze_gramma({ einaiEidopoieseis: energo });
+    setMinimaEidopoiseon(null);
+    // Η άδεια ζητείται πριν την αποθήκευση: η αποθήκευση πυροδοτεί τον προγραμματισμό του πλάνου.
+    try {
+      const ypiresies = dimiourgise_ypiresies_eidopoiseon();
+      const apotelesma = energo ? await ypiresies.zitisi_adias() : await ypiresies.akiro_ol();
+      if (!apotelesma.ok) {
+        setMinimaEidopoiseon(apotelesma.sfalma.minima);
+      } else if (energo && apotelesma.timi !== 'granted') {
+        setMinimaEidopoiseon('Η συσκευή δεν έχει δώσει άδεια για ειδοποιήσεις. Δώσε την από τις ρυθμίσεις της.');
+      }
+    } catch {
+      setMinimaEidopoiseon('Δεν ήταν δυνατή η επικοινωνία με τις ειδοποιήσεις.');
     }
+    await apothikefse({ einaiEidopoieseis: energo });
   }
 
   function allaxe_thema(themaId: ThemaId): void {
     thete_thema(themaId);
     setTrexonThema(themaId);
-    void apothiki.allaxe_rytheseis({ ...apothiki.rytheseis, themaId });
+    void apothikefse({ themaId });
   }
 
   async function executeBackupExport(kodikos: string): Promise<void> {
@@ -160,7 +172,7 @@ export default function Rythisies() {
   function ypostiripse(erevma: FormEvent<HTMLFormElement>): void {
     erevma.preventDefault();
     setApothikefthike(false);
-    void apothikefse(trexouses());
+    void apothikefse(grammata);
   }
 
   const exeiKleidiLlm = apothiki.rytheseis.exeiKleidiLlm;
@@ -181,6 +193,9 @@ export default function Rythisies() {
         titlos="Ρυθμίσεις"
         ypokeimeno="Ό,τι αποθηκεύεται εδώ παραμένει στη συσκευή σου."
       />
+
+      <EpivevaiosiProfil />
+      <SyngrouseisMetaforas />
 
       <Karta
         titlos="Σύνδεση"
@@ -405,10 +420,15 @@ export default function Rythisies() {
               aria-label="Τοπικές ειδοποιήσεις"
               className={`pilegma${grammata.einaiEidopoieseis ? ' pilegma-entono' : ''}`}
               data-testid="rythisies-eidopoieseis"
-              onClick={allaze_eidopoieseis}
+              onClick={() => void allaze_eidopoieseis()}
             >
               {grammata.einaiEidopoieseis ? 'Ενεργές' : 'Ανενεργές'}
             </button>
+            {minimaEidopoiseon !== null && (
+              <p role="alert" className="karta-ypokeimeno" data-testid="rythisies-eidopoieseis-minima">
+                {minimaEidopoiseon}
+              </p>
+            )}
             <Link
               to="/eidopoiseis"
               className="pilegma pilegma-entono"

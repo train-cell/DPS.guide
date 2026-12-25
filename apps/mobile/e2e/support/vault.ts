@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 const TEST_MASTER_PASSWORD = 'dps-guide-e2e-master-password';
 
@@ -18,4 +18,21 @@ export async function navigateWithinApp(page: Page, route: string): Promise<void
     window.history.pushState(null, '', destination);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, route);
+}
+
+/** Η οθόνη δεν δείχνει κατάσταση σφάλματος και έχει πραγματικό, ορατό μέγεθος (όχι κενό root). */
+export async function elegxe_ygii_othoni(page: Page, othoni: Locator): Promise<void> {
+  await expect(page.locator('[data-testid="katastasi-sfalma"]:visible')).toHaveCount(0);
+  const parathyro = page.viewportSize();
+  if (parathyro === null) throw new Error('Δεν έχει οριστεί viewport.');
+  // Σε πλάτος >768px η εφαρμογή ζει σε κεντραρισμένο πλαίσιο κινητού 480px· στο κινητό γεμίζει το παράθυρο.
+  const plaisio = Math.min(parathyro.width, parathyro.width > 768 ? 480 : Infinity);
+  const app = await page.locator('ion-app').boundingBox();
+  if (app === null) throw new Error('Το πλαίσιο της εφαρμογής δεν αποδόθηκε.');
+  expect(app.width).toBeCloseTo(plaisio, 0);
+  expect(app.x + app.width / 2).toBeCloseTo(parathyro.width / 2, 0);
+  const kouti = await othoni.boundingBox();
+  expect(kouti?.width ?? 0).toBeGreaterThan(plaisio * 0.8);
+  expect(kouti?.height ?? 0).toBeGreaterThan(100);
+  expect((await othoni.innerText()).trim().length).toBeGreaterThan(20);
 }

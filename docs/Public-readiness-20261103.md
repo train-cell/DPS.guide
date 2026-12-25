@@ -29,4 +29,6 @@ Remaining moderate advisories are recorded, not hidden:
 - React Router SSR hydration: the app uses declarative client routing, with no production SSR/hydration path found. [Advisory](https://github.com/advisories/GHSA-337j-9hxr-rhxg).
 - minimatch pattern amplification: appears through Stencil/ts-morph tooling; no production application import or user-supplied glob evaluation was found. [Advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249).
 
+**Follow-up, 25 December 2026:** the three advisories above no longer apply. React Router was upgraded to 7.18.8 together with Ionic 9.1.2, and the Stencil build tools now resolve to patched versions. `pnpm audit --prod` reports no known vulnerabilities; see the [hardening report](requests/REPORT-HARDENING-20261225.md).
+
 This is a source-publication review, not a claim that the entire application is bug-free or a fresh native-app release. Raw local audit data stays outside Git; no credentials or downloaded binaries are added to the repository.

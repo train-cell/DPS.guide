@@ -11,6 +11,16 @@ import { type Periballon } from '../../periballon/periballon.js';
 import { GapRadar } from './gap-radar.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 
+/** Τα ποσοστά των ετικετών ενοτήτων από το markup, με τη σειρά των ενοτήτων. */
+function pososta_apo_markup(markup: string): string[] {
+  return [...markup.matchAll(/>(\d+)%</g)].map((m) => `${m[1]}%`);
+}
+
+/** Τα ποσοστά των ετικετών ενοτήτων από το DOM, με τη σειρά των ενοτήτων. */
+function pososta_apo_dom(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('text'), (t) => t.textContent ?? '').filter((t) => /^\d+%$/.test(t));
+}
+
 describe('GapRadar — Knowledge Gap Radar Component', () => {
   const dokimastikesEnotites: Enotita[] = [
     {
@@ -142,17 +152,18 @@ describe('GapRadar — Knowledge Gap Radar Component', () => {
     expect(markup.match(/stroke-dasharray="2,3"/g)).toHaveLength(3);
   });
 
-  it('υπολογίζει αυτόματα το mastery από την αποθήκευση αν δεν δοθεί prop', () => {
+  it('χωρίς δοσμένο mastery και χωρίς πάροχο αποθήκης δείχνει 0% σε κάθε ενότητα', () => {
     const markup = renderToStaticMarkup(
       me_periballon_test(<GapRadar enotites={dokimastikesEnotites} />)
     );
 
     expect(markup).toContain('data-testid="simera-gap-radar"');
     expect(markup).toContain('polygon');
-    expect(markup).toContain('0%'); // Προεπιλεγμένη πρόοδος
+    // Προεπιλεγμένο proodhos χωρίς check-ins: κάθε ενότητα 0%.
+    expect(pososta_apo_markup(markup)).toEqual(['0%', '0%', '0%']);
   });
 
-  it('χρησιμοποιεί το δοσμένο mastery ακόμα και όταν λείπει το id μιας ενότητας', () => {
+  it('δίνει 0% σε κάθε ενότητα που λείπει από το δοσμένο mastery', () => {
     const markup = renderToStaticMarkup(
       me_periballon_test(
         <GapRadar enotites={dokimastikesEnotites} mastery={{ 'en-99': 50 }} />
@@ -161,10 +172,10 @@ describe('GapRadar — Knowledge Gap Radar Component', () => {
 
     expect(markup).toContain('data-testid="simera-gap-radar"');
     // Το mastery λείπει για κάθε ενότητα, οπότε η τιμή πέφτει στο 0.
-    expect(markup).toContain('0%');
+    expect(pososta_apo_markup(markup)).toEqual(['0%', '0%', '0%']);
   });
 
-  it('δεν σπάει όταν το proodhos δεν έχει checkins', () => {
+  it('αποδίδει το δοσμένο mastery ανά ενότητα, με τη σειρά των ενοτήτων', () => {
     const markup = renderToStaticMarkup(
       me_periballon_test(
         <GapRadar
@@ -175,9 +186,7 @@ describe('GapRadar — Knowledge Gap Radar Component', () => {
     );
 
     expect(markup).toContain('data-testid="simera-gap-radar"');
-    expect(markup).toContain('100%');
-    expect(markup).toContain('60%');
-    expect(markup).toContain('90%');
+    expect(pososta_apo_markup(markup)).toEqual(['100%', '60%', '90%']);
   });
 
   afterEach(() => {
@@ -186,8 +195,9 @@ describe('GapRadar — Knowledge Gap Radar Component', () => {
 
   it('χρησιμοποιεί τα checkins της αποθήκης όταν υπάρχουν', async () => {
     const apothiki = new MnimiApothiki();
-    await katagrapse_checkin(apothiki, 'CS101', 'en-1', 45, false, '2026-10-26');
-    await katagrapse_checkin(apothiki, 'CS101', 'en-2', 60, false, '2026-10-27');
+    // en-1: 15 από 30 λεπτά· en-2: 30 από 45 λεπτά· en-3 χωρίς check-in.
+    await katagrapse_checkin(apothiki, 'CS101', 'en-1', 15, false, '2026-10-26');
+    await katagrapse_checkin(apothiki, 'CS101', 'en-2', 30, false, '2026-10-27');
     const periballon = ftiaxe_periballon_test({ apothiki });
     const result = render(
       me_periballon_test(
@@ -197,11 +207,12 @@ describe('GapRadar — Knowledge Gap Radar Component', () => {
         periballon
       )
     );
-    await waitFor(() => expect(result.queryAllByTestId('simera-gap-radar')).toHaveLength(1), { timeout: 2000 });
+    // Χωρίς Leitner (καμία έννοια σε quiz) η τιμή είναι το μισό του χρόνου: 15/30 → 25%, 30/45 → 33%, en-3 → 0%.
+    await waitFor(() => expect(pososta_apo_dom(result.container)).toEqual(['25%', '33%', '0%']), { timeout: 2000 });
     expect(result.queryAllByTestId('simera-gap-radar')).toHaveLength(1);
   });
 
-  it('δεν σπάει όταν το proodhos έχει checkins', async () => {
+  it('χωρίς πάροχο αποθήκης δεν διαβάζει τα check-ins της αποθήκης και δείχνει 0%', async () => {
     const apothiki = new MnimiApothiki();
     await katagrapse_checkin(apothiki, 'CS101', 'en-1', 45, false, '2026-10-26');
     const periballon = ftiaxe_periballon_test({ apothiki }) as Periballon;
@@ -209,5 +220,7 @@ describe('GapRadar — Knowledge Gap Radar Component', () => {
       me_periballon_test(<GapRadar enotites={dokimastikesEnotites} />, periballon)
     );
     expect(markup).toContain('data-testid="simera-gap-radar"');
+    // Το GapRadar διαβάζει τα check-ins μόνο από τον ParoxeApothekisis· εδώ δεν υπάρχει πάροχος.
+    expect(pososta_apo_markup(markup)).toEqual(['0%', '0%', '0%']);
   });
 });

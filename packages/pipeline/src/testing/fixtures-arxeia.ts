@@ -209,3 +209,47 @@ export const MAGIKA_OLE2 = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0
 
 /** Υπογραφή zip (για τις αρνητικές δοκιμές του extract). */
 export const MAGIKA_ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+
+/** Δημιουργεί ελάχιστο, έγκυρο PDF 1.4 με ακριβή xref πίνακα χωρίς εξωτερικές βιβλιοθήκες. */
+export function buildPdf(pages: readonly string[]): Uint8Array {
+  const objects: string[] = [];
+  // 1: Catalog, 2: Pages, 3: Helvetica font
+  const pageObjNums: number[] = [];
+  let nextObj = 4;
+  const contentEntries: Array<{ pageObj: number; contentObj: number; text: string }> = [];
+  for (const text of pages) {
+    const pageObj = nextObj++;
+    const contentObj = nextObj++;
+    pageObjNums.push(pageObj);
+    contentEntries.push({ pageObj, contentObj, text });
+  }
+  objects.push(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
+  objects.push(`2 0 obj\n<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${pageObjNums.length} >>\nendobj\n`);
+  objects.push(`3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
+  for (const entry of contentEntries) {
+    const escaped = entry.text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+    const stream = `BT /F1 14 Tf 40 300 Td (${escaped}) Tj ET`;
+    objects.push(
+      `${entry.pageObj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Resources << /Font << /F1 3 0 R >> >> /Contents ${entry.contentObj} 0 R >>\nendobj\n`
+    );
+    objects.push(
+      `${entry.contentObj} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
+    );
+  }
+  const chunks: string[] = ['%PDF-1.4\n'];
+  const offsets: number[] = [0];
+  let byteOffset = chunks[0]!.length;
+  for (const obj of objects) {
+    offsets.push(byteOffset);
+    chunks.push(obj);
+    byteOffset += obj.length;
+  }
+  const xrefOffset = byteOffset;
+  chunks.push(`xref\n0 ${offsets.length}\n`);
+  chunks.push('0000000000 65535 f \n');
+  for (let i = 1; i < offsets.length; i += 1) {
+    chunks.push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  chunks.push(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+  return new TextEncoder().encode(chunks.join(''));
+}

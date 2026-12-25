@@ -261,6 +261,26 @@ describe('epikyrose_odigo', () => {
     }
   });
 
+  it('rejects a guide with zero citations even when all seven sections have content', () => {
+    const xoris = egkyros_odigos.replace(/\s*\[\[[^\]]+\]\]/g, '');
+    expect(xoris).not.toContain('[[');
+    const res = epikyrose_odigo(xoris, epitrepomenes);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+      expect(res.sfalma.minima).toContain('παραπομπή');
+    }
+  });
+
+  it('rejects a guide when exactly one section lost its citation', () => {
+    const odigos = egkyros_odigos;
+    const teleutaia = odigos.lastIndexOf('[[');
+    const xorisMia = `${odigos.slice(0, teleutaia)}${odigos.slice(odigos.indexOf(']]', teleutaia) + 2)}`;
+    const res = epikyrose_odigo(xorisMia, epitrepomenes);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.sfalma.kodikos).toBe('MI_EGKYRO_SXIMA');
+  });
+
   it('rejects a reference outside the allowed pages', () => {
     const ektos = `${egkyros_odigos}\nExtra [[arx-1:99]].`;
     const res = epikyrose_odigo(ektos, epitrepomenes);

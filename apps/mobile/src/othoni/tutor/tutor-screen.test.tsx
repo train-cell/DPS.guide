@@ -375,14 +375,55 @@ describe('tutor — οθόνη με μάθημα', () => {
     expect(result.queryByText(/Γεια σου\. Συζητάμε/)).not.toBeNull();
   });
 
-  it('δεν στέλνει αν είναι απενεργοποιημένο το Gemini', async () => {
+  it('δεν στέλνει στο Gemini χωρίς συγκατάθεση, ακόμη κι όταν η ερώτηση έχει κείμενο', async () => {
+    const llm = new MockLlm();
+    const parage = vi.spyOn(llm, 'parage_keimeno');
     const apothiki = new MnimiApothiki();
     await grapse_yplika(apothiki);
+    await grapse_rytheseis(apothiki, { ...proedapes_rytheseis(), paroxosLlm: 'gemini', onomaMontelou: 'gemini-2.5-flash' });
+    const periballon = ftiaxe_periballon_test({ apothiki, llm });
+    const result = me_tutor(KODIKOS, periballon);
+    await stathero(result);
+    // η ερώτηση έχει κείμενο· η αποστολή περνάει από τον έλεγχο συγκατάθεσης και σταματά εκεί
+    fireEvent.change(result.getByLabelText('Ερώτηση για τον tutor'), { target: { value: 'Τι λέει η πηγή;' } });
+    fireEvent.click(result.getByTestId('tutor-apomilosi'));
+    await waitFor(
+      () => {
+        expect(result.queryByText('Ενεργοποίησε πρώτα το Gemini για αυτό το μάθημα.')).not.toBeNull();
+      },
+      { timeout: 3000 },
+    );
+    expect(result.queryByText('Επιβεβαίωση αποστολής στο Gemini')).toBeNull();
+    expect(parage).not.toHaveBeenCalled();
+  });
+
+  it('το κουμπί αποστολής είναι ενεργό με το ίδιο κείμενο όταν υπάρχει συγκατάθεση Gemini', async () => {
+    const apothiki = new MnimiApothiki();
+    await grapse_yplika(apothiki);
+    await write_course_gemini_opt_in(apothiki, KODIKOS, true);
+    await grapse_rytheseis(apothiki, { ...proedapes_rytheseis(), paroxosLlm: 'gemini', onomaMontelou: 'gemini-2.5-flash' });
     const periballon = ftiaxe_periballon_test({ apothiki });
     const result = me_tutor(KODIKOS, periballon);
     await stathero(result);
     const button = result.getByTestId('tutor-apomilosi');
-    expect(button.getAttribute('disabled')).not.toBeNull();
+    // πριν το κείμενο το κουμπί είναι απενεργοποιημένο· με κείμενο και συγκατάθεση ανοίγει
+    expect(button.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(result.getByLabelText('Ερώτηση για τον tutor'), { target: { value: 'Τι λέει η πηγή;' } });
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false), { timeout: 3000 });
+  });
+
+  it('με τοπικό πάροχο το κουμπί αποστολής ανοίγει με κείμενο χωρίς συγκατάθεση Gemini', async () => {
+    const apothiki = new MnimiApothiki();
+    await grapse_yplika(apothiki);
+    await grapse_rytheseis(apothiki, { ...proedapes_rytheseis(), paroxosLlm: 'ollama', onomaMontelou: 'llama3.2' });
+    const periballon = ftiaxe_periballon_test({ apothiki });
+    const result = me_tutor(KODIKOS, periballon);
+    await stathero(result);
+    const button = result.getByTestId('tutor-apomilosi');
+    expect(button.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(result.getByLabelText('Ερώτηση για τον tutor'), { target: { value: 'Τι λέει η πηγή;' } });
+    // ο τοπικός πάροχος δεν χρειάζεται συγκατάθεση Gemini· το ίδιο κείμενο ανοίγει το κουμπί
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false), { timeout: 3000 });
   });
 });
 

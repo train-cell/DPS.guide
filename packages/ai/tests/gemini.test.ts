@@ -205,13 +205,10 @@ describe('gemini_sxima', () => {
     expect(tmimata).toMatchObject({ type: 'ARRAY' });
   });
 
-  it('κάνει upper-case και τα nullable unions', () => {
+  it('κάνει upper-case τα nullable με `nullable: true` (OpenAPI) και αφαιρεί additionalProperties', () => {
     const sisma = gemini_sxima(z.object({ lepta: z.number().nullable() }));
-    const properties = sisma['properties'];
-    if (typeof properties !== 'object' || properties === null) {
-      throw new Error('λείπουν τα properties');
-    }
-    expect((properties as Record<string, unknown>)['lepta']).toMatchObject({ type: ['NUMBER', 'NULL'] });
+    expect(sisma['properties']).toEqual({ lepta: { type: 'NUMBER', nullable: true } });
+    expect(Object.keys(sisma)).not.toContain('additionalProperties');
   });
 
   it('αφαιρεί το $schema που δεν υποστηρίζει το Gemini', () => {

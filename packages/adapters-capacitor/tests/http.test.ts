@@ -182,6 +182,22 @@ describe('CapacitorHttpPyli', () => {
     expect(h.kliseis[1]?.kefalides['Cookie']).toContain('theme=dark');
   });
 
+  it('τα Set-Cookie ξένου τελικού origin δεν επιστρέφονται ως cookies του αρχικού', async () => {
+    stise_apantiseis([
+      {
+        katastasi: 302,
+        kefalides: { location: 'https://allo.example/dyo', 'set-cookie': 'diko=1; Path=/' },
+      },
+      { katastasi: 200, kefalides: { 'Set-Cookie': 'PHPSESSID=kseno; Path=/' }, dedomena: 'ok' },
+    ]);
+    const pyli = new CapacitorHttpPyli();
+    const apotelesma = await pyli.aitima(aitima());
+    expect(apotelesma.ok).toBe(true);
+    if (!apotelesma.ok) throw new Error('απέτυχε');
+    expect(apotelesma.timi.kefalides['set-cookie']).toBe('diko=1; Path=/');
+    expect(JSON.stringify(apotelesma.timi.kefalides)).not.toContain('kseno');
+  });
+
   it('redirect 302 χωρίς ακολούθηση: επιστρέφει την 30x ίδια', async () => {
     stise_apantiseis([
       { katastasi: 302, kefalides: { location: 'https://thales.cs.unipi.gr/main/portfolio.php' } },
@@ -388,7 +404,7 @@ describe('CapacitorHttpPyli', () => {
     zakari.val(dimiourgise_cookie({ onoma: 'jar', timi: 'j', host: 'thales.cs.unipi.gr' }));
     const pyli = new CapacitorHttpPyli(zakari);
     await pyli.aitima(aitima({ kefalides: { Cookie: 'jar=j' } }));
-    expect(h.kliseis[0]?.kefalides['Cookie']).toBe('jar=j; jar=j');
+    expect(h.kliseis[0]?.kefalides['Cookie']).toBe('jar=j');
   });
 
   it('url απάντησης κενή → teliko_url η τρέχουσα (L226)', async () => {

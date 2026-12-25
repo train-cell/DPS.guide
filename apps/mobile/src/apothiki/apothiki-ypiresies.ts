@@ -93,7 +93,19 @@ export async function grapse_rytheseis(apothiki: ApothikiPyli, rytheseis: Rythes
  * Συγχωνεύει επιμέρους πεδία στις αποθηκευμένες ρυθμίσεις χωρίς να χάνει ανεξάρτητες αλλαγές
  * άλλων οθονών (D11). Αποτυγχάνει κλειστά αν το υπάρχον αρχείο είναι κατεστραμμένο.
  */
-export async function enimerose_rytheseis(
+export function enimerose_rytheseis(
+  apothiki: ApothikiPyli,
+  patch: Partial<Rytheseis>,
+): Promise<Apotelesma<Rytheseis>> {
+  // Σειριακά ανά vault: δύο ταυτόχρονες αλλαγές (π.χ. θέμα + ειδοποιήσεις) δεν σβήνουν η μία την άλλη.
+  const seira = (OURES_RYTHMISEON.get(apothiki) ?? Promise.resolve()).then(() => syghonefse_rytheseis(apothiki, patch));
+  OURES_RYTHMISEON.set(apothiki, seira.catch(() => undefined));
+  return seira;
+}
+
+const OURES_RYTHMISEON = new WeakMap<ApothikiPyli, Promise<unknown>>();
+
+async function syghonefse_rytheseis(
   apothiki: ApothikiPyli,
   patch: Partial<Rytheseis>,
 ): Promise<Apotelesma<Rytheseis>> {

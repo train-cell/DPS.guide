@@ -57,6 +57,12 @@ export interface ParametroiSyndesisEclass {
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const MAX_DOWNLOAD_BYTES = MEGISTO_MEGETHOS_ARXEIOU_MB * 1024 * 1024;
 
+function einai_selida_html(kefalides: Record<string, string>): boolean {
+  return Object.entries(kefalides).some(
+    ([kleidi, timi]) => kleidi.toLowerCase() === 'content-type' && /^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(timi),
+  );
+}
+
 /** Κατεβάζει ένα αρχείο από το LMS, με αυστηρό έλεγχο origin/basePath και προαιρετικό σήμα ακύρωσης. */
 export function ftiaxe_katevasma(
   input: ParametroiSyndesisEclass,
@@ -102,6 +108,13 @@ export function ftiaxe_katevasma(
       const bytes = response.timi.dyadiko;
       if (response.timi.katastasi < 200 || response.timi.katastasi >= 300 || bytes === undefined) {
         return apotyxia('DIKTYO', 'Το LMS δεν επέστρεψε το αρχείο.');
+      }
+      if (einai_selida_html(response.timi.kefalides) && !/\.html?$/i.test(destination)) {
+        // Λήξη συνεδρίας: το LMS δίνει 200 με τη σελίδα login. Αν γραφόταν, θα έσβηνε το καλό τοπικό αρχείο.
+        return apotyxia(
+          'AUTH_APOTYXIA',
+          'Το LMS επέστρεψε σελίδα HTML (πιθανή λήξη συνεδρίας) αντί για το ζητούμενο αρχείο.',
+        );
       }
       if (bytes.byteLength > MAX_DOWNLOAD_BYTES) {
         return apotyxia('MI_EGKYRO_SXIMA', 'Το ληφθέν αρχείο ξεπερνά το όριο των 100 MB.');
@@ -259,10 +272,6 @@ export async function syndesi_kai_anaktisi_mathimaton(
   if (!auth.ok) return auth;
   const discovery = await anakalypsi(pipeline);
   if (!discovery.ok) return discovery;
-  if (discovery.timi.length === 0) {
-    await epanafereMathimataSeApotyxia();
-    return apotyxia('DEN_VRETHIKE', 'Δεν βρέθηκαν εγγεγραμμένα μαθήματα στο LMS.');
-  }
 
   const targetFilter =
     input.epilegmenoi_kodikoi && input.epilegmenoi_kodikoi.length > 0
@@ -325,8 +334,9 @@ export async function syndesi_kai_anaktisi_mathimaton(
       if (paraleifthentesFakeloiTrexontos > 0) {
         partialParts.push(`${paraleifthentesFakeloiTrexontos} φάκελοι παραλείφθηκαν`);
       }
-      if ((extracted.timi.apotyxhmena ?? 0) > 0) {
-        partialParts.push(`${extracted.timi.apotyxhmena} αρχεία δεν εξήχθησαν`);
+      const adiavasta = extracted.timi.apotyxhmena ?? 0;
+      if (adiavasta > 0) {
+        partialParts.push(adiavasta === 1 ? '1 αρχείο δεν διαβάστηκε' : `${adiavasta} αρχεία δεν διαβάστηκαν`);
       }
       if (partialParts.length > 0) {
         merika.set(course.kodikos, partialParts.join(', '));

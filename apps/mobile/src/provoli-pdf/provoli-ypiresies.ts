@@ -1,5 +1,6 @@
 import type { ApothikiPyli, Apotelesma, Arxeio, Selida } from '@dps/core';
 import { apotyxia, ok } from '@dps/core';
+import { arxeio_manifest_periexomenou } from '@dps/pipeline';
 import { diadromi_sto_profil } from '../ypiresies/profil.js';
 import { PROTI_SELIDA } from './parapompi.js';
 
@@ -27,6 +28,42 @@ export async function fortose_eurethrio(
   } catch {
     return apotyxia('MI_EGKYRO_SXIMA', 'Το ευρετήριο αρχείων δεν είναι έγκυρο JSON.');
   }
+}
+
+/** Γιατί ένα συγχρονισμένο αρχείο δεν μπήκε στην ανάλυση. */
+export interface SimeiosiArxeiou {
+  readonly katastasi: 'apotyxia' | 'paraleifthike';
+  readonly aitia: string;
+}
+
+/**
+ * Σημειώσεις ανά `arxeio_id` για όσα αρχεία δεν έδωσαν κείμενο, από το manifest της εξαγωγής.
+ * Παλιά vaults χωρίς manifest (ή χαλασμένο manifest) δεν έχουν σημειώσεις· η λίστα αρχείων μένει ως έχει.
+ */
+export async function fortose_simeioseis_arxeion(
+  apothiki: ApothikiPyli,
+  kodikos_mathimatos: string,
+  profilId?: string,
+): Promise<ReadonlyMap<string, SimeiosiArxeiou>> {
+  const simeioseis = new Map<string, SimeiosiArxeiou>();
+  const diavase = await apothiki.diavase_keimeno(
+    diadromi_sto_profil(arxeio_manifest_periexomenou(kodikos_mathimatos), profilId),
+  );
+  if (!diavase.ok) return simeioseis;
+  try {
+    const manifest = JSON.parse(diavase.timi) as { arxeia?: Record<string, Partial<SimeiosiArxeiou> | null> } | null;
+    for (const [id, eggrafi] of Object.entries(manifest?.arxeia ?? {})) {
+      if (eggrafi?.katastasi === 'apotyxia' || eggrafi?.katastasi === 'paraleifthike') {
+        simeioseis.set(id, {
+          katastasi: eggrafi.katastasi,
+          aitia: typeof eggrafi.aitia === 'string' ? eggrafi.aitia : '',
+        });
+      }
+    }
+  } catch {
+    return new Map();
+  }
+  return simeioseis;
 }
 
 /** Ψάχνει στο ευρετήριο τη διαδρομή ενός αρχείου· άγνωστο id δίνει DEN_VRETHIKE, όχι κενή οθόνη. */

@@ -39,11 +39,8 @@ export function GapRadar({ enotites, mastery }: GapRadarProps) {
 
   const telikoMastery =
     mastery ??
-    ypologise_katastasi_mastery(
-      [...enotites],
-      apothiki.proodhos.checkins ? [...apothiki.proodhos.checkins] : [],
-      apothiki.proodhos
-    );
+    // Τα check-ins περιέχονται ήδη στο `proodhos`· δεύτερη φορά ως όρισμα θα μετρούσαν διπλά.
+    ypologise_katastasi_mastery([...enotites], [], apothiki.proodhos);
 
   const kentroX = 150;
   const kentroY = 150;

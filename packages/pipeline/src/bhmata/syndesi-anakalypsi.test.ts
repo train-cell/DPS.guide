@@ -202,6 +202,57 @@ describe('anakalypsi', () => {
     expect(apotelesma.sfalma.kodikos).toBe('DIKTYO');
   });
 
+  it('κενή λίστα από το LMS δεν σβήνει τα μαθήματα και τις επιλογές του χρήστη', async () => {
+    const apothiki = new MnimiApothiki();
+    const palio = JSON.stringify([ftiaxe_mathima({ epilegmeno: true })]);
+    await apothiki.grapse_keimeno(ARXEIO_MATHIMATON, palio);
+    const eclass = new FakeEclassPyli();
+    eclass.mathimata = [];
+
+    const apotelesma = await anakalypsi(ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata()));
+
+    expect(apotelesma).toMatchObject({ ok: false, sfalma: { kodikos: 'DEN_VRETHIKE' } });
+    expect(await apothiki.diavase_keimeno(ARXEIO_MATHIMATON)).toEqual({ ok: true, timi: palio });
+  });
+
+  it('εγγραφή που κόβεται στη μέση επαναφέρει το προηγούμενο mathimata.json', async () => {
+    const apothiki = new MnimiApothiki();
+    const palio = JSON.stringify([ftiaxe_mathima({ epilegmeno: true })]);
+    await apothiki.grapse_keimeno(ARXEIO_MATHIMATON, palio);
+    const pragmatiki = apothiki.grapse_keimeno.bind(apothiki);
+    let egrafes = 0;
+    apothiki.grapse_keimeno = async (diadromi, periexomeno) => {
+      egrafes += 1;
+      if (egrafes > 1) return pragmatiki(diadromi, periexomeno);
+      await pragmatiki(diadromi, periexomeno.slice(0, 10)); // μισό αρχείο στον δίσκο
+      return apotyxia('AGNOSTO', 'Γέμισε ο δίσκος');
+    };
+    const eclass = new FakeEclassPyli();
+    eclass.mathimata = [ftiaxe_mathima(), ftiaxe_mathima({ kodikos: 'M2', titlos: 'Αλγόριθμοι' })];
+
+    const apotelesma = await anakalypsi(ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata()));
+
+    expect(apotelesma).toMatchObject({ ok: false, sfalma: { minima: 'Γέμισε ο δίσκος' } });
+    expect(await apothiki.diavase_keimeno(ARXEIO_MATHIMATON)).toEqual({ ok: true, timi: palio });
+  });
+
+  it('στιγμιαία αποτυχία ανάγνωσης δεν ξαναγράφει τη λίστα χωρίς τις επιλογές του χρήστη', async () => {
+    const apothiki = new MnimiApothiki();
+    const palio = JSON.stringify([ftiaxe_mathima({ epilegmeno: true })]);
+    await apothiki.grapse_keimeno(ARXEIO_MATHIMATON, palio);
+    const pragmatiki = apothiki.diavase_keimeno.bind(apothiki);
+    let anagnoseis = 0;
+    apothiki.diavase_keimeno = async (diadromi) =>
+      ++anagnoseis === 1 ? apotyxia('DIKTYO', 'Στιγμιαίο σφάλμα') : pragmatiki(diadromi);
+    const eclass = new FakeEclassPyli();
+    eclass.mathimata = [ftiaxe_mathima({ epilegmeno: false })];
+
+    const apotelesma = await anakalypsi(ftiaxe_eisodos(eclass, apothiki, new KatagrafiDiamnemata()));
+
+    expect(apotelesma).toMatchObject({ ok: false, sfalma: { kodikos: 'DIKTYO' } });
+    expect(await pragmatiki(ARXEIO_MATHIMATON)).toEqual({ ok: true, timi: palio });
+  });
+
   it('αποτυχία εγγραφής → σφάλμα, όχι ημιτελές αποτέλεσμα', async () => {
     const apothiki = new MnimiApothiki();
     apothiki.grapse_keimeno = async () => apotyxia('DIKTYO', 'Δεν γίνεται εγγραφή');

@@ -116,11 +116,13 @@ export default function Proedri({ periballon }: ProedriProps) {
         const syntomi = katharise_tonous(pan.syntomiOnomasia);
         const perigrafi = katharise_tonous(pan.perigrafi);
         const id = katharise_tonous(pan.id);
+        const poli = katharise_tonous(pan.poli ?? '');
         return (
           onoma.includes(lexi) ||
           syntomi.includes(lexi) ||
           perigrafi.includes(lexi) ||
-          id.includes(lexi)
+          id.includes(lexi) ||
+          poli.includes(lexi)
         );
       });
     }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Filesystem } from '@capacitor/filesystem';
+import { apothiki_contract } from '@dps/core/testing';
 import { CapacitorApothiki, apo_base64, dimiourgise_apothiki_pyli, se_base64 } from '../src/storage/apothiki.js';
 import { ensurePrivateDataDirectory } from '../src/storage/private-directory.js';
 
@@ -258,6 +259,25 @@ describe('CapacitorApothiki', () => {
     }
   });
 
+  it('αν αποτύχει ΚΑΙ το rollback, το αντίγραφο με τα παλιά δεδομένα ΔΕΝ σβήνεται', async () => {
+    const apothiki = new CapacitorApothiki('');
+    diabase('mathimata.json', 'παλιό');
+    const proigoumeni = vi.mocked(Filesystem.rename).getMockImplementation()!;
+    // 1η rename (αρχείο → .bak) κανονικά· κάθε επόμενη (νέο → τελικό, rollback) αποτυγχάνει.
+    vi.mocked(Filesystem.rename)
+      .mockImplementationOnce(proigoumeni)
+      .mockRejectedValueOnce(Object.assign(new Error('rename failed'), { code: 'OS-PLUG-FILE-0013' }))
+      .mockRejectedValueOnce(Object.assign(new Error('rename failed'), { code: 'OS-PLUG-FILE-0013' }));
+
+    const res = await apothiki.grapse_keimeno('mathimata.json', 'νέο');
+
+    expect(res.ok).toBe(false);
+    const ypoloipa = [...h.arxeia.entries()];
+    expect(ypoloipa).toHaveLength(1);
+    expect(ypoloipa[0]?.[0]).toMatch(/^mathimata\.json\.bak-/);
+    expect(ypoloipa[0]?.[1]).toBe('παλιό');
+  });
+
   it('διαγραφέας λείπειντος αρχείου → DEN_VRETHIKE', async () => {
     const apothiki = new CapacitorApothiki('');
     const apotelesma = await apothiki.diagrafi('den-yparxei.json');
@@ -299,6 +319,22 @@ describe('CapacitorApothiki', () => {
     if (apotelesma.ok) {
       expect(apotelesma.timi).toEqual(['PLI101/b.json', 'PLI101/upokatalogos/c.json']);
     }
+  });
+
+  it('τηρεί το κοινό συμβόλαιο ApothikiPyli με την πραγματική ρίζα της εφαρμογής', async () => {
+    await apothiki_contract(new CapacitorApothiki('DPS.guide'));
+    // Τα bytes ζουν κάτω από τη ρίζα, αλλά ο καλών βλέπει μόνο σχετικές διαδρομές.
+    expect([...h.arxeia.keys()]).toEqual(['DPS.guide/PLI101/vivlia/enotita1/themata.txt']);
+  });
+
+  it('lista με ρίζα: το αποτέλεσμα ξαναδιαβάζεται αυτούσιο, χωρίς διπλό πρόθεμα', async () => {
+    const apothiki = new CapacitorApothiki('DPS.guide');
+    await apothiki.grapse_keimeno('M1/themata/a.json', 'θέμα');
+
+    const lista = await apothiki.lista('M1/themata');
+
+    expect(lista).toEqual({ ok: true, timi: ['M1/themata/a.json'] });
+    expect(await apothiki.diavase_keimeno('M1/themata/a.json')).toEqual({ ok: true, timi: 'θέμα' });
   });
 
   it('riza προθέματος: η διαδρομή του plugin περιέχει τη ρίζα', async () => {

@@ -3,9 +3,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { IonButton, IonProgressBar } from '@ionic/react';
 import type { Enotita, KatastasiMathisis, KoutiLeitner, PaketoKartonPayload } from '@dps/core';
 import { topiki_imerominia_iso } from '@dps/core';
-import { Karta, OloniKatastasis, Pilegma, ProskelesioOmonimas } from '../../koinima/index.js';
+import { Karta, OloniKatastasis, ProskelesioOmonimas } from '../../koinima/index.js';
 import { fortosi, type Katastasi } from '../../kathstasi/index.js';
 import {
+  diavase_proodho_me_katastasi,
   fortose_proodho,
   grapse_proodho,
   katagrapse_checkin,
@@ -21,13 +22,16 @@ import { useCourseAiPrivacy } from '../../ypiresies/ai-generation-approval.js';
 import { generateCourseGuide } from '../../ypiresies/pipeline-analisis.js';
 import { PROEPILOGI_GEMINI_MONTELO } from '../../ypiresies/ai-models.js';
 import { entopise_paroxo_montelou } from '../../ypiresies/ai-providers.js';
-import { diadromi_sto_profil } from '../../ypiresies/profil.js';
 import type { ApotelesmaExetasis, AutoelegchosErwtisi as AutoelegchosExetasis } from '../../ypiresies/exetasi-simulator.js';
 import { DEFAULT_OLLAMA_ENDPOINT, GEMINI_ENDPOINT } from '../../vault/runtime.js';
 import { katagrapse_tilemetria, me_tilemetria } from '../../tilemetria/tilemetria.js';
 import { DokimastikiExetasi } from './dokimastiki-exetasi.js';
 import { Mnemonika } from './mnemonika.js';
 import { AntallagiDeck } from './antallagi-deck.js';
+import { ApothikevmenaDecks, diadromi_deck } from './apothikevmena-decks.js';
+import { AutoelegchosErwtisi } from './autoelegchos-erwtisi.js';
+
+export { AutoelegchosErwtisi, lezanta_leitner_koutioy, type AutoelegchosErwtisiProps } from './autoelegchos-erwtisi.js';
 
 /** Μία παραπομπή τμήματος οδηγού: tap ανοίγει το PDF στη σωστή σελίδα, αλλιώς μένει απλό κείμενο. */
 export function ParapompiTmimatos({ parapompi }: { readonly parapompi: string }) {
@@ -141,15 +145,6 @@ export function ProodosDimiourgiasOdigou({
   );
 }
 
-/** Επιστρέφει τη λεζάντα για το κουτί Leitner (1 έως 5). */
-export function lezanta_leitner_koutioy(kouti?: number): string {
-  if (kouti === 5) return 'Κουτί 5: Κατοχυρωμένη';
-  if (kouti === 4) return 'Κουτί 4';
-  if (kouti === 3) return 'Κουτί 3';
-  if (kouti === 2) return 'Κουτί 2';
-  return 'Κουτί 1';
-}
-
 /** Δεδομένα μίας ερώτησης αυτοελέγχου. */
 export interface ErwtisiAutoelegchouDedomena {
   readonly erwtisi: string;
@@ -178,90 +173,6 @@ export function analise_erwtisi_autoelegchou(
   apantisi = apantisi.replace(/^[«"']\s*/, '').replace(/\s*[»"']$/, '').trim();
   const ennoia = erwtisi || `${enotitaId}-erwtisi-${index + 1}`;
   return { erwtisi, apantisi, ennoia };
-}
-
-export interface AutoelegchosErwtisiProps {
-  readonly erwtisi: string;
-  readonly apantisi: string;
-  readonly ennoia: string;
-  readonly arithmos: number;
-  readonly kouti?: number;
-  readonly onApantisi?: (sosto: boolean) => Promise<void> | void;
-  readonly arxikaAnoixto?: boolean;
-}
-
-export function AutoelegchosErwtisi({
-  erwtisi,
-  apantisi,
-  arithmos,
-  kouti = 1,
-  onApantisi,
-  arxikaAnoixto = false,
-}: AutoelegchosErwtisiProps) {
-  const [anoixto, setAnoixto] = useState(arxikaAnoixto);
-  const [ypovoli, setYpovoli] = useState(false);
-
-  const xeirismosApantisis = async (sosto: boolean) => {
-    setYpovoli(true);
-    try {
-      if (onApantisi) {
-        await onApantisi(sosto);
-      }
-    } finally {
-      setYpovoli(false);
-    }
-  };
-
-  return (
-    <div className="odigos-autoelegchos-kouti">
-      <div className="odigos-autoelegchos-kefali">
-        <p className="odigos-autoelegchos-erwtisi">
-          <strong>Ερώτηση {arithmos}:</strong> {erwtisi}
-        </p>
-        <Pilegma keimeno={lezanta_leitner_koutioy(kouti)} entono={kouti === 5} />
-      </div>
-      <button
-        type="button"
-        className="pilegma odigos-autoelegchos-toggle"
-        onClick={() => {
-          setAnoixto((palio) => !palio);
-        }}
-      >
-        {anoixto ? 'Απόκρυψη' : 'Εμφάνιση απάντησης'}
-      </button>
-      {anoixto && (
-        <div className="odigos-autoelegchos-apantisi">
-          <p>
-            <strong>Απάντηση:</strong> {apantisi}
-          </p>
-        </div>
-      )}
-      <div className="odigos-autoelegchos-draseis">
-        <button
-          type="button"
-          className="pilegma pilegma-entono odigos-autoelegchos-koumpi"
-          data-testid="autoelegchos-apantisi-koumpi"
-          disabled={ypovoli}
-          onClick={() => {
-            void xeirismosApantisis(true);
-          }}
-        >
-          Το ήξερα
-        </button>
-        <button
-          type="button"
-          className="pilegma odigos-autoelegchos-koumpi"
-          data-testid="autoelegchos-apantisi-koumpi"
-          disabled={ypovoli}
-          onClick={() => {
-            void xeirismosApantisis(false);
-          }}
-        >
-          Χρειάζομαι επανάληψη
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export interface AutoelegchosAkordeonProps {
@@ -408,6 +319,7 @@ export default function OdigosMeletis() {
     return () => {
       abortRef.current?.abort();
       abortRef.current = null;
+      setDimiourgeitai(false); // η ακυρωμένη παραγωγή δεν κλειδώνει τη νέα ενότητα
     };
   }, [kodikosMathimatos, enotitaId, profilId]);
   const privacy = useCourseAiPrivacy(periballon.apothiki, kodikosMathimatos, kodikosMathimatos, profilId);
@@ -567,7 +479,9 @@ export default function OdigosMeletis() {
           );
           if (!res.ok) throw new Error(res.sfalma.minima);
         }
-        const trexousa = await fortose_proodho(periballon.apothiki, kodikosMathimatos, profilId || undefined);
+        const anagnosi = await diavase_proodho_me_katastasi(periballon.apothiki, kodikosMathimatos, profilId || undefined);
+        if (!anagnosi.ok) throw new Error(anagnosi.sfalma.minima);
+        const trexousa = anagnosi.timi;
         const istoriko = [
           ...(trexousa.apotelesmataExetaseon ?? []),
           {
@@ -605,20 +519,18 @@ export default function OdigosMeletis() {
     [kodikosMathimatos, enotitaId, periballon.apothiki, periballon.rologi, profilId, apothiki],
   );
 
+  const [ekdosiDecks, setEkdosiDecks] = useState(0);
   const xeirismosEisagwgisDeck = useCallback(
     async (paketo: PaketoKartonPayload) => {
       if (!kodikosMathimatos) return;
-      const safeDeckId = paketo.id.replace(/[^a-zA-Z0-9._-]/g, '_') || 'imported';
-      const path = diadromi_sto_profil(
-        `${kodikosMathimatos}/.spoudes/decks/${safeDeckId}.json`,
-        profilId || undefined,
-      );
+      const path = diadromi_deck(kodikosMathimatos, paketo.id, profilId || undefined);
       const saved = await periballon.apothiki.grapse_keimeno(path, JSON.stringify(paketo, null, 2));
       if (!saved.ok) {
         setMinimaErgaleiou(`Αποτυχία αποθήκευσης πακέτου καρτών: ${saved.sfalma.minima}`);
         return;
       }
       setMinimaErgaleiou(`Το πακέτο «${paketo.titlos}» (${paketo.kartes.length} κάρτες) αποθηκεύτηκε στο vault.`);
+      setEkdosiDecks((palia) => palia + 1);
     },
     [kodikosMathimatos, periballon.apothiki, profilId],
   );
@@ -715,6 +627,13 @@ export default function OdigosMeletis() {
         <AntallagiDeck
           {...(realPaketoDeck ? { trexwnPaketo: realPaketoDeck } : {})}
           onEisagwgiEpityxis={(paketo) => { void xeirismosEisagwgisDeck(paketo); }}
+        />
+      )}
+      {energoErgaleio === 'antallagi' && kodikosMathimatos && (
+        <ApothikevmenaDecks
+          kodikosMathimatos={kodikosMathimatos}
+          profilId={profilId || undefined}
+          ekdosi={ekdosiDecks}
         />
       )}
       {katastasi.katastasi === 'adeio' ? (

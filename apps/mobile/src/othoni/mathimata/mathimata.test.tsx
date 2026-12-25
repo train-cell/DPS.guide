@@ -6,13 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactElement } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ok } from '@dps/core';
 import type { Arxeio, Mathima } from '@dps/core';
 import { etimo } from '../../kathstasi/katastasi.js';
+import { ApothikiSunexo, proedapes_proodhou, proedapes_rytheseis } from '../../apothiki/index.js';
 import Mathimata, {
   KartaMathimatos,
   DentroArxeionMathimatos,
+  MINIMA_KENOY_LISTAS,
   ProodosSygxronismou,
   STADIA_SYGXRONISMOU,
   morfopoiise_megethos_arxeiou,
@@ -31,6 +33,13 @@ function apoidefsi(stoixeio: ReactElement): string {
 /** Αντιγράφει τη διαφύγαση HTML που κάνει το renderToStaticMarkup στο κείμενο. */
 function xekseki(keimeno: string): string {
   return keimeno.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Τα data-testid των καρτελών μαθημάτων που εμφανίζονται τώρα, με τη σειρά εμφάνισης. */
+function kartelesIds(): string[] {
+  return screen
+    .queryAllByTestId(/^mathima-kartela-/)
+    .map((stoixeio) => stoixeio.getAttribute('data-testid') ?? '');
 }
 
 describe('mathimata — οθόνη λίστας μαθημάτων', () => {
@@ -163,6 +172,7 @@ describe('mathimata — οθόνη λίστας μαθημάτων', () => {
 const mocks = vi.hoisted(() => ({
   fortose_mathimata_apo_apothiki: vi.fn(),
   fortose_eurethrio: vi.fn(),
+  fortose_simeioseis_arxeion: vi.fn(),
   me_tilemetria: vi.fn(),
   epanasygxronise_mathimata_apo_apothiki: vi.fn(),
 }));
@@ -173,6 +183,7 @@ vi.mock('../../ypiresies/index.js', () => ({
 
 vi.mock('../../provoli-pdf/provoli-ypiresies.js', () => ({
   fortose_eurethrio: mocks.fortose_eurethrio,
+  fortose_simeioseis_arxeion: mocks.fortose_simeioseis_arxeion,
 }));
 
 vi.mock('../../tilemetria/tilemetria.js', () => ({
@@ -189,7 +200,9 @@ async function apotelesma_ergazias(apotelesma: () => unknown) {
   mocks.fortose_mathimata_apo_apothiki.mockResolvedValue(apotelesma());
   render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
   await waitFor(
-    () => expect(screen.getByTestId('mathimata-lista')),
+    () => {
+      expect(screen.getByTestId('mathimata-lista')).toBeTruthy();
+    },
     { timeout: 3000 }
   );
 }
@@ -215,6 +228,7 @@ describe('mathimata — δυναμική απόδοση με render', () => {
   beforeEach(() => {
     mocks.fortose_mathimata_apo_apothiki.mockResolvedValue(etimo(pseudos_mathimata()));
     mocks.fortose_eurethrio.mockResolvedValue({ ok: true, timi: [] });
+    mocks.fortose_simeioseis_arxeion.mockResolvedValue(new Map());
     mocks.epanasygxronise_mathimata_apo_apothiki.mockResolvedValue(ok(pseudos_mathimata()));
     mocks.me_tilemetria.mockRejectedValue(new Error('Δεν υπάρχει πλαστική μέθοδος'));
   });
@@ -226,16 +240,18 @@ describe('mathimata — δυναμική απόδοση με render', () => {
 
   it('αποδίδει την κατάσταση φόρτωσης πριν πέσει το αποτέλεσμα', () => {
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
-    expect(screen.getByTestId('mathimata-ekran'));
-    expect(screen.getByTestId('katastasi-fortosi'));
+    expect(screen.getByTestId('mathimata-ekran')).toBeTruthy();
+    expect(screen.getByTestId('katastasi-fortosi')).toBeTruthy();
+    expect(screen.queryByTestId('mathimata-lista')).toBeNull();
   });
 
   it('αποδίδει τη λίστα με τα μαθήματα όταν η κατάσταση είναι έτοιμη', async () => {
     await apotelesma_ergazias(() => etimo(pseudos_mathimata()));
     for (const mathima of pseudos_mathimata()) {
-      expect(screen.getByTestId(`mathima-kartela-${mathima.kodikos}`));
-      expect(screen.getByText(mathima.titlos));
+      const kartela = screen.getByTestId(`mathima-kartela-${mathima.kodikos}`);
+      expect(within(kartela).getByText(mathima.titlos)).toBeTruthy();
     }
+    expect(kartelesIds()).toEqual(pseudos_mathimata().map((m) => `mathima-kartela-${m.kodikos}`));
     const links = screen.getAllByTestId('mathimata-karta');
     expect(links.length).toBe(4);
     expect(links[0]!.getAttribute('href')).toBe('/xartis');
@@ -245,10 +261,13 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     mocks.fortose_mathimata_apo_apothiki.mockResolvedValue(etimo<readonly Mathima[]>([]));
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
     await waitFor(
-      () => expect(screen.getByTestId('mathimata-keno-perioxi')),
+      () => {
+        expect(screen.getByTestId('mathimata-keno-perioxi')).toBeTruthy();
+      },
       { timeout: 3000 }
     );
-    expect(screen.getByText('Δεν υπάρχουν μαθήματα'));
+    expect(screen.getByText('Δεν υπάρχουν μαθήματα')).toBeTruthy();
+    expect(screen.getByText(MINIMA_KENOY_LISTAS)).toBeTruthy();
     const cta = screen.getByTestId('mathimata-keno-cta');
     expect(cta.getAttribute('href')).toBe('/proedri');
   });
@@ -257,21 +276,32 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     await apotelesma_ergazias(() => etimo(pseudos_mathimata()));
     const input = screen.getByPlaceholderText('🔍 Αναζήτηση μαθήματος (π.χ. ΠΛΗ, Αλγόριθμοι)...');
     fireEvent.change(input, { target: { value: 'δομές' } });
-    expect(screen.getByTestId('mathima-kartela-ΠΛΗ101'));
-    expect(screen.queryByTestId('mathima-kartela-ΠΛΗ201')).toBeNull();
+    expect(kartelesIds()).toEqual(['mathima-kartela-ΠΛΗ101']);
+    fireEvent.change(input, { target: { value: 'ΠΛΗ302' } });
+    expect(kartelesIds()).toEqual(['mathima-kartela-ΠΛΗ302']);
+    fireEvent.change(input, { target: { value: 'Ιωάννης Δημητρίου' } });
+    expect(kartelesIds()).toEqual(['mathima-kartela-ΠΛΗ302']);
     fireEvent.change(input, { target: { value: '' } });
-    expect(screen.getByTestId('mathima-kartela-ΠΛΗ201'));
+    expect(kartelesIds()).toHaveLength(4);
+    expect(screen.getByTestId('mathima-kartela-ΠΛΗ201')).toBeTruthy();
   });
 
   it('οι κάψουλες φιλτραρίσματος αλλάζουν την προβολή των μαθημάτων', async () => {
     await apotelesma_ergazias(() => etimo(pseudos_mathimata()));
     fireEvent.click(screen.getByText('Συγχρονισμένα'));
-    expect(screen.getByTestId('mathima-kartela-ΠΛΗ201'));
+    expect(screen.getByText('Συγχρονισμένα').className).toContain('energi');
+    expect(kartelesIds()).toEqual([
+      'mathima-kartela-ΠΛΗ201',
+      'mathima-kartela-ΠΛΗ101',
+      'mathima-kartela-ΠΛΗ204',
+    ]);
     fireEvent.click(screen.getByText('Εκκρεμή'));
+    expect(screen.getByText('Εκκρεμή').className).toContain('energi');
     expect(screen.queryByTestId('mathima-kartela-ΠΛΗ201')).toBeNull();
-    expect(screen.getByTestId('mathima-kartela-ΠΛΗ302'));
+    expect(kartelesIds()).toEqual(['mathima-kartela-ΠΛΗ302']);
     fireEvent.click(screen.getByText(/Όλα/));
-    expect(screen.getByTestId('mathima-kartela-ΠΛΗ201'));
+    expect(kartelesIds()).toHaveLength(4);
+    expect(screen.getByTestId('mathima-kartela-ΠΛΗ201')).toBeTruthy();
   });
 
   it('δεν βρέθηκαν μαθήματα όταν η αναζήτηση δεν ταιριάζει', async () => {
@@ -279,8 +309,9 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     fireEvent.change(screen.getByPlaceholderText('🔍 Αναζήτηση μαθήματος (π.χ. ΠΛΗ, Αλγόριθμοι)...'), {
       target: { value: 'ακατανόητος όρος' },
     });
-    expect(screen.getByText('Δεν βρέθηκαν μαθήματα'));
-    expect(screen.getByText('Δεν υπάρχει μάθημα που να ταιριάζει με την αναζήτηση.'));
+    expect(screen.getByText('Δεν βρέθηκαν μαθήματα')).toBeTruthy();
+    expect(screen.getByText('Δεν υπάρχει μάθημα που να ταιριάζει με την αναζήτηση.')).toBeTruthy();
+    expect(kartelesIds()).toHaveLength(0);
   });
 
   it('η κάρτα δείχνει Εκκρεμεί όταν δεν είναι συγχρονισμένο', async () => {
@@ -298,16 +329,30 @@ describe('mathimata — δυναμική απόδοση με render', () => {
   });
 
   it('η κάρτα καλεί το allaxe_kodiko_mathimatos στο click', async () => {
-    mocks.fortose_mathimata_apo_apothiki.mockResolvedValue(etimo(pseudos_mathimata()));
+    const allaxe_kodiko_mathimatos = vi.fn();
     render(
       me_periballon_test(
         <MemoryRouter>
-          <KartaMathimatos mathima={pseudos_mathimata()[0]!} />
+          <ApothikiSunexo.Provider
+            value={{
+              rytheseis: proedapes_rytheseis(),
+              proodhos: proedapes_proodhou(),
+              kodikosMathimatos: '',
+              allaxe_telia: async () => undefined,
+              allaxe_rytheseis: async () => undefined,
+              allaxe_kodiko_mathimatos,
+            }}
+          >
+            <KartaMathimatos mathima={pseudos_mathimata()[0]!} />
+          </ApothikiSunexo.Provider>
         </MemoryRouter>
       )
     );
     const link = screen.getByTestId('mathimata-karta');
+    expect(allaxe_kodiko_mathimatos).not.toHaveBeenCalled();
     fireEvent.click(link);
+    expect(allaxe_kodiko_mathimatos).toHaveBeenCalledTimes(1);
+    expect(allaxe_kodiko_mathimatos).toHaveBeenCalledWith('ΠΛΗ201');
     expect(link.getAttribute('href')).toBe('/xartis');
   });
 
@@ -321,11 +366,14 @@ describe('mathimata — δυναμική απόδοση με render', () => {
       )
     );
     await waitFor(
-      () => expect(screen.getByTestId('arxeio-pdf-link')),
+      () => {
+        expect(screen.getByTestId('arxeio-pdf-link')).toBeTruthy();
+      },
       { timeout: 3000 }
     );
-    expect(screen.getByText('📄 1.pdf'));
-    expect(screen.getByText('1.0 KB'));
+    expect(screen.getByText('📄 1.pdf')).toBeTruthy();
+    expect(screen.getByText('1.0 KB')).toBeTruthy();
+    expect(screen.getByTestId('arxeio-pdf-link').getAttribute('href')).toBe('/provoli/arx-1/1');
   });
 
   it('το DentroArxeionMathimatos δεν αποδίδει τίποτα όταν δεν υπάρχουν αρχεία', async () => {
@@ -337,10 +385,11 @@ describe('mathimata — δυναμική απόδοση με render', () => {
         </MemoryRouter>
       )
     );
-    await waitFor(
-      () => expect(screen.queryByTestId('mathima-dentro-arxeion-ΠΛΗ201')).toBeNull(),
-      { timeout: 3000 }
-    );
+    await new Promise<void>((resolve) => {
+      void setTimeout(resolve, 50);
+    });
+    expect(mocks.fortose_eurethrio).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('mathima-dentro-arxeion-ΠΛΗ201')).toBeNull();
   });
 
   it('ο συγχρονισμός προχωράει με πραγματικά γεγονότα προόδου (onProodos) χωρίς ψεύτικο interval και ολοκληρώνεται', async () => {
@@ -361,14 +410,13 @@ describe('mathimata — δυναμική απόδοση με render', () => {
       expect(screen.getByTestId('proodos-pososto').textContent).toContain('50%');
     }, { timeout: 2000 });
 
-    await waitFor(async () => {
-      expect(screen.getByText(/Ο συγχρονισμός ολοκληρώθηκε/));
+    await waitFor(() => {
+      expect(screen.getByText('Ο συγχρονισμός ολοκληρώθηκε για 4 μαθήματα.').getAttribute('role')).toBe('status');
     }, { timeout: 5000 });
-    expect(screen.getByText(/για 4 μαθήματα/));
-    // Η λίστα ανανεώθηκε από το `fortose_mathimata_apo_apothiki` μετά την επιτυχία
-    for (const mathima of pseudos_mathimata()) {
-      expect(screen.getByTestId(`mathima-kartela-${mathima.kodikos}`));
-    }
+    expect(screen.queryByTestId('mathimata-proodos-sygxronismou')).toBeNull();
+    // Η λίστα ανανεώθηκε από το `fortose_mathimata_apo_apothiki` μετά την επιτυχία (φόρτωση + ανανέωση)
+    expect(mocks.fortose_mathimata_apo_apothiki).toHaveBeenCalledTimes(2);
+    expect(kartelesIds()).toEqual(pseudos_mathimata().map((m) => `mathima-kartela-${m.kodikos}`));
   });
 
   it('ο συγχρονισμός δείχνει σφάλμα όταν η αποστολή αποτυγχάνει', async () => {
@@ -381,8 +429,8 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     });
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
     fireEvent.click(screen.getByText('Συγχρονισμός από LMS'));
-    await waitFor(async () => {
-      expect(screen.getByText(/Δεν υπάρχουν στοιχεία/));
+    await waitFor(() => {
+      expect(screen.getByText('Δεν υπάρχουν στοιχεία.').getAttribute('role')).toBe('alert');
     }, { timeout: 5000 });
     expect(screen.queryByTestId('mathimata-proodos-sygxronismou')).toBeNull();
   });
@@ -391,8 +439,8 @@ describe('mathimata — δυναμική απόδοση με render', () => {
     mocks.me_tilemetria.mockRejectedValue(new Error('Δίκτυο'));
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
     fireEvent.click(screen.getByText('Συγχρονισμός από LMS'));
-    await waitFor(async () => {
-      expect(screen.getByText('Ο συγχρονισμός απέτυχε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.'));
+    await waitFor(() => {
+      expect(screen.getByText('Ο συγχρονισμός απέτυχε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.').getAttribute('role')).toBe('alert');
     }, { timeout: 5000 });
   });
 
@@ -424,24 +472,27 @@ describe('mathimata — δυναμική απόδοση με render', () => {
   it('η οθόνη δείχνει κατάσταση σφάλματος όταν η αρχική φόρτωση αποτύχει', async () => {
     mocks.fortose_mathimata_apo_apothiki.mockRejectedValue(new Error('Δίκτυο'));
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
-    await waitFor(async () => {
-      expect(screen.getByTestId('katastasi-sfalma'));
+    await waitFor(() => {
+      expect(screen.getByTestId('katastasi-sfalma')).toBeTruthy();
     }, { timeout: 5000 });
-    expect(screen.getByText('Δεν ήταν δυνατή η φόρτωση των μαθημάτων από το eClass.'));
+    expect(screen.getByText('Δεν ήταν δυνατή η φόρτωση των μαθημάτων από το eClass.')).toBeTruthy();
+    expect(screen.queryByTestId('mathimata-lista')).toBeNull();
   });
 
   it('η επανάληψη φόρτωσης ανανεώνει τη λίστα', async () => {
     mocks.fortose_mathimata_apo_apothiki.mockRejectedValueOnce(new Error('Δίκτυο'));
     mocks.fortose_mathimata_apo_apothiki.mockResolvedValue(etimo(pseudos_mathimata()));
     render(me_periballon_test(<MemoryRouter><Mathimata /></MemoryRouter>));
-    await waitFor(async () => {
-      expect(screen.getByTestId('katastasi-sfalma'));
+    await waitFor(() => {
+      expect(screen.getByTestId('katastasi-sfalma')).toBeTruthy();
     }, { timeout: 5000 });
     fireEvent.click(screen.getByTestId('epanalipsi'));
-    await waitFor(async () => {
-      expect(screen.getByTestId('mathimata-lista'));
+    await waitFor(() => {
+      expect(screen.getByTestId('mathimata-lista')).toBeTruthy();
     }, { timeout: 5000 });
-    expect(screen.getByText('Προγραμματισμός'));
+    expect(screen.getByText('Προγραμματισμός')).toBeTruthy();
+    expect(screen.queryByTestId('katastasi-sfalma')).toBeNull();
+    expect(kartelesIds()).toEqual(pseudos_mathimata().map((m) => `mathima-kartela-${m.kodikos}`));
   });
 
   it('η λίστα δεν ανανεώνεται αν η οθόνη απομακρυνθεί πριν πέσει το αποτέλεσμα', async () => {
@@ -491,9 +542,11 @@ describe('mathimata — δυναμική απόδοση με render', () => {
         </MemoryRouter>
       )
     );
-    await waitFor(async () => {
-      expect(screen.queryByTestId('mathima-dentro-arxeion-ΠΛΗ201')).toBeNull();
-    }, { timeout: 5000 });
+    await new Promise<void>((resolve) => {
+      void setTimeout(resolve, 50);
+    });
+    expect(mocks.fortose_eurethrio).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('mathima-dentro-arxeion-ΠΛΗ201')).toBeNull();
   });
 
   it('το DentroArxeionMathimatos χρησιμοποιεί το id όταν λείπει η διαδρομή αρχείου', async () => {
@@ -508,10 +561,10 @@ describe('mathimata — δυναμική απόδοση με render', () => {
         </MemoryRouter>
       )
     );
-    await waitFor(async () => {
-      expect(screen.getByTestId('arxeio-pdf-link'));
+    await waitFor(() => {
+      expect(screen.getByTestId('arxeio-pdf-link')).toBeTruthy();
     }, { timeout: 5000 });
-    expect(screen.getByText('📄 arx-1'));
+    expect(screen.getByText('📄 arx-1')).toBeTruthy();
   });
 
   it('η πρόοδος υπολογίζει το ποσοστό από το στάδιο όταν λείπει η αναλογία', async () => {

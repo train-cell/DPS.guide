@@ -19,10 +19,10 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
   });
 
   it('καταγράφει συμβάντα με timestamp, επίπεδο και μήνυμα', () => {
-    const eggrafi = katagrapse_tilemetria('info', 'Δοκιμαστικό μήνυμα', { xristis: 'test_user' });
+    const eggrafi = katagrapse_tilemetria('info', 'Δοκιμαστικό μήνυμα', { montelo: 'llama3.2', plithos: 3 });
     expect(eggrafi.epipedo).toBe('info');
     expect(eggrafi.minima).toBe('Δοκιμαστικό μήνυμα');
-    expect(eggrafi.metadedomena).toEqual({ xristis: 'test_user' });
+    expect(eggrafi.metadedomena).toEqual({ montelo: 'llama3.2', plithos: 3 });
     expect(eggrafi.timestamp).toBeDefined();
 
     const arxeio = pare_tilemetria_arxeio();
@@ -67,7 +67,7 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
     };
 
     const katharo = scrub_eyaisthita_dedomena(akatharto) as Record<string, unknown>;
-    expect(katharo.onoma).toBe('foititis');
+    expect(katharo.onoma).toBe('[REDACTED]');
     expect(katharo.kodikos).toBe('[REDACTED]');
     expect(katharo.token).toBe('[REDACTED]');
     expect(katharo.apiKey).toBe('[REDACTED]');
@@ -75,6 +75,49 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
     const nested = katharo.nested as Record<string, unknown>;
     expect(nested.pass).toBe('[REDACTED]');
     expect(nested.auth).toBe('[REDACTED]');
+  });
+
+  describe('αυστηρή allowlist κλειδιών (D14)', () => {
+    it('άγνωστο κλειδί γίνεται redact ακόμη κι αν δεν μοιάζει ευαίσθητο — κείμενο, αριθμός, λίστα', () => {
+      expect(
+        scrub_eyaisthita_dedomena({
+          onoma_arxeiou: 'Βαθμοί Παπαδόπουλου.pdf',
+          diadromi: 'CS42/ergasies/am-3180045.pdf',
+          arithmosMitroou: 3180045,
+          eisitirio: true,
+          etiketes: ['Παθολογία', 'Εξεταστική'],
+        }),
+      ).toEqual({
+        onoma_arxeiou: '[REDACTED]',
+        diadromi: '[REDACTED]',
+        arithmosMitroou: '[REDACTED]',
+        eisitirio: '[REDACTED]',
+        etiketes: ['[REDACTED]', '[REDACTED]'],
+      });
+    });
+
+    it('οι μετρητές περνούν μόνο ως αριθμοί: λίστα τίτλων κάτω από «enotites» δεν διαρρέει', () => {
+      expect(scrub_eyaisthita_dedomena({ enotites: 12, plithos: 3, diarkeiaMs: 40.5 })).toEqual({
+        enotites: 12, plithos: 3, diarkeiaMs: 40.5,
+      });
+      expect(scrub_eyaisthita_dedomena({ enotites: ['Στοίβα', 'Ουρά'], plithos: 'τρία' })).toEqual({
+        enotites: ['[REDACTED]', '[REDACTED]'], plithos: '[REDACTED]',
+      });
+    });
+
+    it('ένθετα αντικείμενα ελέγχονται πεδίο-πεδίο και τα επιτρεπτά κείμενα καθαρίζονται', () => {
+      expect(
+        scrub_eyaisthita_dedomena({
+          perivallon: { montelo: 'llama3.2', foititis: 'Μαρία', sfalma: 'απόρριψη για maria@uni.example' },
+        }),
+      ).toEqual({
+        perivallon: { montelo: 'llama3.2', foititis: '[REDACTED]', sfalma: 'απόρριψη για [REDACTED_EMAIL]' },
+      });
+    });
+
+    it('ακόμη και ένα όνομα κλειδιού που είναι το ίδιο email καθαρίζεται', () => {
+      expect(JSON.stringify(scrub_eyaisthita_dedomena({ 'maria@uni.example': 1 }))).not.toContain('maria@');
+    });
   });
 
   it('εξάγει έγκυρο JSON report για διάγνωση προβλημάτων', () => {
@@ -124,7 +167,7 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
       expect((katharo[0] as Record<string, unknown>).kodikos).toBe('[REDACTED]');
       expect(katharo[1]).toBe('μη-αντικείμενο');
       expect((katharo[2] as Record<string, unknown>).token).toBe('[REDACTED]');
-      expect((katharo[2] as Record<string, unknown>).onoma).toBe('foititis');
+      expect((katharo[2] as Record<string, unknown>).onoma).toBe('[REDACTED]');
     });
 
     it('καταγράφει τα κενά μεταδεδομένα ως undefined', () => {
@@ -201,7 +244,7 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
           await new Promise((resolve) => setTimeout(resolve, 15));
           return { vathmos: 10 };
         },
-        { tmima: 'DIT' }
+        { montelo: 'llama3.2' }
       );
 
       expect(apotelesma).toEqual({ vathmos: 10 });
@@ -212,14 +255,14 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
       const [startLog, successLog] = arxeio;
       expect(startLog?.minima).toBe('[START] fortosi_dedomenon');
       expect(startLog?.epipedo).toBe('info');
-      expect(startLog?.metadedomena?.['tmima']).toBe('DIT');
+      expect(startLog?.metadedomena?.['montelo']).toBe('llama3.2');
       const spanId = startLog?.metadedomena?.['spanId'];
       expect(typeof spanId).toBe('string');
 
       expect(successLog?.minima).toBe('[SUCCESS] fortosi_dedomenon');
       expect(successLog?.epipedo).toBe('info');
       expect(successLog?.metadedomena?.['spanId']).toBe(spanId);
-      expect(successLog?.metadedomena?.['tmima']).toBe('DIT');
+      expect(successLog?.metadedomena?.['montelo']).toBe('llama3.2');
       expect(successLog?.diarkeiaMs).toBeGreaterThanOrEqual(10);
       expect(successLog?.metadedomena?.['diarkeiaMs']).toBe(successLog?.diarkeiaMs);
     });
@@ -269,7 +312,7 @@ describe('tilemetria — Structured Logging & Observability Engine', () => {
       expect(arxeio).toHaveLength(2);
 
       for (const log of arxeio) {
-        expect(log.metadedomena?.['xristis']).toBe('student123');
+        expect(log.metadedomena?.['xristis']).toBe('[REDACTED]');
         expect(log.metadedomena?.['kodikos']).toBe('[REDACTED]');
         expect(log.metadedomena?.['token']).toBe('[REDACTED]');
         expect(log.metadedomena?.['apiKey']).toBe('[REDACTED]');

@@ -6,3 +6,7 @@ allowBuilds:
   tesseract.js: false
 overrides:
   xcode>uuid: 11.1.1
+  # Εργαλεία SSR/παραγωγής κώδικα του Stencil που δεν μπαίνουν στο bundle· οι νεότερες εκδόσεις
+  # φέρνουν domutils >=4.1 και minimatch >=11 χωρίς γνωστές ευπάθειες.
+  '@stencil/react-output-target>html-react-parser': ^6.0.0
+  '@stencil/react-output-target>ts-morph': ^29.0.0

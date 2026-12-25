@@ -226,18 +226,16 @@ describe('Rythisies — κάλυψη κλάδων', () => {
   });
 
   it('κλειδώνει το vault μόνο όταν είναι διαθέσιμο', async () => {
-    // το κλικ φτάνει μόνο όταν η υπηρεσία είναι διαθέσιμη
-    vaultSecurity.mockReturnValue(ergaleio_vault());
+    // Το κλικ καλεί lockVault μόνο όταν η υπηρεσία είναι διαθέσιμη.
+    const vault = ergaleio_vault();
+    vaultSecurity.mockReturnValue(vault);
     const result = apostrophe_rythisies();
     await waitFor(
       () => expect(result.getByTestId('rythisies-ekran')).not.toBeNull(),
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-kleidoma-vault'));
-    await waitFor(
-      () => expect((result.getByTestId('rythisies-kleidoma-vault') as HTMLButtonElement).disabled).toBe(false),
-      { timeout: 1000 }
-    );
+    await waitFor(() => expect(vault.lockVault).toHaveBeenCalledOnce());
     result.unmount();
   });
 
@@ -249,6 +247,9 @@ describe('Rythisies — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     fireEvent.click(result.getByTestId('rythisies-kleidoma-vault'));
+    // Χωρίς υπηρεσία το κλικ δεν κάνει τίποτα: η οθόνη και το κουμπί μένουν ως έχουν.
+    expect(result.getByTestId('rythisies-ekran')).not.toBeNull();
+    expect(result.getByTestId('rythisies-kleidoma-vault')).not.toBeNull();
     result.unmount();
   });
 

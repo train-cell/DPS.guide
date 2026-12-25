@@ -11,17 +11,27 @@ import { ARXEIO_MATHIMATON, me_riza } from '../statheroi.js';
 import { grapse_json, parade_json } from '../grammata/apothiki-json.js';
 import { apotyxia, ok } from '@dps/core';
 
-/** Διαβάζει τις προηγούμενες επιλογές· η απουσία αρχείου είναι φυσιολογική κατάσταση. */
-async function proigoumenes_epiloges(
-  p: EisodosPipeline
-): Promise<Apotelesma<Map<string, boolean>>> {
-  const gram = await p.apothiki.diavase_keimeno(me_riza(p.riza, ARXEIO_MATHIMATON));
-  if (!gram.ok) {
+/** Το υπάρχον αρχείο αυτούσιο ή `null` αν δεν υπάρχει· σφάλμα ανάγνωσης υπαρκτού αρχείου ΔΕΝ είναι «κενό». */
+async function diavase_yparxon(p: EisodosPipeline, diadromi: string): Promise<Apotelesma<string | null>> {
+  const gram = await p.apothiki.diavase_keimeno(diadromi);
+  if (gram.ok) {
+    return gram;
+  }
+  if (!(await p.apothiki.yparxei(diadromi))) {
+    return ok(null);
+  }
+  p.katagrafi.sfalma('anakalypsi: δεν διαβάστηκε το υπάρχον mathimata.json');
+  return gram;
+}
+
+/** Οι προηγούμενες επιλογές του χρήστη· η απουσία αρχείου είναι φυσιολογική κατάσταση. */
+function proigoumenes_epiloges(palio: string | null): Apotelesma<Map<string, boolean>> {
+  if (palio === null) {
     return ok(new Map<string, boolean>());
   }
   let anagnosmeno: unknown;
   try {
-    anagnosmeno = JSON.parse(gram.timi);
+    anagnosmeno = JSON.parse(palio);
   } catch (aitia) {
     return apotyxia('MI_EGKYRO_SXIMA', 'Το mathimata.json δεν είναι έγκυρο JSON', aitia);
   }
@@ -54,9 +64,19 @@ export async function anakalypsi(p: EisodosPipeline): Promise<Apotelesma<Mathima
     return mathimata;
   }
 
-  const proigoumenes = await proigoumenes_epiloges(p);
+  const diadromi = me_riza(p.riza, ARXEIO_MATHIMATON);
+  const palio = await diavase_yparxon(p, diadromi);
+  if (!palio.ok) {
+    return palio;
+  }
+  const proigoumenes = proigoumenes_epiloges(palio.timi);
   if (!proigoumenes.ok) {
     return proigoumenes;
+  }
+  if (mathimata.timi.length === 0) {
+    // Κενή απάντηση (π.χ. αλλαγή σελίδας, λήξη συνεδρίας) δεν σβήνει τη λίστα και τις επιλογές του χρήστη.
+    p.katagrafi.sfalma('anakalypsi: κενή λίστα μαθημάτων, το mathimata.json δεν άλλαξε');
+    return apotyxia('DEN_VRETHIKE', 'Δεν βρέθηκαν εγγεγραμμένα μαθήματα στο LMS.');
   }
 
   const apotelestes: Mathima[] = mathimata.timi.map((mathima) => ({
@@ -64,19 +84,9 @@ export async function anakalypsi(p: EisodosPipeline): Promise<Apotelesma<Mathima
     epilegmeno: proigoumenes.timi.get(mathima.kodikos) ?? mathima.epilegmeno,
   }));
 
-  const diadromi = me_riza(p.riza, ARXEIO_MATHIMATON);
-  const yparxei = await p.apothiki.yparxei(diadromi);
-  const periexomeno = parade_json(apotelestes);
-  if (yparxei) {
-    const palio = await p.apothiki.diavase_keimeno(diadromi);
-    if (!palio.ok) {
-      p.katagrafi.sfalma('anakalypsi: δεν διαβάστηκε το υπάρχον mathimata.json');
-      return palio;
-    }
-    if (palio.timi === periexomeno) {
-      p.katagrafi.pliroforia('anakalypsi: το mathimata.json είναι ήδη ενημερωμένο');
-      return ok(apotelestes);
-    }
+  if (palio.timi === parade_json(apotelestes)) {
+    p.katagrafi.pliroforia('anakalypsi: το mathimata.json είναι ήδη ενημερωμένο');
+    return ok(apotelestes);
   }
 
   const grapse = await grapse_json(p.apothiki, diadromi, apotelestes);
@@ -84,6 +94,13 @@ export async function anakalypsi(p: EisodosPipeline): Promise<Apotelesma<Mathima
     p.katagrafi.sfalma('anakalypsi: απέτυχε η εγγραφή του mathimata.json', {
       kodikos: grapse.sfalma.kodikos,
     });
+    // Rollback: μια εγγραφή που διακόπηκε στη μέση δεν αφήνει κομμένη λίστα.
+    const epanafora = palio.timi === null
+      ? await p.apothiki.diagrafi(diadromi)
+      : await p.apothiki.grapse_keimeno(diadromi, palio.timi);
+    if (!epanafora.ok && palio.timi !== null) {
+      p.katagrafi.sfalma('anakalypsi: απέτυχε και η επαναφορά του προηγούμενου mathimata.json');
+    }
     return grapse;
   }
 

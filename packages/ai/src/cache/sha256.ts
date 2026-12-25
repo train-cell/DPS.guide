@@ -57,8 +57,7 @@ function parastylos_arxi(arxi: Uint8Array, pliropos: number): DataView {
   return prosopa;
 }
 
-export function sha256_heks(keimeno: string): string {
-  const arxi = new TextEncoder().encode(keimeno);
+export function sha256_bytes_heks(arxi: Uint8Array): string {
   const pliropos = Math.ceil((arxi.length + BITAKI_GRAMMA + 1) / BYTES_ANAMORFOMIS) * BYTES_ANAMORFOMIS;
   const prosopa = parastylos_arxi(arxi, pliropos);
 
@@ -127,4 +126,8 @@ export function sha256_heks(keimeno: string): string {
     eksodos += (timi >>> 0).toString(16).padStart(8, '0');
   }
   return eksodos;
+}
+
+export function sha256_heks(keimeno: string): string {
+  return sha256_bytes_heks(new TextEncoder().encode(keimeno));
 }

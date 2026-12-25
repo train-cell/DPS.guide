@@ -87,9 +87,9 @@ async function ekgrafe_proodho(apothiki: MnimiApothiki, kodikos: string, proodho
   await eggrafe_apotheiki(apothiki, `${kodikos}/proodhos.json`, JSON.stringify(proodhos));
 }
 
-/** Φορτώνει την απόδοση ενός μαθήματος. */
+/** Φορτώνει την απόδοση ενός μαθήματος στη θέση που γράφει η εφαρμογή: `<kodikos>/.spoudes/apodosi.json`. */
 async function ekgrafe_apodosi(apothiki: MnimiApothiki, kodikos: string, apodosi: unknown): Promise<void> {
-  await eggrafe_apotheiki(apothiki, `${kodikos}/apodosi.json`, JSON.stringify(apodosi));
+  await eggrafe_apotheiki(apothiki, `${kodikos}/.spoudes/apodosi.json`, JSON.stringify(apodosi));
 }
 
 /** Σενάριο Α: πλήρως αποθηκευμένο πρόγραμμα, μαθήματα με όλα τα status συγχρονισμού. */
@@ -105,6 +105,42 @@ async function skenario_pilou(): Promise<{ apothiki: MnimiApothiki; periballon: 
   await ekgrafe_apodosi(apothiki, 'ΠΛΗ201', { 'en-1': 30 });
   const periballon = ftiaxe_periballon_test({ apothiki });
   return { apothiki, periballon };
+}
+
+/**
+ * Συλλαμβάνει τα αρχεία που παράγει η εξαγωγή (Blob) χωρίς λήψη από το σύστημα αρχείων.
+ * Το jsdom δεν έχει URL.createObjectURL, οπότε ορίζεται προσωρινά και επαναφέρεται.
+ */
+function sylleipse_arxeia_eksagogis(): { arxeia: Blob[]; epanafora: () => void } {
+  const arxeia: Blob[] = [];
+  const proigoumeni = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: (blob: Blob): string => {
+      arxeia.push(blob);
+      return 'blob:dps-dokimi';
+    },
+  });
+  return {
+    arxeia,
+    epanafora: () => {
+      if (proigoumeni) {
+        Object.defineProperty(URL, 'createObjectURL', proigoumeni);
+      } else {
+        delete (URL as Partial<typeof URL>).createObjectURL;
+      }
+    },
+  };
+}
+
+/** Ελέγχει ότι το κείμενο είναι πλήρες iCalendar με VEVENT για προγραμματισμένη εργασία του μαθήματος. */
+function elegxos_ics_programmatos(ics: string, kodikos: string): void {
+  expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+  expect(ics.trimEnd().endsWith('END:VCALENDAR')).toBe(true);
+  expect(ics).toContain('BEGIN:VEVENT');
+  expect(ics).toMatch(/DTSTART:\d{8}T\d{6}Z/);
+  expect(ics).toMatch(new RegExp(`^SUMMARY:\\[DPS\\] (Νέα ύλη|Επανάληψη): .+ \\(${kodikos}\\)\\r$`, 'm'));
 }
 
 describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη', () => {
@@ -371,23 +407,40 @@ describe('RythmiseisProgrammatos — οθόνη jsdom, πλήρης κάλυψη
     expect(document.querySelectorAll('[data-testid="programma-override"]').length).toBe(0);
   });
 
-  it('εξαγωγή ημερολογίου ics', async () => {
+  it('εξάγει αρχείο .ics με VCALENDAR και VEVENT για τις προγραμματισμένες εργασίες', async () => {
     const { periballon } = await skenario_pilou();
-    render(
-      me_periballon_test(
-        <MemoryRouter>
-          <RythmiseisProgrammatos />
-        </MemoryRouter>,
-        periballon
-      )
-    );
-    await waitFor(() => expect(document.querySelectorAll('[data-testid="programma-exetasi"]').length).toBe(2));
+    const eksagogi = sylleipse_arxeia_eksagogis();
+    try {
+      render(
+        me_periballon_test(
+          <MemoryRouter>
+            <RythmiseisProgrammatos />
+          </MemoryRouter>,
+          periballon
+        )
+      );
+      await waitFor(() => expect(document.querySelectorAll('[data-testid="programma-exetasi"]').length).toBe(2));
 
-    const eksagoge = document.querySelector('[data-testid="programma-export-ics"]')!;
-    expect(eksagoge).not.toBeNull();
-    fireEvent.click(eksagoge);
-    await vi.advanceTimersByTime(50);
-    expect(document.querySelector('[data-testid="programma-ekran"]')!.innerHTML).toContain('Εξαγωγή…');
+      // Η οθόνη φορτώνει τα δεδομένα ασύγχρονα· περιμένουμε τις προγραμματισμένες εργασίες πριν την εξαγωγή.
+      await waitFor(() => expect(document.querySelectorAll('[data-testid="programma-ergasia"]').length).toBeGreaterThan(0));
+      const plannedOnScreen = document.querySelectorAll('[data-testid="programma-ergasia"]').length;
+      const examsOnScreen = document.querySelectorAll('[data-testid="programma-exetasi"]').length;
+
+      const eksagoge = document.querySelector('[data-testid="programma-export-ics"]')!;
+      expect(eksagoge).not.toBeNull();
+      fireEvent.click(eksagoge);
+      expect(document.querySelector('[data-testid="programma-ekran"]')!.innerHTML).toContain('Εξαγωγή…');
+
+      await waitFor(() => expect(eksagogi.arxeia).toHaveLength(1));
+      const arxeio = eksagogi.arxeia[0]!;
+      expect(arxeio.type).toBe('text/calendar;charset=utf-8');
+      const ics = await arxeio.text();
+      elegxos_ics_programmatos(ics, 'ΠΛΗ201');
+      // Κάθε προγραμματισμένη εργασία της οθόνης και κάθε εξέταση με ημερομηνία αντιστοιχεί σε ένα VEVENT.
+      expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(plannedOnScreen + examsOnScreen);
+    } finally {
+      eksagogi.epanafora();
+    }
   });
 
   it('απόδοση XronodiagrammaMeletis με κενό πρόγραμμα', () => {

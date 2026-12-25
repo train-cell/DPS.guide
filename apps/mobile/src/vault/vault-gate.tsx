@@ -6,6 +6,7 @@ import { ParoxosPeriballontos } from '../periballon/provolos.js';
 import { createDeviceStorage, createProductionPeriballon } from './runtime.js';
 import { katharise_diapistevtiria_synedrias } from '../ypiresies/profil.js';
 import type { VaultSession } from './vault.js';
+import { anaktise_syngrouseis, lista_syngrouseon, type ApotelesmaAnaktisis } from './syngrouseis.js';
 import {
   VaultError,
   createVault,
@@ -32,6 +33,9 @@ export interface VaultSecurityControls {
   readonly createEncryptedBackup: (backupPassword: string) => Promise<Blob>;
   readonly restoreBackupFromFile: (backupFile: File, backupPassword: string) => Promise<void>;
   readonly lockVault: () => void;
+  /** Αρχεία παλαιότερης εγκατάστασης iOS που διασώθηκαν επειδή διέφεραν από τα τρέχοντα. */
+  readonly listMigrationConflicts?: () => Promise<readonly string[]>;
+  readonly recoverMigrationConflicts?: (oldMasterPassword: string) => Promise<ApotelesmaAnaktisis>;
 }
 
 const VaultSecurityContext = createContext<VaultSecurityControls | null>(null);
@@ -357,6 +361,8 @@ export function VaultGate({ children, deviceStorage }: Props) {
       createEncryptedBackup: (password) => createEncryptedBackup(device.apothiki, device.mystika, password),
       restoreBackupFromFile,
       lockVault: lock,
+      listMigrationConflicts: () => lista_syngrouseon(device.apothiki),
+      recoverMigrationConflicts: (password) => anaktise_syngrouseis(device.apothiki, periballon.apothiki, password),
     }}>
       <ParoxosPeriballontos periballon={periballon}>{children}</ParoxosPeriballontos>
     </VaultSecurityContext.Provider>

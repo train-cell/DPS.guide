@@ -63,10 +63,30 @@ export class CookieDiaxeiristis {
 
   private epeksergasia_set_cookie(grammi: string): void {
     // Το Set-Cookie μπορεί να περιέχει πολλαπλά cookies χωρισμένα με \n
-    // ή με κόμμα (αν και attributes μπορεί επίσης να έχουν κόμμα σε expires date).
+    // ή με κόμμα (διατηρώντας ανέπαφα τα κόμματα εντός Expires=Wed, 21 Oct ... GMT).
+    const enarktirioCookie = /^[^;,=]+=/;
     const grammes = grammi.split(/\r?\n/);
+    const aytoteliCookies: string[] = [];
     for (const g of grammes) {
-      const merides = g.split(';').map((m) => m.trim());
+      const tmimata = g.split(',');
+      let trexon: string | undefined;
+      for (const tmima of tmimata) {
+        if (trexon === undefined || enarktirioCookie.test(tmima.trim())) {
+          if (trexon !== undefined) {
+            aytoteliCookies.push(trexon.trim());
+          }
+          trexon = tmima;
+        } else {
+          trexon = `${trexon},${tmima}`;
+        }
+      }
+      if (trexon !== undefined) {
+        aytoteliCookies.push(trexon.trim());
+      }
+    }
+
+    for (const cookieStr of aytoteliCookies) {
+      const merides = cookieStr.split(';').map((m) => m.trim());
       const prwti = merides[0];
       if (!prwti) continue;
       const thesi = prwti.indexOf('=');

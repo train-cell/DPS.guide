@@ -216,7 +216,7 @@ export async function ftiaxe_analysi_thematon(
     return ok(anagnos as Record<string, number>);
   }
 
-  const themata = await p.apothiki.lista(diadromi_thematon(kodikos_mathimatos));
+  const themata = await p.apothiki.lista(me_riza(p.riza, diadromi_thematon(kodikos_mathimatos)));
   if (!themata.ok) {
     p.katagrafi.sfalma('analysi_thematon: ο φάκελος themata/ δεν διαβάστηκε', {
       kodikos_mathimatos,

@@ -6,6 +6,7 @@ import { IonReactRouter } from '@ionic/react-router';
 import { rythmise_pdf_worker } from '@dps/pipeline';
 import { OdoiNavigisis } from './navigasi/odoi.js';
 import { ParoxeApothekisis } from './apothiki/index.js';
+import { AftomatosProgrammatismos } from './eidopoiiseis/aftomatos-programmatismos.js';
 import { VaultGate } from './vault/vault-gate.js';
 
 rythmise_pdf_worker('/pdf/pdf-extract.worker.mjs');
@@ -36,6 +37,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <VaultGate>
       <ParoxeApothekisis>
+        <AftomatosProgrammatismos />
         <IonApp>
           <IonReactRouter>
             <OdoiNavigisis />

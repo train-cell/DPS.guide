@@ -47,10 +47,23 @@ function katastesi_mock_pdfjs() {
   loadingTask.promise = Promise.resolve(pdfDocument);
 }
 
-/** Κάνει το έγγραφο του pdfjs αργό, ώστε η οθόνη να μένει εκκρεμής μετά τη φόρτωση των byteof. */
-function theti_mock_pdfjs_arxo() {
+/**
+ * Κρατά την απάντηση του pdfjs μέχρι να την απελευθερώσει η δοκιμή, ώστε η μέτρηση σελίδων
+ * να κρέμεται ντετερμινιστικά. Επιστρέφει τη συνάρτηση απελευθέρωσης.
+ */
+function kratise_pdfjs(): () => void {
+  const kratisi: { apeleftherosi?: () => void } = {};
   loadingTask.promise = new Promise((resolve) => {
-    setTimeout(() => resolve(pdfDocument), 500);
+    kratisi.apeleftherosi = () => resolve(pdfDocument);
+  });
+  return () => kratisi.apeleftherosi?.();
+}
+
+/** Αναμονή που αφήνει να τρέξουν όλες οι εκκρεμείς αλυσίδες φόρτωσης (δεν χρησιμοποιείται για σήματα). */
+const PAUSI_ALYSIDAS_MS = 200;
+function anamoni(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
   });
 }
 
@@ -65,41 +78,51 @@ async function ftiaxe_apothiki_dyadikon() {
   return apothiki;
 }
 
-/** Αποθήκη που καθυστερεί κάθε ανάγνωση, για να προλάβει η οθόνη να απομακρυνθεί κατά τη φόρτωση. */
-class ThrystoApotiki implements ApothikiPyli {
-  private base: ApothikiPyli;
-  constructor(base: ApothikiPyli = new MnimiApothiki()) {
+/**
+ * Αποθήκη που κρατά κάθε ανάγνωση μέχρι να την απελευθερώσει η δοκιμή. Έτσι η απομάκρυνση
+ * της οθόνης γίνεται πάντα πριν ολοκληρωθεί η εκκρεμής ανάγνωση, χωρίς χρονισμούς.
+ */
+class KratimenoApothiki implements ApothikiPyli {
+  private readonly base: ApothikiPyli;
+  private readonly kratisi: { apeleftherosi?: () => void } = {};
+  private readonly apeleftherothike: Promise<void>;
+
+  constructor(base: ApothikiPyli) {
     this.base = base;
+    this.apeleftherothike = new Promise<void>((resolve) => {
+      this.kratisi.apeleftherosi = resolve;
+    });
   }
-  private async katestera() {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+  /** Απελευθερώνει τις κρατημένες και όσες αναγνώσεις έρθουν αργότερα. */
+  apeleftherose(): void {
+    this.kratisi.apeleftherosi?.();
   }
   async diavase_keimeno(diadromi: string) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.diavase_keimeno(diadromi);
   }
   async grapse_keimeno(diadromi: string, periexomeno: string) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.grapse_keimeno(diadromi, periexomeno);
   }
   async diavase_dyadiko(diadromi: string) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.diavase_dyadiko(diadromi);
   }
   async grapse_dyadiko(diadromi: string, dedomena: Uint8Array) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.grapse_dyadiko(diadromi, dedomena);
   }
   async yparxei(diadromi: string) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.yparxei(diadromi);
   }
   async lista(fakelos: string) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.lista(fakelos);
   }
   async diagrafi(diadromi: string) {
-    await this.katestera();
+    await this.apeleftherothike;
     return this.base.diagrafi(diadromi);
   }
 }
@@ -143,6 +166,8 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
     await apodosi_provolis('/provoli/arx-1/1');
     await waitFor(() => expect(document.querySelector('[data-testid="provoli-selida"]')?.textContent).toContain('Σελίδα 1 από 2'));
     expect(document.querySelector('[data-testid="provoli-kanvas"]')).not.toBeNull();
+    // ο worker του pdf.js είναι το τοπικό αρχείο του πακέτου, όχι δικτυακή διεύθυνση
+    expect(mockPdfjs.GlobalWorkerOptions.workerSrc).toBe('worker://mock.mjs');
   });
 
   it('δέχεται μη αριθμητική σελίδα (πρωτεύουσα)', async () => {
@@ -206,10 +231,27 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
   });
 
   it('επιστρέφει πίσω με το κουμπί επιστροφής', async () => {
-    await apodosi_provolis('/provoli/arx-1/1');
+    const apothiki = await ftiaxe_apothiki_dyadikon();
+    const periballon = ftiaxe_periballon_test({ apothiki });
+    // η ιστορία έχει προηγούμενη οθόνη· το «← Πίσω» πρέπει να πάει εκεί
+    render(
+      me_periballon_test(
+        <ParoxeApothekisis kodikosMathimatos="PLI201">
+          <MemoryRouter initialEntries={['/alli', '/provoli/arx-1/1']} initialIndex={1}>
+            <Routes>
+              <Route path="/alli" element={<div data-testid="alli-diadromi">Προηγούμενη οθόνη</div>} />
+              <Route path="/provoli/:arxeioId/:selida" element={<ProvoliPdf />} />
+            </Routes>
+          </MemoryRouter>
+        </ParoxeApothekisis>,
+        periballon
+      )
+    );
     await waitFor(() => expect(document.querySelector('[data-testid="provoli-selida"]')?.textContent).toContain('Σελίδα 1 από 2'));
-    // η επιστροφή είναι η μοναδική ενέργεια στο κουμπί «← Πίσω»
+    expect(document.querySelector('[data-testid="alli-diadromi"]')).toBeNull();
     fireEvent.click(document.querySelector('[data-testid="provoli-epistrofi"]')!);
+    await waitFor(() => expect(document.querySelector('[data-testid="alli-diadromi"]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="provoli-ekran"]')).toBeNull();
   });
 
   it('υποβάλλει τη φόρμα μετάβασης και την επαναφέρει', async () => {
@@ -220,18 +262,10 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
     await waitFor(() => expect(document.querySelector('[data-testid="provoli-selida"]')?.textContent).toContain('Σελίδα 1'));
   });
 
-  async function ftiaxe_apotiki_arghi(): Promise<ThrystoApotiki> {
-    const base = new MnimiApothiki();
-    await base.grapse_keimeno(
-      'PLI201/.spoudes/eurethrio-arxeion.json',
-      JSON.stringify([{ id: 'arx-1', diadromi: 'a.pdf' }])
-    );
-    await base.grapse_dyadiko('PLI201/arxeia/a.pdf', PDF_BYTES);
-    return new ThrystoApotiki(base);
-  }
-
   it('δεν ενημερώνει κατάσταση αν απομακρυνθεί πριν την ολοκλήρωση', async () => {
-    const periballon = ftiaxe_periballon_test({ apothiki: await ftiaxe_apotiki_arghi() });
+    const apothiki = new KratimenoApothiki(await ftiaxe_apothiki_dyadikon());
+    const periballon = ftiaxe_periballon_test({ apothiki });
+    const metrisi_prin = mockPdfjs.getDocument.mock.calls.length;
     const { unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
@@ -244,23 +278,41 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
         periballon
       )
     );
-    // η θύρα αποθήκευσης είναι αργή· η οθόνη απομακρύνεται πριν προλάβει η
-    // `fortose_pdf` και η μέτρηση σελίδων να ολοκληρωθούν (η `zontas` είναι false)
-    theti_mock_pdfjs_arxo();
-    // η φόρτωση του παραδόχου αποθήκης διαρκεί ~100ms· μετά φορτώνει η οθόνη
-    await new Promise((resolve) => {
-      setTimeout(resolve, 120);
-    });
+    // οι αναγνώσεις της αποθήκης κρέμονται· η οθόνη φεύγει πριν ολοκληρωθεί καμία
     unmount();
-    // η μέτρηση σελίδων αργεί 500ms· περιμένω να ολοκληρωθεί η εκκρεμής promise
-    await new Promise((resolve) => {
-      setTimeout(resolve, 600);
-    });
-    expect(document.body).not.toBeNull();
+    apothiki.apeleftherose();
+    await anamoni(PAUSI_ALYSIDAS_MS);
+    // η αλυσίδα σταματά πριν από τη μέτρηση σελίδων: το pdfjs δεν καλείται ξανά
+    expect(mockPdfjs.getDocument.mock.calls.length).toBe(metrisi_prin);
+  });
+
+  it('συνεχίζει τη μέτρηση όταν η οθόνη μένει ανοιχτή (έλεγχος του ελέγχου απομάκρυνσης)', async () => {
+    const apothiki = new KratimenoApothiki(await ftiaxe_apothiki_dyadikon());
+    const periballon = ftiaxe_periballon_test({ apothiki });
+    const metrisi_prin = mockPdfjs.getDocument.mock.calls.length;
+    render(
+      me_periballon_test(
+        <ParoxeApothekisis kodikosMathimatos="PLI201">
+          <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
+            <Routes>
+              <Route path="/provoli/:arxeioId/:selida" element={<ProvoliPdf />} />
+            </Routes>
+          </MemoryRouter>
+        </ParoxeApothekisis>,
+        periballon
+      )
+    );
+    apothiki.apeleftherose();
+    // χωρίς απομάκρυνση η ίδια αλυσίδα φτάνει στη μέτρηση· αλλιώς το παραπάνω τεστ θα ήταν κενό
+    await waitFor(() => expect(mockPdfjs.getDocument.mock.calls.length).toBeGreaterThan(metrisi_prin), { timeout: 2000 });
+    await waitFor(() => expect(document.querySelector('[data-testid="provoli-selida"]')?.textContent).toContain('Σελίδα 1 από 2'));
   });
 
   it('δεν ενημερώνει κατάσταση αν απομακρυνθεί μετά την έναρξη της μέτρησης', async () => {
-    const periballon = ftiaxe_periballon_test({ apothiki: await ftiaxe_apotiki_arghi() });
+    // η μέτρηση σελίδων κρέμεται στο pdfjs μέχρι να την απελευθερώσει η δοκιμή
+    const apeleftherose_pdfjs = kratise_pdfjs();
+    const periballon = ftiaxe_periballon_test({ apothiki: await ftiaxe_apothiki_dyadikon() });
+    const metrisi_prin = mockPdfjs.getDocument.mock.calls.length;
     const { unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
@@ -273,23 +325,24 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
         periballon
       )
     );
-    // η `fortose_pdf` ολοκληρώνεται σε ~210ms· απομακρύνουμε την οθόνη αφού έχει
-    // ολοκληρωθεί, πριν ολοκληρωθεί η μέτρηση σελίδων (500ms)
-    theti_mock_pdfjs_arxo();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 260);
-    });
+    await waitFor(() => expect(mockPdfjs.getDocument.mock.calls.length).toBeGreaterThan(metrisi_prin), { timeout: 2000 });
+    const selides_prin = pdfDocument.getPage.mock.calls.length;
+    const apodoseis_prin = pdfPage.render.mock.calls.length;
     unmount();
-    // η μέτρηση σελίδων αργεί 500ms· περιμένω να ολοκληρωθεί η εκκρεμής promise
-    await new Promise((resolve) => {
-      setTimeout(resolve, 600);
-    });
-    expect(document.body).not.toBeNull();
+    apeleftherose_pdfjs();
+    await anamoni(PAUSI_ALYSIDAS_MS);
+    // μετά την αποχώρηση δεν ζητείται σελίδα ούτε γίνεται απόδοση στον καμβά
+    expect(pdfDocument.getPage.mock.calls.length).toBe(selides_prin);
+    expect(pdfPage.render.mock.calls.length).toBe(apodoseis_prin);
   });
 
-  it('δεν κάνει σφαλματα όταν απομακρύνεται από τη σελίδα', async () => {
-    const periballon = ftiaxe_periballon_test({ apothiki: new ThrystoApotiki() });
-    const { container, unmount } = render(
+  it('ακυρώνει την απόδοση σελίδας που τρέχει όταν απομακρύνεται από τη σελίδα', async () => {
+    // η απόδοση της σελίδας δεν τελειώνει ποτέ· η ακύρωσή της είναι ό,τι σταματά την εργασία στον καμβά
+    const akyrosi = vi.fn();
+    pdfPage.render.mockImplementation(() => ({ promise: new Promise<void>(() => undefined), cancel: akyrosi }));
+    const periballon = ftiaxe_periballon_test({ apothiki: await ftiaxe_apothiki_dyadikon() });
+    const apodoseis_prin = pdfPage.render.mock.calls.length;
+    const { unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
           <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
@@ -301,17 +354,11 @@ describe('ProvoliPdf — διαδρομές σελίδας', () => {
         periballon
       )
     );
-    // η θύρα είναι αργή (200ms ανά ανάγνωση)· η φόρτωση byteof ολοκληρώνεται πριν την
-    // απομάκρυνση, η μέτρηση σελίδων είναι αργή — η οθόνη απομακρύνεται ενώ κρέμεται
-    theti_mock_pdfjs_arxo();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 700);
-    });
+    await waitFor(() => expect(pdfPage.render.mock.calls.length).toBeGreaterThan(apodoseis_prin), { timeout: 2000 });
+    const akyroseis_prin = akyrosi.mock.calls.length;
     unmount();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 100);
-    });
-    expect(container.innerHTML).toBe('');
+    // η απομάκρυνση ακυρώνει την τρέχουσα απόδοση ακριβώς μία φορά
+    expect(akyrosi.mock.calls.length).toBe(akyroseis_prin + 1);
   });
 });
 
@@ -399,19 +446,18 @@ describe('ProvoliPdf — ζουμ και πλοήγηση', () => {
 describe('ProvoliPdf — απομάκρυνση με εκκρεμή φόρτωση', () => {
   beforeEach(() => {
     void ftiaxe_mock_pdfjs();
-    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     cleanup();
     katastesi_mock_pdfjs();
   });
 
   it('σταματά τη μέτρηση σελίδων όταν απομακρύνεται νωρίς', async () => {
-    // η αποθήκη είναι αργή· η φόρτωση byteof ολοκληρώνεται πριν την απομάκρυνση,
-    // η μέτρηση σελίδων (pdfjs) είναι αργή — η οθόνη απομακρύνεται ενώ κρέμεται
-    const { container, unmount } = render(
+    // η οθόνη φεύγει αμέσως μετά την εκκίνηση, πριν τελειώσει οποιαδήποτε ανάγνωση
+    const periballon = ftiaxe_periballon_test({ apothiki: await ftiaxe_apothiki_dyadikon() });
+    const metrisi_prin = mockPdfjs.getDocument.mock.calls.length;
+    const { unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
           <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
@@ -420,18 +466,22 @@ describe('ProvoliPdf — απομάκρυνση με εκκρεμή φόρτωσ
             </Routes>
           </MemoryRouter>
         </ParoxeApothekisis>,
-        ftiaxe_periballon_test({ apothiki: new ThrystoApotiki() })
+        periballon
       )
     );
-    theti_mock_pdfjs_arxo();
-    vi.advanceTimersByTime(200);
     unmount();
-    vi.advanceTimersByTime(600);
-    expect(container.innerHTML).toBe('');
+    await anamoni(PAUSI_ALYSIDAS_MS);
+    // η αλυσίδα που συνεχίζει μετά την αποχώρηση δεν φτάνει στη μέτρηση
+    expect(mockPdfjs.getDocument.mock.calls.length).toBe(metrisi_prin);
   });
 
-  it('σταματά τη φόρτωση byteof όταν απομακρύνεται πολύ νωρίς', async () => {
-    const { container, unmount } = render(
+  it('δεν μετράει ούτε αποδίδει σελίδες όταν απομακρύνεται πολύ νωρίς και οι αναγνώσεις ολοκληρωθούν μετά', async () => {
+    const apothiki = new KratimenoApothiki(await ftiaxe_apothiki_dyadikon());
+    const periballon = ftiaxe_periballon_test({ apothiki });
+    const metrisi_prin = mockPdfjs.getDocument.mock.calls.length;
+    const selides_prin = pdfDocument.getPage.mock.calls.length;
+    const apodoseis_prin = pdfPage.render.mock.calls.length;
+    const { unmount } = render(
       me_periballon_test(
         <ParoxeApothekisis kodikosMathimatos="PLI201">
           <MemoryRouter initialEntries={['/provoli/arx-1/1']}>
@@ -440,14 +490,15 @@ describe('ProvoliPdf — απομάκρυνση με εκκρεμή φόρτωσ
             </Routes>
           </MemoryRouter>
         </ParoxeApothekisis>,
-        ftiaxe_periballon_test({ apothiki: new ThrystoApotiki() })
+        periballon
       )
     );
-    theti_mock_pdfjs_arxo();
-    vi.advanceTimersByTime(60);
     unmount();
-    vi.advanceTimersByTime(600);
-    expect(container.innerHTML).toBe('');
+    apothiki.apeleftherose();
+    await anamoni(PAUSI_ALYSIDAS_MS);
+    expect(mockPdfjs.getDocument.mock.calls.length).toBe(metrisi_prin);
+    expect(pdfDocument.getPage.mock.calls.length).toBe(selides_prin);
+    expect(pdfPage.render.mock.calls.length).toBe(apodoseis_prin);
   });
 });
 

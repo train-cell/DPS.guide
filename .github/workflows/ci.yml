@@ -88,8 +88,8 @@ jobs:
           pnpm mobile:build
           pnpm --filter @dps/mobile exec cap sync android
 
-      - name: Run Android JVM unit tests and build debug APK
+      - name: Run Android JVM unit tests and build debug + instrumentation APKs
         working-directory: apps/mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug
+          ./gradlew testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest

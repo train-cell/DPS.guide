@@ -82,6 +82,7 @@ export default tseslint.config(
       'vitest.config.ts',
       'apps/mobile/*.config.ts',
       'apps/mobile/bridge/**/*.ts',
+      'apps/mobile/pwa/**/*.ts',
       'apps/mobile/e2e/**/*.ts',
       'apps/mobile/src/**/*.test.tsx',
       'apps/mobile/test-fixtures/**/*.{ts,tsx}',

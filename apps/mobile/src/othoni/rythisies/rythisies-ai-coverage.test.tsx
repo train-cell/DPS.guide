@@ -3,7 +3,6 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Apotelesma, LlmPyli } from '@dps/core';
-import type { PliroforiaParoxou } from './rythisies-ai.js';
 import { ok, apotyxia } from '@dps/core';
 import { Capacitor } from '@capacitor/core';
 import { ftiaxe_gemini_llm, ftiaxe_ollama_llm } from '@dps/ai';
@@ -20,17 +19,6 @@ import RythisiesAi from './rythisies-ai.js';
 import { useVaultSecurity } from '../../vault/vault-gate.js';
 import { deliverEncryptedBackup } from '../../vault/backup-file.js';
 import { xrisiApothekisis } from '../../apothiki/index.js';
-
-/** Οι παρόχοι αλλάζουν ανάλογα με το δοκιμολόγιο. */
-vi.mock('./rythisies-ai.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./rythisies-ai.js')>();
-  return {
-    ...actual,
-    get PAROXOI_LLM() {
-      return paroxoi.list;
-    },
-  };
-});
 
 /** Το Gate επιστρέφει null όταν λείπει· ελέγχονται και οι δύο πλευρές. */
 vi.mock('../../vault/vault-gate.js', async (importOriginal) => {
@@ -76,7 +64,8 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   };
 });
 
-const paroxoi = vi.hoisted(() => ({ list: [] as readonly PliroforiaParoxou[] }));
+/** Το `allaxe_rytheseis` του καταστήματος ρυθμίσεων: τα ορίσματά του ελέγχονται στα tests αποθήκευσης. */
+const apothikiKlisis = vi.hoisted(() => ({ allaxe_rytheseis: vi.fn() }));
 const vaultSecurityMock = vi.mocked(useVaultSecurity);
 const deliverMock = vi.mocked(deliverEncryptedBackup);
 const apothikiMock = vi.mocked(xrisiApothekisis);
@@ -107,30 +96,16 @@ function kanonikes_timies(rytheseis: Record<string, unknown> = {}, onomaParoxou?
   vaultSecurityMock.mockReturnValue(null);
   isNativeMock.mockReturnValue(false);
   entopiseMock.mockReturnValue(provider as IdParoxouAi);
-  paroxoi.list = [
-    {
-      id: 'gemini',
-      titlos: 'Google Gemini',
-      perigrafi: 'Μοντέλα Google Gemini.',
-      apaitisiKleidiou: true,
-      montela: [{ id: 'gemini-3.8-flash', titlos: 'Gemini 3.8 Flash' }, { id: 'llama3.2', titlos: 'Llama 3.2' }],
-      proepilegmenoMontelo: 'gemini-3.8-flash',
-    },
-    {
-      id: 'ollama',
-      titlos: 'Τοπικό Ollama',
-      perigrafi: 'Τοπικό Ollama.',
-      apaitisiKleidiou: false,
-      montela: [{ id: 'llama3.2', titlos: 'Llama 3.2' }, { id: 'mistral', titlos: 'Mistral' }],
-      proepilegmenoMontelo: 'llama3.2',
-    },
-  ];
+  apothikiKlisis.allaxe_rytheseis.mockClear();
+  ftiaxeGeminiMock.mockClear();
+  ftiaxeOllamaMock.mockClear();
+  entopiseMock.mockClear();
   apothikiMock.mockReturnValue({
     rytheseis: { ...proedapes_rytheseis(), ...rytheseis },
     proodhos: { aristeiesEnotiton: [] },
     kodikosMathimatos: '',
     allaxe_telia: vi.fn(),
-    allaxe_rytheseis: vi.fn(),
+    allaxe_rytheseis: apothikiKlisis.allaxe_rytheseis,
     allaxe_kodiko_mathimatos: vi.fn(),
   } as unknown as ApothikiSyntheseon);
   ftiaxeGeminiMock.mockImplementation(() => fakeLlm());
@@ -191,6 +166,7 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     kanonikes_timies({ onomaMontelou: 'llama3.2', paroxosLlm: 'ollama' });
     const result = apostrophe_rythisies();
     await perimene_apotelesma(result);
+    expect(entopiseMock).toHaveBeenCalledWith('llama3.2', 'ollama');
     await waitFor(() => {
       expect(result.getByTestId('paroxos-ollama').getAttribute('aria-pressed')).toBe('true');
       expect(result.getByTestId('paroxos-gemini').getAttribute('aria-pressed')).toBe('false');
@@ -215,6 +191,8 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     kanonikes_timies({}, 'agnosto');
     const result = apostrophe_rythisies();
     await perimene_apotelesma(result);
+    // Η οθόνη ρωτά τον εντοπισμό με το αποθηκευμένο μοντέλο και τον αποθηκευμένο πάροχο· η απάντηση 'agnosto' έρχεται από το mock.
+    expect(entopiseMock).toHaveBeenCalledWith('gemini-3.8-flash', 'gemini');
     expect(result.getByTestId('paroxos-gemini').getAttribute('aria-pressed')).toBe('false');
     expect(result.getByTestId('paroxos-ollama').getAttribute('aria-pressed')).toBe('false');
     result.unmount();
@@ -224,7 +202,11 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     kanonikes_timies({ onomaMontelou: null as unknown as string, urlOllama: null as unknown as string });
     const result = apostrophe_rythisies();
     await perimene_apotelesma(result);
-    expect(result.getByTestId('ai-dokimi-syndesis')).not.toBeNull();
+    // Χωρίς ονομα μοντέλου: προεπιλεγμένο Gemini μοντέλο.
+    expect(result.getByTestId('montelo-gemini-3.8-flash').getAttribute('aria-pressed')).toBe('true');
+    // Χωρίς url: προεπιλεγμένη διεύθυνση Ollama.
+    fireEvent.click(result.getByTestId('paroxos-ollama'));
+    expect((result.getByTestId('ai-ollama-url') as HTMLInputElement).value).toBe('http://localhost:11434');
     result.unmount();
   });
 
@@ -263,6 +245,10 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       () => expect(result.getByText('Επιτυχής σύνδεση με Google Gemini (gemini-3.8-flash)!')).not.toBeNull(),
       { timeout: 1000 }
     );
+    // Το ping στέλνεται με το μοντέλο της φόρμας και με το κλειδί του vault (δεν πληκτρολογήθηκε νέο).
+    const kliseisGemini = ftiaxeGeminiMock.mock.calls[0];
+    expect(kliseisGemini?.[4]).toEqual({ montelo: 'gemini-3.8-flash' });
+    expect(await kliseisGemini?.[1].pare('llm_api_key')).toBe('test-kleidi');
     result.unmount();
   });
 
@@ -336,6 +322,7 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       () => expect(result.getByText('Επιτυχής σύνδεση με Τοπικό Ollama (llama3.2)!')).not.toBeNull(),
       { timeout: 1000 }
     );
+    expect(ftiaxeOllamaMock).toHaveBeenCalledWith(expect.anything(), 'llama3.2', 'http://localhost:11434', expect.anything());
     result.unmount();
   });
 
@@ -391,9 +378,10 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       { timeout: 1000 }
     );
     expect(result.getByText('Μοντέλο: gemini-3.8-flash')).not.toBeNull();
-    // ακύρωση
+    // ακύρωση: ο διάλογος κλείνει και δεν στέλνεται κανένα αίτημα
     fireEvent.click(result.getByText('Ακύρωση'));
-    expect(result.queryByTestId('rythisies-ai-ekran')).not.toBeNull();
+    expect(result.queryByText('Επιβεβαίωση δοκιμής Gemini')).toBeNull();
+    expect(ftiaxeGeminiMock).not.toHaveBeenCalled();
     result.unmount();
   });
 
@@ -415,6 +403,10 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       () => expect(result.getByText('Επιτυχής σύνδεση με Google Gemini (gemini-3.8-flash)!')).not.toBeNull(),
       { timeout: 1000 }
     );
+    // Το κλειδί που πληκτρολογήθηκε στέλνεται στο ping, όχι το κλειδί του vault.
+    const kliseisGemini = ftiaxeGeminiMock.mock.calls[0];
+    expect(kliseisGemini?.[4]).toEqual({ montelo: 'gemini-3.8-flash' });
+    expect(await kliseisGemini?.[1].pare('llm_api_key')).toBe('test-key');
     result.unmount();
   });
 
@@ -424,6 +416,13 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     await perimene_apotelesma(result);
     fireEvent.submit(result.getByTestId('rythisies-ai-ekran'));
     await waitFor(() => expect(result.getByText('Αποθηκεύτηκε')).not.toBeNull(), { timeout: 1000 });
+    expect(apothikiKlisis.allaxe_rytheseis).toHaveBeenCalledOnce();
+    expect(apothikiKlisis.allaxe_rytheseis).toHaveBeenCalledWith(expect.objectContaining({
+      onomaMontelou: 'gemini-3.8-flash',
+      paroxosLlm: 'gemini',
+      exeiKleidiLlm: false,
+      urlOllama: 'http://localhost:11434',
+    }));
     result.unmount();
   });
 
@@ -471,14 +470,19 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
 
   it('καλύπτει την επιτυχία και τα σφάλματα του encrypted backup', async () => {
     kanonikes_timies();
-    vaultSecurityMock.mockReturnValue(ergaleio_vault());
+    const kryptografimeno = new Blob(['κρυπτογραφημένο backup']);
+    const vault = ergaleio_vault({ createEncryptedBackup: vi.fn().mockResolvedValue(kryptografimeno) });
+    vaultSecurityMock.mockReturnValue(vault);
     const result = apostrophe_rythisies();
     await perimene_apotelesma(result);
     const input = result.getByTestId('vault-backup-export-password');
     fireEvent.change(input, { target: { value: KLEIDI_BACKUP } });
     fireEvent.click(result.getByText('Εξαγωγή encrypted backup'));
     await waitFor(() => expect(result.getByText(/Το encrypted backup δημιουργήθηκε/)).not.toBeNull(), { timeout: 1000 });
-    expect(deliverMock).toHaveBeenCalled();
+    // Ο κωδικός backup φτάνει στο vault και το blob που επιστρέφει το vault παραδίδεται αυτούσιο.
+    expect(vault.createEncryptedBackup).toHaveBeenCalledWith(KLEIDI_BACKUP);
+    expect(deliverMock).toHaveBeenCalledOnce();
+    expect(deliverMock).toHaveBeenCalledWith(kryptografimeno);
     // σφάλμα Error και μη Error
     const fake = ergaleio_vault();
     vi.mocked(fake.createEncryptedBackup).mockRejectedValue(new Error('Δεν γίνεται κρυπτογράφηση'));
@@ -493,6 +497,8 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       () => expect(result.getByText('Δεν δημιουργήθηκε encrypted backup.')).not.toBeNull(),
       { timeout: 1000 }
     );
+    // Τα σφάλματα δεν παραδίδουν κανένα αρχείο.
+    expect(deliverMock).toHaveBeenCalledOnce();
     result.unmount();
   });
 
@@ -505,6 +511,7 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
     expect(result.getByText('Ενεργοποίηση βιομετρικών')).not.toBeNull();
     fireEvent.click(result.getByText('Ενεργοποίηση βιομετρικών'));
     await waitFor(() => expect(result.getByText('Τα βιομετρικά ενεργοποιήθηκαν.')).not.toBeNull(), { timeout: 1000 });
+    expect(fake.enableBiometrics).toHaveBeenCalledOnce();
     result.unmount();
 
     const fake2 = ergaleio_vault({ biometricEnabled: true, biometricAvailable: true });
@@ -517,6 +524,7 @@ describe('RythisiesAi — κάλυψη κλάδων', () => {
       () => expect(result2.getByText('Το βιομετρικό ξεκλείδωμα απενεργοποιήθηκε.')).not.toBeNull(),
       { timeout: 1000 }
     );
+    expect(fake2.disableBiometrics).toHaveBeenCalledOnce();
     result2.unmount();
   });
 
