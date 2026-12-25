@@ -26,6 +26,7 @@ import { ParoxeApothekisis } from '../../apothiki/aperixirto.js';
 import { MnimiApothiki } from '@dps/core/testing';
 import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-periballon.js';
 import { generateCourseMap } from '../../ypiresies/pipeline-analisis.js';
+import { pare_tilemetria_arxeio } from '../../tilemetria/tilemetria.js';
 
 vi.mock('../../ypiresies/pipeline-analisis.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../ypiresies/pipeline-analisis.js')>();
@@ -333,7 +334,7 @@ function analysi_meyxronisi(
    * φόρτωση· οι promise ολοκληρώνονται μετά· το zontas είναι false οπότε δεν γίνεται
    * state update σε αποσυνδεδεμένο component.
    */
-  it('δεν ενημερώνει κατάσταση αν αποσυνδεθεί πριν τη φόρτωση', async () => {
+  it('αποσύνδεση πριν τη φόρτωση δεν καταγράφει σφάλμα όταν η φόρτωση ολοκληρωθεί', async () => {
     const apothiki = new ArghiApothiki();
     await apothiki.grapse_keimeno(
       'mathimata.json',
@@ -353,15 +354,17 @@ function analysi_meyxronisi(
     );
     // Περιμένω μόνο να τρέξει η αρχική φόρτωση· η φόρτωση χάρτη/απόδοσης είναι αργή.
     await new Promise((resolve) => setTimeout(resolve, 20));
+    const eggrafa_prin = pare_tilemetria_arxeio().length;
     result.unmount();
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(document.body).not.toBeNull();
+    // η καθυστερημένη επιτυχής φόρτωση δεν αφήνει σφάλμα στο ιστορικό μετά την αποσύνδεση
+    expect(pare_tilemetria_arxeio().slice(eggrafa_prin).filter((eggrafi) => eggrafi.epipedo === 'error')).toEqual([]);
   });
 
   /**
    * Αν η αποθήκη αποτύχει ενώ το component είναι αποσυνδεδεμένο, δεν γίνεται state update.
    */
-  it('δεν ενημερώνει κατάσταση αν αποσυνδεθεί πριν το σφάλμα', async () => {
+  it('καταγράφει το σφάλμα φόρτωσης όταν αυτό έρθει μετά την αποσύνδεση', async () => {
     const apothiki = new DokimiApothiki();
     await apothiki.grapse_keimeno(
       'mathimata.json',
@@ -381,9 +384,13 @@ function analysi_meyxronisi(
     );
     // Περιμένω μόνο να τρέξει η αρχική φόρτωση· η αποτυχία χάρτη/απόδοσης είναι αργή.
     await new Promise((resolve) => setTimeout(resolve, 20));
+    const eggrafa_prin = pare_tilemetria_arxeio().length;
     result.unmount();
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(document.body).not.toBeNull();
+    // η αποτυχία φτάνει μετά την αποσύνδεση και καταγράφεται· η οθόνη δεν υπάρχει πια για να ενημερωθεί
+    expect(
+      pare_tilemetria_arxeio().slice(eggrafa_prin).some((eggrafi) => eggrafi.minima.includes('Apotyxia fortosis xarti mathimatos'))
+    ).toBe(true);
   });
 });
 
@@ -738,8 +745,10 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(() => expect(result.queryAllByTestId('xartis-proodos-analisis')).toHaveLength(1), { timeout: 4000 });
-    await waitFor(() => expect(result.queryAllByTestId('katastasi-fortosi')).not.toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(result.queryAllByTestId('katastasi-fortosi')).toHaveLength(1), { timeout: 4000 });
     await waitFor(() => expect(result.queryAllByTestId('xartis-enotita').length).toBeGreaterThan(0), { timeout: 6000 });
+    // όταν τελειώσει η ανάλυση, η κάρτα φόρτωσης φεύγει
+    expect(result.queryAllByTestId('katastasi-fortosi')).toHaveLength(0);
   });
 
   it('εναλλάσσει τα φίλτρα μαθημάτων όταν υπάρχουν συγχρονισμένα', async () => {

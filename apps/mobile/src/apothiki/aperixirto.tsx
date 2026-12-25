@@ -26,7 +26,7 @@ export interface ApothikiSyntheseon {
   /** Αλλάζει μια ενότητα ως ολοκληρωμένη/μη και αποθηκεύει. */
   readonly allaxe_telia: (enotitaId: string) => Promise<void>;
   /** Αποθηκεύει νέες ρυθμίσεις. */
-  readonly allaxe_rytheseis: (rytheseis: Rytheseis) => Promise<void>;
+  readonly allaxe_rytheseis: (allages: Partial<Rytheseis>) => Promise<void>;
   /** Αλλάζει το ενεργό μάθημα και επαναφορτώνει την πρόοδο. */
   readonly allaxe_kodiko_mathimatos: (kodikos: string) => void;
   /** Επαναφορτώνει ρυθμίσεις, ενεργό μάθημα και πρόοδο από το vault (π.χ. μετά από sync/offline). */
@@ -125,8 +125,8 @@ export function ParoxeApothekisis({ children, periballon, kodikosMathimatos: arx
   );
 
   const allaxe_rytheseis_cb = useCallback(
-    async (nees: Rytheseis) => {
-      const saved = await enimerose_rytheseis(pyles.apothiki, nees);
+    async (allages: Partial<Rytheseis>) => {
+      const saved = await enimerose_rytheseis(pyles.apothiki, allages);
       if (!saved.ok) {
         throw new Error(saved.sfalma.minima);
       }

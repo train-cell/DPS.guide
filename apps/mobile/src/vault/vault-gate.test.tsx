@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEffect, useRef } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ApothikiPyli, MystikaPyli } from '@dps/core';
 
@@ -34,7 +35,7 @@ function fakeDevice(): DeviceStorage & { native: boolean } {
 }
 
 const device = fakeDevice();
-const periballon = vi.hoisted(() => ({ call: vi.fn(() => ({ deigma: true })) }));
+const periballon = vi.hoisted(() => ({ call: vi.fn((_suskevi: unknown, _session: unknown) => ({ deigma: true })) }));
 
 vi.mock('./vault.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./vault.js')>();
@@ -70,32 +71,38 @@ vi.mock('@aparajita/capacitor-biometric-auth', () => ({
   AndroidBiometryStrength: { weak: 'weak' },
 }));
 
-/** Παιδί που διαβάζει το context — μόνο από εκεί περνάει το restoreBackupFromFile. */
-function RestoreChild({ onDone }: { onDone: () => void }) {
-  const controls = useVaultSecurity() as VaultSecurityControls | null;
-  void (async () => {
-    if (controls === null) return;
-    try {
-      await controls.restoreBackupFromFile(new File(['backup'], 'b.dpsbackup'), 'backup-password-12345678');
-    } catch {
-      onDone();
-    }
-    onDone();
-  })();
-  return <div data-testid="restore-child" />;
+/** Αποτέλεσμα ενέργειας που τρέχει μέσα στο context: επιτυχία με τιμή ή σφάλμα με το μήνυμά του. */
+type ApotelesmaEnergeias = { readonly ok: true; readonly timi: unknown } | { readonly ok: false; readonly minima: string };
+
+/** Συλλέκτης αποτελεσμάτων: τα expect του test τρέχουν πάνω σε ό,τι έφτασε εδώ, όχι μέσα σε promise. */
+function dexaApotelesmata(): { readonly apotelesmata: ApotelesmaEnergeias[]; readonly onApotelesma: (apotelesma: ApotelesmaEnergeias) => void } {
+  const apotelesmata: ApotelesmaEnergeias[] = [];
+  return { apotelesmata, onApotelesma: (apotelesma) => { apotelesmata.push(apotelesma); } };
 }
 
-/** Παιδί που εκτελεί μια ενέργεια μέσω του context. */
-function SecurityChild({ action }: { action: (controls: VaultSecurityControls) => Promise<void> }) {
+/** Παιδί που τρέχει ΜΙΑ ενέργεια μέσω του context, μόλις υπάρχει ανοιχτό vault, και δίνει το αποτέλεσμά της στο `onApotelesma`. */
+function SecurityChild({ action, onApotelesma }: { action: (controls: VaultSecurityControls) => Promise<unknown>; onApotelesma: (apotelesma: ApotelesmaEnergeias) => void }) {
   const controls = useVaultSecurity() as VaultSecurityControls | null;
-  void (async () => {
-    if (controls === null) return;
-    await action(controls);
-  })();
+  const ekkinise = useRef(false);
+  useEffect(() => {
+    if (controls === null || ekkinise.current) return;
+    ekkinise.current = true;
+    action(controls).then(
+      (timi) => { onApotelesma({ ok: true, timi }); },
+      (reason: unknown) => { onApotelesma({ ok: false, minima: reason instanceof Error ? reason.message : String(reason) }); },
+    );
+  });
   return <div data-testid="security-child" />;
 }
 
-/** Φτιάχνει session που θα κάνει το component έτοιμο ('ready'). */
+/** Μήνυμα που επιστρέφει το restore από το context όταν το vault είναι ήδη ανοιχτό. */
+const MINIMA_ENERGO_VAULT = 'Η επαναφορά backup επιτρέπεται μόνο σε καθαρή εγκατάσταση. Η συσκευή περιέχει ήδη ενεργό vault.';
+
+/** Αλλάζει την ορατότητα της σελίδας και ειδοποιεί το `visibilitychange`, όπως κάνει ο browser. */
+function allaxeOratotita(katastasi: 'hidden' | 'visible'): void {
+  Object.defineProperty(document, 'visibilityState', { value: katastasi, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
 
 /** Κάνει το component έτοιμο (μοντέλο 'setup' ή 'unlock'). */
 async function mount(mode: 'setup' | 'unlock'): Promise<void> {
@@ -129,6 +136,7 @@ describe('vault-gate.tsx — τοπικό vault', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    allaxeOratotita('visible');
   });
 
   it('είναι έτοιμο όταν δεν υπάρχει vault', async () => {
@@ -332,28 +340,42 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     expect(screen.getByText('Απενεργοποίηση βιομετρικού ξεκλειδώματος')).toBeTruthy();
     fireEvent.click(screen.getByText('Απενεργοποίηση βιομετρικού ξεκλειδώματος'));
     await waitFor(() => expect(device.mystika.svise).toHaveBeenCalledOnce());
+    expect(device.mystika.svise).toHaveBeenCalledWith('vault_biometric_unlock');
+    // Μετά την αφαίρεση το κουμπί φεύγει από την οθόνη.
+    await waitFor(() => expect(screen.queryByText('Απενεργοποίηση βιομετρικού ξεκλειδώματος')).toBeNull());
   });
 
   it('ενεργοποιεί βιομετρικά στην ανάκτηση', async () => {
     device.native = true;
     biometric.checkBiometry.mockResolvedValue({ isAvailable: true });
+    vi.mocked(device.mystika.pare).mockResolvedValue(null);
     vi.mocked(device.mystika.vale).mockResolvedValue(undefined);
+    fakeVault.exportBiometricUnlockKey.mockResolvedValue('encoded-key');
     fakeVault.vaultExists.mockResolvedValue(false);
-    fakeVault.createVault.mockResolvedValue({ session: { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession, recoveryKey: 'RECOVERY-KEY' });
+    const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
+    fakeVault.createVault.mockResolvedValue({ session, recoveryKey: 'RECOVERY-KEY' });
     render(<VaultGate>παιδί</VaultGate>);
     await waitFor(() => expect(screen.queryByText('Έλεγχος τοπικής αποθήκευσης…')).toBeNull());
     fireEvent.change(screen.getByLabelText('Κύριος κωδικός · τουλάχιστον 12 χαρακτήρες'), { target: { value: 'kwdikos-test-12345678' } });
     fireEvent.change(screen.getByLabelText('Επιβεβαίωση κύριου κωδικού'), { target: { value: 'kwdikos-test-12345678' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Δημιουργία κρυπτογραφημένου vault' }));
     await waitFor(() => expect(screen.getByText('Το αποθήκευσα — άνοιγμα εφαρμογής')).toBeTruthy());
-    // Το κουμπί βιομετρικών εμφανίζεται μόνο με native συσκευή.
-    expect(screen.queryByText('Προαιρετικό γρήγορο ξεκλείδωμα με Face ID / δακτυλικό αποτύπωμα')).toBeNull();
+    // Το κουμπί ενεργοποίησης εμφανίζεται στην ανάκτηση: native συσκευή, διαθέσιμα βιομετρικά, χωρίς ήδη ενεργοποιημένο κλειδί.
+    fireEvent.click(screen.getByText('Προαιρετικό γρήγορο ξεκλείδωμα με Face ID / δακτυλικό αποτύπωμα'));
+    await waitFor(() => expect(device.mystika.vale).toHaveBeenCalledOnce());
+    expect(biometric.authenticate).toHaveBeenCalledOnce();
+    expect(device.mystika.vale).toHaveBeenCalledWith('vault_biometric_unlock', 'encoded-key');
+    expect(fakeVault.exportBiometricUnlockKey.mock.calls[0]?.[0]).toBe(session);
+    // Μετά την ενεργοποίηση το κουμπί φεύγει από την οθόνη.
+    await waitFor(() => expect(screen.queryByText('Προαιρετικό γρήγορο ξεκλείδωμα με Face ID / δακτυλικό αποτύπωμα')).toBeNull());
   });
 
   it('ενεργοποιεί βιομετρικά στη συσκευή με βιομετρικά', async () => {
     device.native = true;
     biometric.checkBiometry.mockResolvedValue({ isAvailable: true });
     vi.mocked(device.mystika.pare).mockResolvedValue(null);
+    vi.mocked(device.mystika.vale).mockResolvedValue(undefined);
+    fakeVault.exportBiometricUnlockKey.mockResolvedValue('encoded-key');
     fakeVault.vaultExists.mockResolvedValue(false);
     fakeVault.createVault.mockResolvedValue({ session: { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession, recoveryKey: 'RECOVERY-KEY' });
     render(<VaultGate>παιδί</VaultGate>);
@@ -366,23 +388,31 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     fireEvent.click(screen.getByText('Προαιρετικό γρήγορο ξεκλείδωμα με Face ID / δακτυλικό αποτύπωμα'));
     await waitFor(() => expect(biometric.authenticate).toHaveBeenCalledOnce());
     await waitFor(() => expect(device.mystika.vale).toHaveBeenCalledOnce());
+    expect(device.mystika.vale).toHaveBeenCalledWith('vault_biometric_unlock', 'encoded-key');
   });
 
-  it('ενεργοποιεί βιομετρικά με κλειδί session', async () => {
+  it('ενεργοποιεί βιομετρικά με κλειδί session και ανοίγει την εφαρμογή με το ίδιο session', async () => {
     device.native = true;
     biometric.checkBiometry.mockResolvedValue({ isAvailable: true });
+    vi.mocked(device.mystika.pare).mockResolvedValue(null);
     vi.mocked(device.mystika.vale).mockResolvedValue(undefined);
     fakeVault.exportBiometricUnlockKey.mockResolvedValue('encoded-key');
     fakeVault.vaultExists.mockResolvedValue(false);
-    fakeVault.createVault.mockResolvedValue({ session: { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession, recoveryKey: 'RECOVERY-KEY' });
+    const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
+    fakeVault.createVault.mockResolvedValue({ session, recoveryKey: 'RECOVERY-KEY' });
     render(<VaultGate>παιδί</VaultGate>);
     await waitFor(() => expect(screen.queryByText('Έλεγχος τοπικής αποθήκευσης…')).toBeNull());
     fireEvent.change(screen.getByLabelText('Κύριος κωδικός · τουλάχιστον 12 χαρακτήρες'), { target: { value: 'kwdikos-test-12345678' } });
     fireEvent.change(screen.getByLabelText('Επιβεβαίωση κύριου κωδικού'), { target: { value: 'kwdikos-test-12345678' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Δημιουργία κρυπτογραφημένου vault' }));
     await waitFor(() => expect(screen.getByText('Το αποθήκευσα — άνοιγμα εφαρμογής')).toBeTruthy());
+    // Το κλειδί βιομετρικού ξεκλειδώματος παράγεται από το session του νέου vault.
+    fireEvent.click(screen.getByText('Προαιρετικό γρήγορο ξεκλείδωμα με Face ID / δακτυλικό αποτύπωμα'));
+    await waitFor(() => expect(device.mystika.vale).toHaveBeenCalledWith('vault_biometric_unlock', 'encoded-key'));
+    expect(fakeVault.exportBiometricUnlockKey.mock.calls[0]?.[0]).toBe(session);
     fireEvent.click(screen.getByText('Το αποθήκευσα — άνοιγμα εφαρμογής'));
     await waitFor(() => expect(periballon.call).toHaveBeenCalledOnce());
+    expect(periballon.call.mock.calls[0]?.[1]).toBe(session);
     expect(screen.queryByText('Το αποθήκευσα — άνοιγμα εφαρμογής')).toBeNull();
   });
 
@@ -390,24 +420,27 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
-    const utils = render(<VaultGate>παιδί</VaultGate>);
+    const utils = render(<VaultGate><p data-testid="efarmogi">παιδί</p></VaultGate>);
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(utils.container.querySelector('form')).not.toBeNull();
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    fireEvent.change(screen.getByLabelText('Κύριος κωδικός ή recovery key'), { target: { value: 'main-password-12345678' } });
+    fireEvent.submit(utils.container.querySelector('form')!);
+    // Ξεκλείδωμα πρώτα: η εφαρμογή εμφανίζεται και η φόρμα φεύγει.
+    await waitFor(() => expect(screen.getByTestId('efarmogi')).toBeTruthy());
+    expect(utils.container.querySelector('form')).toBeNull();
+    allaxeOratotita('hidden');
+    // Μετά το παρασκήνιο: η εφαρμογή κλείνει και ξαναεμφανίζεται η φόρμα ξεκλειδώματος.
+    await waitFor(() => expect(screen.queryByTestId('efarmogi')).toBeNull());
+    expect(screen.getByLabelText('Κύριος κωδικός ή recovery key')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ξεκλείδωμα' })).toBeTruthy();
   });
 
   it('δεν κλειδώνει όταν δεν υπάρχει ανοιχτό vault', async () => {
     fakeVault.vaultExists.mockResolvedValue(false);
     render(<VaultGate>παιδί</VaultGate>);
     await waitFor(() => expect(screen.getByText('Δημιουργία κρυπτογραφημένου vault')).toBeTruthy());
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
+    allaxeOratotita('hidden');
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByText('Δημιουργία κρυπτογραφημένου vault')).toBeTruthy();
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   });
 
   it('αρνείται επαναφορά από το context σε ενεργό vault χωρίς καμία διαγραφή', async () => {
@@ -416,78 +449,91 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     fakeVault.restoreEncryptedBackup.mockResolvedValue(undefined);
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
-    const errors: unknown[] = [];
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <SecurityChild action={async (controls) => {
-          try {
-            await controls.restoreBackupFromFile(new File(['backup'], 'b.dpsbackup'), 'backup-password-12345678');
-          } catch (err) {
-            errors.push(err);
-          }
-        }} />
+        <SecurityChild
+          action={(controls) => controls.restoreBackupFromFile(new File(['backup'], 'b.dpsbackup'), 'backup-password-12345678')}
+          onApotelesma={apotelesmata.onApotelesma}
+        />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(errors.length).toBe(1));
-    expect(String(errors[0])).toMatch(/καθαρή εγκατάσταση/i);
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    expect(apotelesmata.apotelesmata[0]).toEqual({ ok: false, minima: MINIMA_ENERGO_VAULT });
     expect(device.apothiki.diagrafi).not.toHaveBeenCalled();
     expect(device.mystika.svise).not.toHaveBeenCalled();
     expect(fakeVault.restoreEncryptedBackup).not.toHaveBeenCalled();
   });
 
-  it('δεν διαγράφει δεδομένα όταν η αποθήκη αποτυγχάνει σε ενεργό vault', async () => {
+  it('αρνείται επαναφορά σε ενεργό vault πριν διαβαστεί η αποθήκη', async () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     vi.mocked(device.apothiki.lista).mockRejectedValue(new Error('δεν διαβάζει'));
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <RestoreChild onDone={() => {}} />
+        <SecurityChild
+          action={(controls) => controls.restoreBackupFromFile(new File(['backup'], 'b.dpsbackup'), 'backup-password-12345678')}
+          onApotelesma={apotelesmata.onApotelesma}
+        />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('[data-testid="restore-child"]')).not.toBeNull());
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    expect(apotelesmata.apotelesmata[0]).toEqual({ ok: false, minima: MINIMA_ENERGO_VAULT });
+    expect(device.apothiki.lista).not.toHaveBeenCalled();
     expect(device.apothiki.diagrafi).not.toHaveBeenCalled();
     expect(device.mystika.svise).not.toHaveBeenCalled();
   });
 
-  it('δεν επιτρέπει context restore όταν η λίστα αποτυγχάνει', async () => {
+  it('αρνείται επαναφορά από το context ακόμη κι όταν η λίστα αποτυγχάνει', async () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     vi.mocked(device.apothiki.lista).mockResolvedValue({ ok: false, sfalma: {} as never });
     fakeVault.restoreEncryptedBackup.mockResolvedValue(undefined);
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <RestoreChild onDone={() => {}} />
+        <SecurityChild
+          action={(controls) => controls.restoreBackupFromFile(new File(['backup'], 'b.dpsbackup'), 'backup-password-12345678')}
+          onApotelesma={apotelesmata.onApotelesma}
+        />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('[data-testid="restore-child"]')).not.toBeNull());
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    expect(apotelesmata.apotelesmata[0]).toEqual({ ok: false, minima: MINIMA_ENERGO_VAULT });
     expect(device.apothiki.diagrafi).not.toHaveBeenCalled();
     expect(fakeVault.restoreEncryptedBackup).not.toHaveBeenCalled();
   });
 
-  it('δέρνει βιομετρικά με κλειδί αν και η συσκευή δεν είναι native', async () => {
+  it('δέρνει ενεργοποίηση βιομετρικών όταν η συσκευή δεν είναι native', async () => {
     device.native = false;
     biometric.checkBiometry.mockResolvedValue({ isAvailable: true });
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <SecurityChild action={async (controls) => {
-          await expect(controls.enableBiometrics()).rejects.toThrow('native vault');
-        }} />
+        <SecurityChild action={(controls) => controls.enableBiometrics()} onApotelesma={apotelesmata.onApotelesma} />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('[data-testid="security-child"]')).not.toBeNull());
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    expect(apotelesmata.apotelesmata[0]).toEqual({
+      ok: false,
+      minima: 'Τα βιομετρικά ξεκλειδώματα είναι διαθέσιμα μόνο αφού ανοίξει native vault.',
+    });
+    expect(biometric.authenticate).not.toHaveBeenCalled();
+    expect(device.mystika.vale).not.toHaveBeenCalled();
   });
 
   it('δέρνει βιομετρικά χωρίς συσκευή', async () => {
@@ -495,36 +541,36 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <SecurityChild action={async (controls) => {
-          await controls.disableBiometrics();
-        }} />
+        <SecurityChild action={(controls) => controls.disableBiometrics()} onApotelesma={apotelesmata.onApotelesma} />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('[data-testid="security-child"]')).not.toBeNull());
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    // Χωρίς native συσκευή η αφαίρεση είναι no-op: δεν πετάει και δεν αγγίζει το κλειδί.
+    expect(apotelesmata.apotelesmata[0]).toEqual({ ok: true, timi: undefined });
     expect(device.mystika.svise).not.toHaveBeenCalled();
   });
 
-  it('δέρνει βιομετρικά με κλειδί στη συσκευή', async () => {
+  it('ξεκλειδώνει με βιομετρικά όταν υπάρχει κλειδί στη συσκευή', async () => {
     device.native = true;
     biometric.checkBiometry.mockResolvedValue({ isAvailable: true });
     vi.mocked(device.mystika.pare).mockResolvedValue('biometric-key');
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
-    const utils = render(
-      <VaultGate>
-        <SecurityChild action={async () => {}} />
-      </VaultGate>,
-    );
+    fakeVault.unlockWithBiometricKey.mockResolvedValue(session);
+    const utils = render(<VaultGate>παιδί</VaultGate>);
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     await waitFor(() => expect(screen.getByText('Γρήγορο ξεκλείδωμα με βιομετρικά')).toBeTruthy());
     fireEvent.click(screen.getByText('Γρήγορο ξεκλείδωμα με βιομετρικά'));
-    await waitFor(() => expect(biometric.authenticate).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByText('παιδί')).toBeTruthy());
+    expect(biometric.authenticate).toHaveBeenCalledOnce();
     expect(device.mystika.pare).toHaveBeenCalledWith('vault_biometric_unlock');
+    expect(fakeVault.unlockWithBiometricKey).toHaveBeenCalledWith(device.apothiki, 'biometric-key');
   });
 
   it('δέρνει σφάλμα όταν λείπει το βιομετρικό κλειδί', async () => {
@@ -534,11 +580,7 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
-    const utils = render(
-      <VaultGate>
-        <SecurityChild action={async () => {}} />
-      </VaultGate>,
-    );
+    const utils = render(<VaultGate>παιδί</VaultGate>);
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     await waitFor(() => expect(screen.getByText('Γρήγορο ξεκλείδωμα με βιομετρικά')).toBeTruthy());
     vi.mocked(device.mystika.pare).mockResolvedValue(null);
@@ -565,15 +607,16 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
-    const utils = render(<VaultGate>παιδί</VaultGate>);
+    const utils = render(<VaultGate><p data-testid="efarmogi">παιδί</p></VaultGate>);
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('form')).toBeNull());
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    await new Promise((r) => setTimeout(r, 0));
+    // Ανοιχτό vault: η εφαρμογή εμφανίζεται και η φόρμα φεύγει.
+    await waitFor(() => expect(screen.getByTestId('efarmogi')).toBeTruthy());
+    expect(utils.container.querySelector('form')).toBeNull();
+    allaxeOratotita('hidden');
+    // Κλειδωμένο vault: η εφαρμογή φεύγει και ξαναεμφανίζεται η φόρμα ξεκλειδώματος.
+    await waitFor(() => expect(screen.queryByTestId('efarmogi')).toBeNull());
     expect(utils.container.querySelector('form')).not.toBeNull();
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   });
 
   it('δέρνει το αρχείο χωρίς files', async () => {
@@ -656,16 +699,18 @@ describe('vault-gate.tsx — τοπικό vault', () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <SecurityChild action={async (controls) => {
-          await expect(controls.enableBiometrics()).rejects.toThrow('Δεν υπάρχει διαθέσιμο βιομετρικό ξεκλείδωμα στη συσκευή.');
-        }} />
+        <SecurityChild action={(controls) => controls.enableBiometrics()} onApotelesma={apotelesmata.onApotelesma} />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('[data-testid="security-child"]')).not.toBeNull());
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    expect(apotelesmata.apotelesmata[0]).toEqual({ ok: false, minima: 'Δεν υπάρχει διαθέσιμο βιομετρικό ξεκλείδωμα στη συσκευή.' });
+    expect(biometric.authenticate).not.toHaveBeenCalled();
+    expect(device.mystika.vale).not.toHaveBeenCalled();
   });
 
   it('δέρνει σφάλμα όταν αποτυγχάνει η ενεργοποίηση των βιομετρικών', async () => {
@@ -716,18 +761,22 @@ describe('vault-gate.tsx — τοπικό vault', () => {
 
   it('δημιουργεί encrypted backup μέσω context', async () => {
     const session = { storage: device.apothiki, dataKey: {} as never } as unknown as VaultSession;
+    // Συνθετικό blob· η σύγκριση γίνεται με τιμή, ώστε να ελέγχεται ότι το context επιστρέφει ακριβώς ό,τι δίνει το vault.
+    const kryptografimeno = { synthetiko_backup: true } as unknown as Blob;
+    fakeVault.createEncryptedBackup.mockResolvedValue(kryptografimeno);
     fakeVault.vaultExists.mockResolvedValue(true);
     fakeVault.unlockVault.mockResolvedValue(session);
+    const apotelesmata = dexaApotelesmata();
     const utils = render(
       <VaultGate>
-        <SecurityChild action={async (controls) => {
-          await controls.createEncryptedBackup('backup-password-12345678');
-          expect(fakeVault.createEncryptedBackup).toHaveBeenCalledWith(device.apothiki, device.mystika, 'backup-password-12345678');
-        }} />
+        <SecurityChild action={(controls) => controls.createEncryptedBackup('backup-password-12345678')} onApotelesma={apotelesmata.onApotelesma} />
       </VaultGate>,
     );
     await waitFor(() => expect(utils.container.querySelector('form')).not.toBeNull());
     fireEvent.submit(utils.container.querySelector('form')!);
-    await waitFor(() => expect(utils.container.querySelector('[data-testid="security-child"]')).not.toBeNull());
+    await waitFor(() => expect(apotelesmata.apotelesmata).toHaveLength(1));
+    expect(apotelesmata.apotelesmata[0]).toEqual({ ok: true, timi: kryptografimeno });
+    expect(fakeVault.createEncryptedBackup).toHaveBeenCalledOnce();
+    expect(fakeVault.createEncryptedBackup).toHaveBeenCalledWith(device.apothiki, device.mystika, 'backup-password-12345678');
   });
 });

@@ -17,9 +17,27 @@ export interface TilemetriaEggrafi {
 /** Μέγιστος αριθμός καταγεγραμμένων συμβάντων στη μνήμη πριν την κυκλική αντικατάσταση. */
 export const MEGISTO_ORIO_EGGRAFON = 500;
 
-/** Μοτίβα κλειδιών που θεωρούνται ευαίσθητα ή περιέχουν PII/υλικό μαθήματος και πρέπει να γίνονται redact (D14). */
-const EYAISTHITA_MOTIVA =
-  /password|kodikos|token|secret|key|auth|pass|bearer|credential|cookie|email|user|username|onoma_?xristi|prompt|keimeno|body|content|headers|kefalides|jwt|session/i;
+/**
+ * Αυστηρή allowlist κλειδιών (D14): ό,τι δεν αναφέρεται εδώ γίνεται `[REDACTED]`, ώστε ένα νέο πεδίο
+ * να μη διαρρέει επειδή κανείς δεν θυμήθηκε να το απαγορεύσει. Κωδικοί μαθημάτων, ονόματα αρχείων,
+ * διαδρομές και στοιχεία χρήστη λείπουν σκόπιμα.
+ */
+const EPITREPTA_KEIMENA: ReadonlySet<string> = new Set([
+  'sfalma', 'sfalmaStack', 'minima', 'spanId', 'katastasi', 'vhima',
+  'montelo', 'selectedModel', 'selectedProvider', 'ergaleio',
+  'leitourgia', 'onomaLeitourgias', 'onoma_leitourgias',
+  'arxeio_id', 'enotita_id', 'enotitaId', // αδιαφανή τοπικά αναγνωριστικά
+]);
+
+/** Μετρητές και διάρκειες: περνούν ΜΟΝΟ ως αριθμός ή boolean, ποτέ ως κείμενο ή λίστα. */
+const EPITREPTOI_METRITES: ReadonlySet<string> = new Set([
+  'diarkeiaMs', 'latency', 'plithos', 'synolo', 'olokliromena', 'megaliteres', 'paraleifthikan', 'nea',
+  'allagmena', 'ametavlita', 'apotyxhmena', 'epanalipseis', 'epanalipsi', 'anamonos_ms', 'orio', 'selida',
+  'parapompes', 'enotites', 'meres', 'mathimata', 'monades', 'themata', 'antistoixiseis',
+  'kalles_ergaleion', 'arithmosThematon',
+]);
+
+const REDACTED = '[REDACTED]';
 
 /** Αφαιρεί query strings, fragments, API keys, JWTs, emails και ενσωματωμένα μυστικά από ελεύθερα κείμενα/URLs (D14). */
 export function scrub_keimeno_log(keimeno: string): string {
@@ -66,17 +84,26 @@ export function scrub_eyaisthita_dedomena(dedomena: unknown): unknown {
 
   const katharismeno: Record<string, unknown> = {};
   for (const [kleidi, timi] of Object.entries(dedomena as Record<string, unknown>)) {
-    if (EYAISTHITA_MOTIVA.test(kleidi)) {
-      katharismeno[kleidi] = '[REDACTED]';
-    } else if (typeof timi === 'string') {
-      katharismeno[kleidi] = scrub_keimeno_log(timi);
-    } else if (typeof timi === 'object' && timi !== null) {
-      katharismeno[kleidi] = scrub_eyaisthita_dedomena(timi);
-    } else {
-      katharismeno[kleidi] = timi;
-    }
+    katharismeno[scrub_keimeno_log(kleidi)] = scrub_pedio(kleidi, timi);
   }
   return katharismeno;
+}
+
+function scrub_pedio(kleidi: string, timi: unknown): unknown {
+  if (timi === null || timi === undefined) {
+    return timi;
+  }
+  if (Array.isArray(timi)) {
+    return timi.map((stoixeio) => scrub_pedio(kleidi, stoixeio));
+  }
+  if (typeof timi === 'object') {
+    // Το περιεχόμενο ελέγχεται πεδίο-πεδίο με την ίδια allowlist, όποιο κι αν είναι το εξωτερικό κλειδί.
+    return scrub_eyaisthita_dedomena(timi);
+  }
+  if (EPITREPTA_KEIMENA.has(kleidi)) {
+    return typeof timi === 'string' ? scrub_keimeno_log(timi) : timi;
+  }
+  return EPITREPTOI_METRITES.has(kleidi) && (typeof timi === 'number' || typeof timi === 'boolean') ? timi : REDACTED;
 }
 
 /** Καταγράφει ένα structured συμβάν στην τηλεμετρία. */

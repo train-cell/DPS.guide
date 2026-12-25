@@ -23,6 +23,7 @@ export default function EidopoiiseisRoute({ ypiresiesEidopoiseon }: Eidopoiiseis
   const profilId = rytheseis.energoProfilId;
   const [context, setContext] = useState<{ readonly courseTitle: string; readonly sectionTitle: string } | undefined>();
   const [programma, setProgramma] = useState<Programma | null>(null);
+  const [sfalmaPlanou, setSfalmaPlanou] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -31,6 +32,7 @@ export default function EidopoiiseisRoute({ ypiresiesEidopoiseon }: Eidopoiiseis
       if (!active) return;
       const computed = ypologise_koino_programma(dedomena, draft_apo_rytheseis(rytheseis), periballon.rologi);
       setProgramma(computed.programma);
+      setSfalmaPlanou(computed.sfalmaProgrammatos);
 
       if (!kodikosMathimatos) { setContext(undefined); return; }
       const [courses, chartState] = await Promise.all([
@@ -46,7 +48,11 @@ export default function EidopoiiseisRoute({ ypiresiesEidopoiseon }: Eidopoiiseis
       setContext(courseTitle && nextSection
         ? { courseTitle, sectionTitle: nextSection.titlos }
         : undefined);
-    })();
+    })().catch((aitia: unknown) => {
+      if (!active) return;
+      setProgramma(null);
+      setSfalmaPlanou(aitia instanceof Error ? aitia.message : 'άγνωστη αιτία');
+    });
     return () => { active = false; };
   }, [periballon.apothiki, periballon.rologi, kodikosMathimatos, proodhos, rytheseis, profilId]);
 
@@ -56,7 +62,8 @@ export default function EidopoiiseisRoute({ ypiresiesEidopoiseon }: Eidopoiiseis
       readonly leptaEidopoiseon?: number;
       readonly idiotikoiTitloiEidopoiseon?: boolean;
     }) => {
-      await enimerose_rytheseis(periballon.apothiki, patch);
+      const saved = await enimerose_rytheseis(periballon.apothiki, patch);
+      if (!saved.ok) throw new Error(saved.sfalma.minima);
       await ananeose?.();
     },
     [periballon.apothiki, ananeose],
@@ -64,15 +71,23 @@ export default function EidopoiiseisRoute({ ypiresiesEidopoiseon }: Eidopoiiseis
 
   const label = context ? `${context.courseTitle} · ${context.sectionTitle}` : '';
   return (
-    <RythisiesEidopoiseon
-      ypiresies={ypiresies}
-      onoma={label}
-      context={context}
-      programma={programma}
-      arxikaLepta={rytheseis.leptaEidopoiseon}
-      arxikoiIdiotikoiTitloi={rytheseis.idiotikoiTitloiEidopoiseon === true}
-      rologi={periballon.rologi}
-      onAllagiRythmiseon={onAllagiRythmiseon}
-    />
+    <>
+      {sfalmaPlanou !== null && (
+        <p role="alert" className="karta-ypokeimeno" data-testid="eidopoiseis-sfalma-planou">
+          Το πλάνο μελέτης δεν υπολογίστηκε, οπότε δεν μπορούν να προγραμματιστούν υπενθυμίσεις: {sfalmaPlanou}
+        </p>
+      )}
+      <RythisiesEidopoiseon
+        ypiresies={ypiresies}
+        onoma={label}
+        context={context}
+        programma={programma}
+        arxikesEnergies={rytheseis.einaiEidopoieseis}
+        arxikaLepta={rytheseis.leptaEidopoiseon}
+        arxikoiIdiotikoiTitloi={rytheseis.idiotikoiTitloiEidopoiseon === true}
+        rologi={periballon.rologi}
+        onAllagiRythmiseon={onAllagiRythmiseon}
+      />
+    </>
   );
 }

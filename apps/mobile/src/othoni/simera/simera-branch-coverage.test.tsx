@@ -6,7 +6,7 @@ import type { Checkin, Exetasi, Mathima, XartisMathimatos } from '@dps/core';
 import { topiki_imerominia_iso } from '@dps/core';
 import { proedapes_rytheseis } from '../../apothiki/apothiki-ypiresies.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
-import { pseudos_mathimata, pseudos_xartis } from '../../../test-fixtures/pseudomata/index.js';
+import { pare_xarti_mathimatos, pseudos_mathimata, pseudos_xartis } from '../../../test-fixtures/pseudomata/index.js';
 import { ParoxeApothekisis } from '../../apothiki/aperixirto.js';
 import { MnimiApothiki, type FakeRologi } from '@dps/core/testing';
 import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-periballon.js';
@@ -30,6 +30,8 @@ async function apodosi_simeras(
   epidoseis: {
     readonly mathimata?: readonly Mathima[];
     readonly xartis?: XartisMathimatos;
+    /** Χάρτες και άλλων μαθημάτων, ώστε η αλλαγή μαθήματος να φέρνει τα δικά του δεδομένα. */
+    readonly xartisAlla?: Readonly<Record<string, XartisMathimatos>>;
     readonly xartisKatastasi?: 'etimo' | 'adeio' | 'sfalma';
     readonly telies?: readonly string[];
     readonly checkins?: readonly Checkin[];
@@ -53,6 +55,9 @@ async function apodosi_simeras(
         ? JSON.stringify({ enotites: [] })
         : JSON.stringify(xartis)
   );
+  for (const [allosKodikos, allosXartis] of Object.entries(epidoseis.xartisAlla ?? {})) {
+    await apothiki.grapse_keimeno(`${allosKodikos}/.spoudes/xartis.json`, JSON.stringify(allosXartis));
+  }
   await apothiki.grapse_keimeno(
     `${kodikos}/proodhos.json`,
     JSON.stringify({ aristeiesEnotiton: epidoseis.telies ?? [], checkins: epidoseis.checkins ?? [] })
@@ -107,7 +112,7 @@ describe('simera — κατάσταση φόρτωσης και δεδομένω
 
   it('αποδίδει τη κατάσταση φόρτωσης πριν κλείσουν οι κλήσεις', async () => {
     const result = render(me_periballon_test(<MemoryRouter><Simera /></MemoryRouter>));
-    expect(result.getByTestId('katastasi-fortosi'));
+    expect(result.getByTestId('katastasi-fortosi')).toBeTruthy();
     await waitFor(
       () => {
         expect(result.queryByTestId('katastasi-fortosi')).toBeNull();
@@ -120,12 +125,12 @@ describe('simera — κατάσταση φόρτωσης και δεδομένω
   it('αποδίδει τα στοιχεία όταν ο χάρτης είναι έτοιμος', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    expect(result.getByTestId('simera-ekran'));
-    expect(result.getByTestId('simera-stoxoi'));
-    expect(result.getByTestId('simera-daiktylos'));
-    expect(result.getByTestId('simera-radar-perioxi'));
-    expect(result.getByTestId('simera-seri'));
-    expect(result.getByTestId('simera-checkin'));
+    expect(result.getByTestId('simera-ekran')).toBeTruthy();
+    expect(result.getByTestId('simera-stoxoi')).toBeTruthy();
+    expect(result.getByTestId('simera-daiktylos')).toBeTruthy();
+    expect(result.getByTestId('simera-radar-perioxi')).toBeTruthy();
+    expect(result.getByTestId('simera-seri')).toBeTruthy();
+    expect(result.getByTestId('simera-checkin')).toBeTruthy();
     result.unmount();
   });
 
@@ -160,7 +165,7 @@ describe('simera — κατάσταση φόρτωσης και δεδομένω
       },
       { timeout: 3000 }
     );
-    expect(result.getByTestId('epanalipsi'));
+    expect(result.getByTestId('epanalipsi')).toBeTruthy();
     result.unmount();
   });
 
@@ -188,10 +193,13 @@ describe('simera — κατάσταση φόρτωσης και δεδομένω
     result.unmount();
   });
 
-  it('δεν εμφανίζει ενεργό μάθημα όταν δεν υπάρχουν μαθήματα', async () => {
+  it('με κενή λίστα μαθημάτων δείχνει τον αποθηκευμένο κωδικό ως ενεργό μάθημα χωρίς τίτλο', async () => {
     const result = await apodosi_simeras({ mathimata: [] });
     await periimeno_fortosi(result);
-    expect(result.queryByText('ΠΛΗ201 - Μάθημα'));
+    // Ο κωδικός ΠΛΗ201 είναι αποθηκευμένος ως ενεργός· χωρίς δεδομένα μαθήματος μένει η γενική ετικέτα.
+    expect(result.getByText('ΠΛΗ201 - Μάθημα')).toBeTruthy();
+    expect(result.queryByText('ΠΛΗ201 - Προγραμματισμός')).toBeNull();
+    expect(result.queryAllByRole('button', { name: 'ΠΛΗ201' })).toHaveLength(0);
     result.unmount();
   });
 });
@@ -420,8 +428,8 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
     ];
     const result = await apodosi_simeras({ exetaseis });
     await periimeno_fortosi(result);
-    expect(result.getByText((text) => text.includes('Επόμενη εξέταση: ΠΛΗ201')));
-    expect(result.getByText('9ημ.'));
+    expect(result.getByText('Επόμενη εξέταση: ΠΛΗ201')).toBeTruthy();
+    expect(result.getByText('9ημ.')).toBeTruthy();
     result.unmount();
   });
 
@@ -445,17 +453,36 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
   });
 
   it('επιλέγει μάθημα με κλικ στην κάψουλα', async () => {
-    const result = await apodosi_simeras({ kodikos: 'ΠΛΗ101' });
+    const result = await apodosi_simeras({
+      kodikos: 'ΠΛΗ101',
+      xartis: pare_xarti_mathimatos('ΠΛΗ101'),
+      xartisAlla: { ΠΛΗ201: pare_xarti_mathimatos('ΠΛΗ201') },
+    });
     await periimeno_fortosi(result);
-    const kapsules = result.queryAllByRole('button', { name: 'ΠΛΗ101' });
-    expect(kapsules.length).toBe(1);
-    fireEvent.click(kapsules[0]!);
+    const kapsoula = (kodikos: string) => result.queryAllByRole('button', { name: kodikos });
+    expect(kapsoula('ΠΛΗ101')).toHaveLength(1);
+    expect(kapsoula('ΠΛΗ101')[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(result.getByText('ΠΛΗ101 - Δομές Δεδομένων')).toBeTruthy();
+    expect(result.getByTestId('simera-stoxoi').textContent).toContain('Στοίβες & Ουρές');
+
+    expect(kapsoula('ΠΛΗ201')).toHaveLength(1);
+    fireEvent.click(kapsoula('ΠΛΗ201')[0]!);
     await waitFor(
       () => {
-        expect(result.getByTestId('simera-checkin')).not.toBeNull();
+        expect(result.getByText('ΠΛΗ201 - Προγραμματισμός')).toBeTruthy();
       },
       { timeout: 3000 }
     );
+    expect(kapsoula('ΠΛΗ201')[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(kapsoula('ΠΛΗ101')[0]!.getAttribute('aria-pressed')).toBe('false');
+    // Οι στόχοι ακολουθούν το νέο μάθημα: φεύγουν τα στοιχεία του ΠΛΗ101 και έρχονται του ΠΛΗ201.
+    await waitFor(
+      () => {
+        expect(result.getByTestId('simera-stoxoi').textContent).toContain('Βασικές αρχές και ιστορικό');
+      },
+      { timeout: 3000 }
+    );
+    expect(result.getByTestId('simera-stoxoi').textContent).not.toContain('Στοίβες & Ουρές');
     result.unmount();
   });
 
@@ -487,7 +514,8 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
     ];
     const result = await apodosi_simeras({ exetaseis });
     await periimeno_fortosi(result);
-    expect(result.getByText((text) => text.includes('Επόμενη εξέταση: ΠΛΗ101')));
+    expect(result.getByText('Επόμενη εξέταση: ΠΛΗ101')).toBeTruthy();
+    expect(result.queryByText('Επόμενη εξέταση: ΠΛΗ201')).toBeNull();
     result.unmount();
   });
 
@@ -518,14 +546,14 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
   it('δείχνει τον τίτλο του ενεργού μαθήματος', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    expect(result.getByText((text) => text.includes('ΠΛΗ201 - Προγραμματισμός')));
+    expect(result.getByText('ΠΛΗ201 - Προγραμματισμός')).toBeTruthy();
     result.unmount();
   });
 
   it('δείχνει τον τίτλο χωρίς ενεργό μάθημα', async () => {
     const result = await apodosi_simeras({ mathimata: [], kodikos: 'ΠΛΗ999' });
     await periimeno_fortosi(result);
-    expect(result.getByText((text) => text.includes('ΠΛΗ999 - Μάθημα')));
+    expect(result.getByText('ΠΛΗ999 - Μάθημα')).toBeTruthy();
     result.unmount();
   });
 
@@ -583,8 +611,8 @@ describe('simera — στόχοι και ολοκλήρωση', () => {
   it('δίνει συνεχόμενη ενότητα στο κουμπί μελέτης', async () => {
     const result = await apodosi_simeras();
     await periimeno_fortosi(result);
-    const links = result.getAllByRole('link');
-    expect(links[0]!.getAttribute('href')).toBe('/odigos/en-1');
+    const syndesi = result.getByRole('link', { name: /Συνέχιση επόμενης ενότητας/ });
+    expect(syndesi.getAttribute('href')).toBe('/odigos/en-1');
     result.unmount();
   });
 
@@ -596,8 +624,8 @@ describe('simera — στόχοι και ολοκλήρωση', () => {
       },
       { timeout: 3000 }
     );
-    const links = result.getAllByRole('link');
-    expect(links[0]!.getAttribute('href')).toBe('/mathimata');
+    const syndesi = result.getByRole('link', { name: /Σύνδεση και συγχρονισμός μαθήματος/ });
+    expect(syndesi.getAttribute('href')).toBe('/mathimata');
     result.unmount();
   });
 

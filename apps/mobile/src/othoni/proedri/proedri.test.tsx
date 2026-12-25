@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ok, apotyxia } from '@dps/core';
@@ -218,6 +218,19 @@ function apotelesma_ergazias(children: ReactElement): ReactElement {
   return me_periballon_test(<MemoryRouter>{children}</MemoryRouter>);
 }
 
+/** Τα data-testid των καρτών πανεπιστημίων που εμφανίζονται τώρα, με τη σειρά εμφάνισης. */
+function kartes_panepistimiou(): string[] {
+  return Array.from(document.querySelectorAll('[data-testid^="karta-panepistimiou-"]')).map(
+    (stoixeio) => stoixeio.getAttribute('data-testid') ?? '',
+  );
+}
+
+/** Δείχνει τη διαδρομή που είναι ενεργή τώρα, ώστε η δοκιμή να ελέγχει τον προορισμό της πλοήγησης. */
+function DiadromiProbe() {
+  const { pathname } = useLocation();
+  return <p data-testid="diadromi-probe">{pathname}</p>;
+}
+
 describe('Proedri — onboarding wizard με render', () => {
   beforeEach(() => {
     mocks.syndesi_kai_anaktisi_mathimaton.mockResolvedValue(ok(pseudos_mathimata()));
@@ -231,27 +244,28 @@ describe('Proedri — onboarding wizard με render', () => {
 
   it('αποδίδει το πρώτο βήμα και το κουμπί επόμενου', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
-    expect(screen.getByTestId('proedri-ekran'));
+    expect(screen.getByTestId('proedri-ekran')).toBeTruthy();
     expect(screen.getByTestId('onboarding-epomeno-koumpi').textContent).toContain('Επόμενο: Ίδρυμα →');
-    expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια'));
+    expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια')).toBeTruthy();
   });
 
   it('μεταβαίνει στα επόμενα βήματα με το κουμπί', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    expect(screen.getByText('Βήμα 2 από 4 • Επιλογή Ιδρύματος'));
+    expect(screen.getByText('Βήμα 2 από 4 • Επιλογή Ιδρύματος')).toBeTruthy();
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια'));
-    expect(screen.getByTestId('proedri-forma'));
+    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια')).toBeTruthy();
+    const vima3 = screen.getByTestId('proedri-forma').closest('.onboarding-vima-periexomeno');
+    expect(vima3?.classList.contains('vima-energo')).toBe(true);
   });
 
   it('το κουμπί Αλλαγή επιστρέφει στο βήμα 2', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια'));
+    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια')).toBeTruthy();
     fireEvent.click(screen.getByText('Αλλαγή'));
-    expect(screen.getByText('Βήμα 2 από 4 • Επιλογή Ιδρύματος'));
+    expect(screen.getByText('Βήμα 2 από 4 • Επιλογή Ιδρύματος')).toBeTruthy();
   });
 
   it('οι κάρτες πανεπιστημίου αλλάζουν το επιλεγμένο και το base url', () => {
@@ -289,25 +303,38 @@ describe('Proedri — onboarding wizard με render', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     const input = screen.getByTestId('anazitisi-panepistimiou-pedio');
     fireEvent.change(input, { target: { value: 'όχι-ουτε-ελληνικά' } });
-    await waitFor(async () => {
-      expect(screen.getByTestId('lista-panepistimion-keno'));
+    await waitFor(() => {
+      expect(screen.getByTestId('lista-panepistimion-keno')).toBeTruthy();
     }, { timeout: 5000 });
-    expect(screen.getByTestId('koumpi-epilogi-custom'));
+    expect(screen.getByTestId('koumpi-epilogi-custom')).toBeTruthy();
     fireEvent.click(screen.getByTestId('koumpi-epilogi-custom'));
     expect(screen.queryByTestId('lista-panepistimion-keno')).toBeNull();
+    expect(kartes_panepistimiou()).toEqual(['karta-panepistimiou-custom-2']);
   });
 
   it('η αναζήτηση αφαίρει τα αποτελέσματα και τα επαναφέρει', async () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     const input = screen.getByTestId('anazitisi-panepistimiou-pedio');
-    fireEvent.change(input, { target: { value: 'αθήνα' } });
-    await waitFor(async () => {
-      expect(screen.queryAllByTestId('karta-panepistimiou').length).toBeLessThan(10);
+    const plires = kartes_panepistimiou();
+    expect(plires.length).toBeGreaterThan(1);
+    fireEvent.change(input, { target: { value: 'Ιόνιο' } });
+    await waitFor(() => {
+      expect(kartes_panepistimiou()).toEqual(['karta-panepistimiou-ionio_di']);
     }, { timeout: 5000 });
     fireEvent.change(input, { target: { value: '' } });
-    await waitFor(async () => {
-      expect(screen.getByTestId('lista-panepistimion'));
+    await waitFor(() => {
+      expect(screen.getByTestId('lista-panepistimion')).toBeTruthy();
+      expect(kartes_panepistimiou()).toEqual(plires);
     }, { timeout: 5000 });
+  });
+
+  // Το placeholder υπόσχεται αναζήτηση «σχολής, τμήματος ή πόλης».
+  it('η αναζήτηση βρίσκει σχολές και με το όνομα της πόλης τους', async () => {
+    render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
+    fireEvent.change(screen.getByTestId('anazitisi-panepistimiou-pedio'), { target: { value: 'Αθήνα' } });
+    const kartes = kartes_panepistimiou();
+    expect(kartes).toEqual(expect.arrayContaining(['karta-panepistimiou-uoa', 'karta-panepistimiou-aueb']));
+    expect(kartes).not.toContain('karta-panepistimiou-ionio_di');
   });
 
   it('οι κάψουλες φίλτρων αλλάζουν την κατηγορία', () => {
@@ -331,14 +358,14 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
     fireEvent.submit(screen.getByTestId('proedri-forma'));
-    await waitFor(async () => {
-      expect(screen.getByText('Επιτυχής σύνδεση'));
+    await waitFor(() => {
+      expect(screen.getByText('Επιτυχής σύνδεση')).toBeTruthy();
     }, { timeout: 5000 });
-    expect(screen.getByText('Μαθήματα: 4'));
-    expect(screen.getByText('Βήμα 4 από 4 • Ολοκλήρωση & Επισκόπηση'));
+    expect(screen.getByText('Μαθήματα: 4')).toBeTruthy();
+    expect(screen.getByText('Βήμα 4 από 4 • Ολοκλήρωση & Επισκόπηση')).toBeTruthy();
     expect(screen.getAllByTestId('proedri-eisodos-koumpi').length).toBeGreaterThan(0);
-    expect(screen.getByText('Πανεπιστήμιο Πειραιώς').textContent).toBeDefined();
-    expect(screen.getByText('https://thales.cs.unipi.gr').textContent).toBeDefined();
+    expect(screen.getByText('Πανεπιστήμιο Πειραιώς').textContent).toBe('Πανεπιστήμιο Πειραιώς');
+    expect(screen.getByText('https://thales.cs.unipi.gr').textContent).toBe('https://thales.cs.unipi.gr');
   });
 
   it('η σύνδεση αποτυγχάνει με μήνυμα σφάλματος', async () => {
@@ -349,11 +376,16 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
     fireEvent.submit(screen.getByTestId('proedri-forma'));
-    await waitFor(async () => {
-      expect(screen.getByText('Λάθος διαπιστευτήρια.'));
+    await waitFor(() => {
+      expect(screen.getByText('Λάθος διαπιστευτήρια.')).toBeTruthy();
     }, { timeout: 5000 });
-    expect(screen.getByText('Δοκίμασε ξανά'));
+    expect(screen.getByTestId('katastasi-sfalma').textContent).toContain('Λάθος διαπιστευτήρια.');
+    expect(screen.getByText('Δοκίμασε ξανά')).toBeTruthy();
     expect(screen.queryByText('Επιτυχής σύνδεση')).toBeNull();
+    // Χωρίς επιτυχή σύνδεση δεν ανοίγει το Βήμα 4 (D04).
+    expect(screen.queryByText('Βήμα 4 από 4 • Ολοκλήρωση & Επισκόπηση')).toBeNull();
+    expect(screen.queryByText('Είσοδος στην Εφαρμογή ✓')).toBeNull();
+    expect(screen.queryByTestId('proedri-eisodos-koumpi')).toBeNull();
   });
 
   it('η σύνδεση διέρρηκνυται και εμφανίζει άγνωστο σφάλμα', async () => {
@@ -362,8 +394,8 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
     fireEvent.submit(screen.getByTestId('proedri-forma'));
-    await waitFor(async () => {
-      expect(screen.getByText('Η σύνδεση διέκοψε απρόσμενα. Μπορείς να δοκιμάσεις ξανά.'));
+    await waitFor(() => {
+      expect(screen.getByText('Η σύνδεση διέκοψε απρόσμενα. Μπορείς να δοκιμάσεις ξανά.')).toBeTruthy();
     }, { timeout: 5000 });
   });
 
@@ -373,11 +405,16 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
     fireEvent.submit(screen.getByTestId('proedri-forma'));
-    await waitFor(async () => {
-      expect(screen.getByTestId('katastasi-sfalma'));
+    await waitFor(() => {
+      expect(screen.getByTestId('katastasi-sfalma')).toBeTruthy();
     }, { timeout: 5000 });
+    expect(mocks.syndesi_kai_anaktisi_mathimaton).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('epanalipsi'));
-    expect(screen.getByTestId('katastasi-fortosi'));
+    expect(mocks.syndesi_kai_anaktisi_mathimaton).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('katastasi-fortosi')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId('katastasi-sfalma')).toBeTruthy();
+    }, { timeout: 5000 });
   });
 
   it('η επόμενη ενέργεια στο βήμα 4 πηγαίνει στην οθόνη σήμερα', async () => {
@@ -387,9 +424,11 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    await waitFor(async () => {
-      expect(screen.getByText('Είσοδος στην Εφαρμογή ✓'));
+    await waitFor(() => {
+      expect(screen.getByText('Είσοδος στην Εφαρμογή ✓')).toBeTruthy();
     }, { timeout: 5000 });
+    // Η είσοδος του Βήματος 4 έχει router-link προς την οθόνη σήμερα.
+    expect(screen.getByTestId('proedri-eisodos-koumpi').getAttribute('router-link')).toBe('/simera');
   });
 
   it('η οθόνη πετάει όταν λείπει το production Periballon provider', () => {
@@ -403,31 +442,49 @@ describe('Proedri — onboarding wizard με render', () => {
   it('η γραμμή προόδου πηγαίνει στα βήματα με το κλικ', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     fireEvent.click(screen.getByLabelText('Μετάβαση στο Βήμα 3'));
-    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια'));
+    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('3');
+    fireEvent.click(screen.getByLabelText('Μετάβαση στο Βήμα 4'));
+    expect(screen.getByText('Βήμα 3 από 4 • Σύνδεση & Διαπιστευτήρια')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Μετάβαση στο Βήμα 1'));
-    expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια'));
+    expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1');
   });
 
   it('το κουμπί πίσω γυρίζει στο προηγούμενο βήμα', () => {
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    expect(screen.getByText('Βήμα 2 από 4 • Επιλογή Ιδρύματος'));
+    expect(screen.getByText('Βήμα 2 από 4 • Επιλογή Ιδρύματος')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Προηγούμενο βήμα'));
-    expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια'));
+    expect(screen.getByText('Βήμα 1 από 4 • Φιλοσοφία & Ασφάλεια')).toBeTruthy();
   });
 
   it('η μετάβαση από το βήμα 4 καλεί την πλοήγηση μετά από επιτυχή σύνδεση', async () => {
-    render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
+    render(
+      me_periballon_test(
+        <MemoryRouter initialEntries={['/proedri']}>
+          <Routes>
+            <Route path="/proedri" element={<Proedri periballon={ftiaxe_periballon()} />} />
+            <Route path="/simera" element={<p>Οθόνη σήμερα</p>} />
+          </Routes>
+          <DiadromiProbe />
+        </MemoryRouter>
+      )
+    );
     fireEvent.change(screen.getByTestId('proedri-gramma-xristis'), { target: { value: 'user' } });
     fireEvent.change(screen.getByTestId('proedri-gramma-kodikos'), { target: { value: 'pass' } });
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     await waitFor(() => {
-      expect(screen.getByText('Είσοδος στην Εφαρμογή ✓'));
+      expect(screen.getByText('Είσοδος στην Εφαρμογή ✓')).toBeTruthy();
     }, { timeout: 5000 });
+    expect(screen.getByTestId('diadromi-probe').textContent).toBe('/proedri');
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
-    expect(screen.getByTestId('proedri-ekran')).toBeDefined();
+    await waitFor(() => {
+      expect(screen.getByTestId('diadromi-probe').textContent).toBe('/simera');
+    }, { timeout: 5000 });
+    expect(screen.getByText('Οθόνη σήμερα')).toBeTruthy();
   });
 
   it('η επιλογή του custom ιδρύματος δεν αλλάζει το base url', () => {
@@ -444,10 +501,13 @@ describe('Proedri — onboarding wizard με render', () => {
     // η αναζήτηση δεν βγάζει αποτελέσματα, οπότε βγάζει το κενό και το custom κουμπί
     const input = screen.getByTestId('anazitisi-panepistimiou-pedio');
     fireEvent.change(input, { target: { value: 'όχι-ουτε-ελληνικά' } });
-    expect(screen.getByTestId('lista-panepistimion-keno')).toBeDefined();
+    expect(screen.getByTestId('lista-panepistimion-keno')).toBeTruthy();
     fireEvent.click(screen.getByTestId('koumpi-epilogi-custom'));
-    expect(screen.getByText('ΠΑΠΕΙ'));
-    expect(screen.getByTestId('karta-panepistimiou-custom-2')).toBeDefined();
+    // Το «custom» δεν υπάρχει στη λίστα της δοκιμής (έχει μετονομαστεί σε custom-2), οπότε
+    // το ίδρυμα επιλογής πέφτει στην προεπιλογή ΠΑΠΕΙ και το base url μένει ως έχει.
+    expect(screen.getByText('ΠΑΠΕΙ')).toBeTruthy();
+    expect(screen.getByTestId('proedri-gramma-base').getAttribute('value')).toBe(PROEDRI_BASE_URL);
+    expect(kartes_panepistimiou()).toEqual(['karta-panepistimiou-custom-2']);
   });
 
   it('η καρτα επιλέγεται με Enter και με Space', () => {
@@ -473,14 +533,14 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.change(screen.getByLabelText('Πρότυπο portal'), { target: { value: 'moodle' } });
-    expect(screen.getByTestId('proedri-moodle-token')).toBeDefined();
+    expect(screen.getByTestId('proedri-moodle-token')).toBeTruthy();
     expect(screen.queryByText('Αυτό το portal δεν έχει συνδετήρα Open eClass ή Moodle.')).toBeNull();
     fireEvent.change(screen.getByTestId('proedri-gramma-base'), { target: { value: 'https://moodle.example.gr' } });
     fireEvent.change(screen.getByTestId('proedri-moodle-token'), { target: { value: 'token-123456' } });
     expect(screen.getByTestId('proedri-gramma-base').getAttribute('value')).toBe('https://moodle.example.gr');
   });
 
-  it('η σύνδεση με token moodle δεν αποθηκεύει κενά πεδία', async () => {
+  it('η σύνδεση με token moodle στέλνει το token χωρίς κωδικό και δεν αποθηκεύει διαπιστευτήρια', async () => {
     mocks.syndesi_kai_anaktisi_mathimaton.mockResolvedValue(ok(pseudos_mathimata()));
     render(apotelesma_ergazias(<Proedri periballon={ftiaxe_periballon()} />));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
@@ -488,8 +548,8 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.change(screen.getByLabelText('Πρότυπο portal'), { target: { value: 'moodle' } });
     fireEvent.change(screen.getByTestId('proedri-moodle-token'), { target: { value: 'token-123456' } });
     fireEvent.submit(screen.getByTestId('proedri-forma'));
-    await waitFor(async () => {
-      expect(screen.getByText('Επιτυχής σύνδεση'));
+    await waitFor(() => {
+      expect(screen.getByText('Επιτυχής σύνδεση')).toBeTruthy();
     }, { timeout: 5000 });
     expect(mocks.syndesi_kai_anaktisi_mathimaton).toHaveBeenCalledWith({
       periballon: expect.anything(),
@@ -508,7 +568,7 @@ describe('Proedri — onboarding wizard με render', () => {
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.click(screen.getByTestId('onboarding-epomeno-koumpi'));
     fireEvent.change(screen.getByLabelText('Πρότυπο portal'), { target: { value: 'unsupported' } });
-    expect(screen.getByText('Αυτό το portal δεν έχει συνδετήρα Open eClass ή Moodle.'));
+    expect(screen.getByText('Αυτό το portal δεν έχει συνδετήρα Open eClass ή Moodle.')).toBeTruthy();
     expect(screen.queryByTestId('proedri-moodle-token')).toBeNull();
   });
 });

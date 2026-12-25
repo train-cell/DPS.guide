@@ -53,8 +53,9 @@ ion-content.episkefsi {
     height: 100%;
   }
 
-  /* Smartphone Frame */
-  ion-app {
+  /* Smartphone Frame. Το `#root` χρειάζεται: η κλάση `.ion-page` της Ionic (position: absolute) υπερίσχυε
+     του σκέτου `ion-app` και το πλαίσιο κολλούσε αριστερά αντί να κεντράρεται. */
+  #root ion-app {
     position: relative;
     max-width: 480px;
     width: 100%;

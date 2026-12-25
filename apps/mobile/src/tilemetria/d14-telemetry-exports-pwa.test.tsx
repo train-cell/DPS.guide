@@ -90,7 +90,9 @@ describe('D14 — redaction τηλεμετρίας, ειλικρινείς μη-
     const fetchMock = async (req: string | Request) => {
       if (!online) throw new Error('offline');
       const url = typeof req === 'string' ? req : req.url;
-      return new Response(`body:${url}`, { status: 200, headers: { 'content-type': 'text/javascript' } });
+      // Ένας server SPA δίνει 200 με το index.html για chunk που δεν υπάρχει πια.
+      const typos = url.includes('/assets/palio-') ? 'text/html' : 'text/javascript';
+      return new Response(`body:${url}`, { status: 200, headers: { 'content-type': typos } });
     };
 
     const sandbox: Record<string, unknown> = {
@@ -113,6 +115,10 @@ describe('D14 — redaction τηλεμετρίας, ειλικρινείς μη-
     let installPromise: Promise<unknown> = Promise.resolve();
     listeners.get('install')!({ waitUntil: (p: Promise<unknown>) => { installPromise = p; } });
     await installPromise;
+    // Κέλυφος και βασικά αρχεία μπαίνουν μαζί, στην cache της ίδιας έκδοσης.
+    expect([...(cacheStore.get('dps-guide-app-dev')?.keys() ?? [])]).toEqual(expect.arrayContaining([
+      'https://dps.local/', 'https://dps.local/manifest.webmanifest', 'https://dps.local/icon.svg',
+    ]));
 
     // 2. Activate (upgrade: old cache deleted)
     let activatePromise: Promise<unknown> = Promise.resolve();
@@ -126,6 +132,15 @@ describe('D14 — redaction τηλεμετρίας, ειλικρινείς μη-
     listeners.get('fetch')!({ request: pdfWorkerReq, respondWith: (p: Promise<Response>) => { onlineResp = p; } });
     expect(onlineResp).toBeDefined();
     expect(await (await onlineResp!).text()).toContain('pdf-extract.worker.mjs');
+
+    // Σελίδα HTML στη θέση ενός script δεν αποθηκεύεται ποτέ· αλλιώς η εφαρμογή θα έμενε χαλασμένη.
+    let leipeiResp: Promise<Response> | undefined;
+    listeners.get('fetch')!({
+      request: { method: 'GET', mode: 'cors', url: 'https://dps.local/assets/palio-chunk.js' },
+      respondWith: (p: Promise<Response>) => { leipeiResp = p; },
+    });
+    expect((await leipeiResp!).headers.get('content-type')).toBe('text/html');
+    expect([...cacheStore.values()].some((c) => c.has('https://dps.local/assets/palio-chunk.js'))).toBe(false);
 
     online = false;
     let offlineResp: Promise<Response> | undefined;

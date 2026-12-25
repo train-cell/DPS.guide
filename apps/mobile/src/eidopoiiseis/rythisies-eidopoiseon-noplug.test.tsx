@@ -27,16 +27,16 @@ describe('RythisiesEidopoiseon — guards χωρίς πύλα', () => {
   });
 
   it('η fortose επιστρέφει νωρίς όταν λείπει η πύλα', async () => {
+    const arxiki = sfalma({ kodikos: 'AGNOSTO', minima: 'σφάλμα' });
     const { container } = render(
       <MemoryRouter>
-        <RythisiesEidopoiseon
-          arxikiKatastasi={sfalma({ kodikos: 'AGNOSTO', minima: 'σφάλμα' })}
-        />
+        <RythisiesEidopoiseon arxikiKatastasi={arxiki} />
       </MemoryRouter>
     );
     expect(container.querySelector('[data-testid="eidopoiseis-ekran"]')).not.toBeNull();
     await (captured.epanalipsi as () => void)();
-    expect(captured.katastasi).not.toBeNull();
+    // Χωρίς πύλα η επαναφόρτωση επιστρέφει νωρίς: η αρχική κατάσταση σφάλματος μένει ίδια.
+    expect(captured.katastasi).toBe(arxiki);
   });
 
   it('η dokimi, η akiro_oles και η zitise_adeia επιστρέφουν νωρίς όταν λείπει η πύλα', async () => {
@@ -46,8 +46,12 @@ describe('RythisiesEidopoiseon — guards χωρίς πύλα', () => {
       </MemoryRouter>
     );
     expect(container.querySelector('[data-testid="eidopoiseis-ekran"]')).not.toBeNull();
+    const katastasiPrin = captured.katastasi;
     await (captured.dokimi as () => void)();
     await (captured.akiro_oles as () => void)();
     await (captured.zitise_adeia as () => void)();
+    // Καμία κλήση δεν βγάζει μήνυμα ούτε αλλάζει την κατάσταση.
+    expect(captured.apotel).toBeNull();
+    expect(captured.katastasi).toBe(katastasiPrin);
   });
 });

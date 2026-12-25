@@ -10,6 +10,8 @@ import type { Proodhos } from '../../apothiki/apothiki-typoi.js';
 import { MnimiApothiki } from '@dps/core/testing';
 import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-periballon.js';
 import { generateCourseGuide } from '../../ypiresies/pipeline-analisis.js';
+import { PROEPILOGI_GEMINI_MONTELO } from '../../ypiresies/ai-models.js';
+import { GEMINI_ENDPOINT } from '../../vault/runtime.js';
 
 vi.mock('../../ypiresies/pipeline-analisis.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../ypiresies/pipeline-analisis.js')>();
@@ -36,7 +38,6 @@ import OdigosMeletis, {
   lezanta_leitner_koutioy,
 } from './odigos.js';
 import { EPKEFALIDES_TMIMATON, LEKIKIA_TMIMATON } from '../../ypiresies/index.js';
-import type { OdigosEnotitas } from '../../ypiresies/index.js';
 import { ODIGOI_PSEUDOI } from '../../../test-fixtures/pseudomata/index.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 
@@ -362,9 +363,47 @@ async function apoidefsi_odigos(enotitaId: string): Promise<ReturnType<typeof re
   return result;
 }
 
+/** Η `generateCourseGuide` είναι προσομοιωμένη στο πάνω μέρος του αρχείου· εδώ τη δηλώνουμε με τύπο mock. */
+const generateCourseGuideMock = generateCourseGuide as unknown as ReturnType<typeof vi.fn>;
+
+/**
+ * Υπόσχεση που λύνεται από τη δοκιμή, ώστε η οθόνη να μένει σε εκκρεμότητα
+ * όσο τρέχει η παραγωγή και να φαίνεται η ενδιάμεση κατάσταση.
+ */
+function anoixti_yposchesi<T>(): { yposchesi: Promise<T>; lysi: (timi: T) => void } {
+  const kratisi: { lysi?: (timi: T) => void } = {};
+  const yposchesi = new Promise<T>((resolve) => {
+    kratisi.lysi = resolve;
+  });
+  return { yposchesi, lysi: (timi: T) => kratisi.lysi?.(timi) };
+}
+
+/**
+ * Ελέγχει τα ορίσματα της `generateCourseGuide` για ενότητα en-1 του ΠΛΗ201 με τις
+ * προεπιλογές (μοντέλο Gemini, χωρίς profil) και επιστρέφει το σήμα ακύρωσης της κλήσης.
+ */
+function elegxos_orismaton_paragogis(apothiki: MnimiApothiki): AbortSignal {
+  expect(generateCourseGuideMock).toHaveBeenCalledTimes(1);
+  const [periballon, , , , , , epiloges] = generateCourseGuideMock.mock.calls[0] as unknown[];
+  // το periballon είναι αυτό που παρέχει η οθόνη, άρα η αποθήκη του είναι η ίδια
+  expect((periballon as { apothiki: unknown }).apothiki).toBe(apothiki);
+  expect(generateCourseGuideMock).toHaveBeenCalledWith(
+    periballon,
+    'ΠΛΗ201',
+    'en-1',
+    PROEPILOGI_GEMINI_MONTELO,
+    expect.any(Function),
+    'gemini',
+    { endpoint: GEMINI_ENDPOINT, signal: expect.any(AbortSignal) },
+  );
+  return (epiloges as { signal: AbortSignal }).signal;
+}
+
 /** Αποδίδει την οθόνη χωρίς οδηγό (κενή ή χαλασμένη κατάσταση) σε πραγματικό DOM. */
-async function apoidefsi_karos(statos: 'adeio' | 'sfalma'): Promise<ReturnType<typeof render>> {
-  const apothiki = new MnimiApothiki();
+async function apoidefsi_karos(
+  statos: 'adeio' | 'sfalma',
+  apothiki: MnimiApothiki = new MnimiApothiki(),
+): Promise<ReturnType<typeof render>> {
   if (statos === 'sfalma') {
     await apothiki.grapse_keimeno('ΠΛΗ201/.spoudes/odigoi/en-1.md', grammata_odigou_kalasmenou());
   }
@@ -499,54 +538,104 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     expect(result.queryByText(/Ποιος είναι ο βασικός στόχος/)).toBeNull();
   });
 
-  it('η παραγωγή οδηγού προχωράει όλα τα στάδια και απορρίπτει το μη εφορτωμένο αποτέλεσμα', async () => {
-    (generateCourseGuide as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+  it('η παραγωγή δείχνει το πρώτο στάδιο χωρίς ποσοστό και απορρίπτει το μη εφορτωμένο αποτέλεσμα', async () => {
+    const apothiki = new MnimiApothiki();
+    const { yposchesi, lysi } = anoixti_yposchesi<unknown>();
+    generateCourseGuideMock.mockReturnValue(yposchesi);
+    const result = await apoidefsi_karos('adeio', apothiki);
+    await epilexe_optin(result);
+    fireEvent.click(result.getByTestId('odigos-dimiourgia'));
+    // ενώ τρέχει η παραγωγή: στάδιο 1/3 με αόριστη πρόοδο (χωρίς ψεύτικο ποσοστό)
+    await waitFor(
+      () => expect(result.getByTestId('odigos-proodos-analisis').textContent).toContain('Στάδιο 1/3'),
+      { timeout: 2000 }
+    );
+    expect(result.queryByTestId('odigos-proodos-pososto')).toBeNull();
+    // η κάρτα της κενής κατάστασης αντικαθίσταται από τη φόρτωση· δεν υπάρχει δεύτερο κλικ
+    expect(result.queryByTestId('odigos-dimiourgia')).toBeNull();
+    expect(result.getByTestId('katastasi-fortosi')).not.toBeNull();
+    elegxos_orismaton_paragogis(apothiki);
+
+    // η παραγωγή ολοκληρώνεται με ok, αλλά ο οδηγός δεν υπάρχει στην αποθήκη
+    lysi({
       ok: true,
       timi: {
         enotita_id: 'en-1',
         titlos: 'Τίτλος ενότητας en-1',
         tmimata: {
           stoxoi: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
-          eli5: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
-          theoria: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
-          paradeigma: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
-          pagides: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
-          syndeseis: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
-          autoelegchos: { keimena: ['Κείμενο'], parapompi: '[[arx-1: σ. 1]]' },
         },
-      } as unknown as OdigosEnotitas,
+      },
     });
-    const result = await apoidefsi_karos('adeio');
-    await epilexe_optin(result);
-    fireEvent.click(result.getByTestId('odigos-dimiourgia'));
-    await waitFor(
-      () => expect(result.queryAllByTestId('odigos-proodos-pososto')).toHaveLength(0),
-      { timeout: 6000 }
-    );
-    // η παραγωγή ολοκληρώνεται, αλλά το φορτωμένο αρχείο δεν υπάρχει· η οθόνη επιστρέφει στο σφάλμα
     await waitFor(() => expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull(), { timeout: 2000 });
     expect(result.getByText('Ο οδηγός παράχθηκε αλλά δεν μπόρεσε να φορτωθεί.')).not.toBeNull();
+    expect(result.queryByTestId('odigos-proodos-analisis')).toBeNull();
     expect(result.queryAllByTestId('odigos-parapompi').length).toBe(0);
   });
 
-  it('η παραγωγή στέλνει σφάλμα όταν το αποτέλεσμα είναι μη έγκυρο', async () => {
-    (generateCourseGuide as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-      ok: true,
-      timi: { enotita_id: 'en-1' } as unknown as OdigosEnotitas,
+  it('η επιτυχής παραγωγή φορτώνει και δείχνει τον νέο οδηγό με τις επτά ενότητες', async () => {
+    const apothiki = new MnimiApothiki();
+    // η παραγωγή γράφει τον οδηγό στην αποθήκη, όπως κάνει το πραγματικό pipeline
+    generateCourseGuideMock.mockImplementation(async () => {
+      await apothiki.grapse_keimeno('ΠΛΗ201/.spoudes/odigoi/en-1.md', grammata_odigou('en-1'));
+      return { ok: true, timi: { enotita_id: 'en-1' } };
     });
-    const result = await apoidefsi_karos('adeio');
+    const result = await apoidefsi_karos('adeio', apothiki);
     await epilexe_optin(result);
     fireEvent.click(result.getByTestId('odigos-dimiourgia'));
-    await waitFor(() => expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(result.queryAllByTestId('odigos-epikefalida')).toHaveLength(7), { timeout: 3000 });
+    elegxos_orismaton_paragogis(apothiki);
+    expect(result.getByText('Τίτλος ενότητας en-1')).not.toBeNull();
+    expect(result.queryAllByTestId('odigos-parapompi')).toHaveLength(7);
+    expect(result.queryByTestId('odigos-dimiourgia')).toBeNull();
+    expect(result.queryByTestId('odigos-proodos-analisis')).toBeNull();
+    expect(result.queryByText('Δεν φορτώθηκε ο οδηγός')).toBeNull();
   });
 
-  it('η παραγωγή αποτυγχάνει με σφάλμα δικτύου', async () => {
-    const { generateCourseGuide } = await import('../../ypiresies/pipeline-analisis.js');
-    (generateCourseGuide as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Δεν υπάρχει δικτύωση'));
-    const result = await apoidefsi_karos('adeio');
+  it('η παραγωγή στέλνει σφάλμα όταν το αποτέλεσμα είναι μη έγκυρο', async () => {
+    generateCourseGuideMock.mockResolvedValue({
+      ok: false,
+      sfalma: { kodikos: 'MI_EGKYRO_SXIMA', minima: 'Το αποτέλεσμα δεν πέρασε τον έλεγχο σχήματος.' },
+    });
+    const apothiki = new MnimiApothiki();
+    const result = await apoidefsi_karos('adeio', apothiki);
     await epilexe_optin(result);
     fireEvent.click(result.getByTestId('odigos-dimiourgia'));
     await waitFor(() => expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull(), { timeout: 3000 });
+    expect(result.getByText('Το αποτέλεσμα δεν πέρασε τον έλεγχο σχήματος.')).not.toBeNull();
+    // η αποτυχία αφήνει το κουμπί επανάληψης ενεργό
+    expect((result.getByText('Δημιουργία ξανά') as HTMLButtonElement).disabled).toBe(false);
+    elegxos_orismaton_paragogis(apothiki);
+  });
+
+  it('η παραγωγή αποτυγχάνει με σφάλμα δικτύου και δείχνει το μήνυμα του σφάλματος', async () => {
+    generateCourseGuideMock.mockRejectedValue(new Error('Δεν υπάρχει δικτύωση'));
+    const apothiki = new MnimiApothiki();
+    const result = await apoidefsi_karos('adeio', apothiki);
+    await epilexe_optin(result);
+    fireEvent.click(result.getByTestId('odigos-dimiourgia'));
+    await waitFor(() => expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull(), { timeout: 3000 });
+    expect(result.getByText('Δεν υπάρχει δικτύωση')).not.toBeNull();
+    expect(result.queryByTestId('odigos-proodos-analisis')).toBeNull();
+    elegxos_orismaton_paragogis(apothiki);
+  });
+
+  it('ακυρώνει την παραγωγή όταν η οθόνη αποσυνδεθεί πριν ολοκληρωθεί', async () => {
+    const apothiki = new MnimiApothiki();
+    const { yposchesi, lysi } = anoixti_yposchesi<unknown>();
+    generateCourseGuideMock.mockReturnValue(yposchesi);
+    const result = await apoidefsi_karos('adeio', apothiki);
+    await epilexe_optin(result);
+    fireEvent.click(result.getByTestId('odigos-dimiourgia'));
+    await waitFor(() => expect(result.getByTestId('odigos-proodos-analisis')).not.toBeNull(), { timeout: 2000 });
+    const signal = elegxos_orismaton_paragogis(apothiki);
+    expect(signal.aborted).toBe(false);
+
+    result.unmount();
+    expect(signal.aborted).toBe(true);
+    // η καθυστερημένη απάντηση φτάνει μετά την ακύρωση· δεν πρέπει να πετάξει σφάλμα
+    lysi({ ok: false, sfalma: { kodikos: 'DIKTYO', minima: 'Καθυστερημένη απάντηση' } });
+    await Promise.resolve();
   });
 
   it('αντιδρά στα κουμπιά αυτοαξιολόγησης και στέλνει την απάντηση', async () => {
@@ -573,9 +662,27 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     await waitFor(() => expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
   });
 
-  it('επαναφέρει την κατάσταση με το κουμπί επανάληψης', async () => {
-    const result = await apoidefsi_odigos('en-1');
-    expect(result.getByTestId('odigos-ekran')).not.toBeNull();
+  it('επαναφέρει την κατάσταση με το κουμπί επανάληψης: ξαναζητά την παραγωγή και δείχνει το νέο αποτέλεσμα', async () => {
+    const apothiki = new MnimiApothiki();
+    generateCourseGuideMock.mockResolvedValue({
+      ok: false,
+      sfalma: { kodikos: 'MI_EGKYRO_SXIMA', minima: 'Η νέα προσπάθεια απέτυχε.' },
+    });
+    const result = await apoidefsi_karos('sfalma', apothiki);
+    expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull();
+    expect(result.getByText('Ο οδηγός δεν έχει όλα τα επτά υποχρεωμένα τμήματα.')).not.toBeNull();
+    // χωρίς κλικ δεν ξεκινά καμία παραγωγή
+    expect(generateCourseGuideMock).not.toHaveBeenCalled();
+
+    await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
+    fireEvent.click(result.getByTestId('odigos-gemini-optin'));
+    await waitFor(() => expect((result.getByText('Δημιουργία ξανά') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
+    fireEvent.click(result.getByText('Δημιουργία ξανά'));
+
+    // η επανάληψη είναι μία κλήση με τα ίδια ορίσματα και το αποτέλεσμα της δεύτερης προσπάθειας φαίνεται στην οθόνη
+    await waitFor(() => expect(result.getByText('Η νέα προσπάθεια απέτυχε.')).not.toBeNull(), { timeout: 3000 });
+    expect(result.queryByText('Ο οδηγός δεν έχει όλα τα επτά υποχρεωμένα τμήματα.')).toBeNull();
+    elegxos_orismaton_paragogis(apothiki);
   });
 
   it('πλοηγείται στη προβολή PDF όταν πατηθεί μία παραπομπή', async () => {

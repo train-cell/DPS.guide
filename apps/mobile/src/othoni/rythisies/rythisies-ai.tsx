@@ -246,15 +246,13 @@ export default function RythisiesAi() {
     }
 
     const exeiNeoKleidi = kleidiApi.trim().length > 0;
-    if (exeiNeoKleidi) {
-      await periballon.mystika.vale('llm_api_key', kleidiApi.trim());
-      setExeiVaultKleidi(true);
-    }
-
     const exeiKleidi = paroxosId === 'gemini' && (exeiNeoKleidi || exeiVaultKleidi);
     try {
+      if (exeiNeoKleidi) {
+        await periballon.mystika.vale('llm_api_key', kleidiApi.trim());
+        setExeiVaultKleidi(true);
+      }
       await apothiki.allaxe_rytheseis({
-        ...apothiki.rytheseis,
         onomaMontelou: epilegmenoMontelo.trim(),
         paroxosLlm: paroxosId,
         exeiKleidiLlm: exeiKleidi,
@@ -276,15 +274,23 @@ export default function RythisiesAi() {
   }
 
   async function diagrafi_kleidiou_vault(): Promise<void> {
-    await periballon.mystika.svise('llm_api_key');
-    setKleidiApi('');
-    setExeiVaultKleidi(false);
-    await apothiki.allaxe_rytheseis({
-      ...apothiki.rytheseis,
-      exeiKleidiLlm: false,
-    });
-    setDokimiApotelesma(null);
-    setApothikefthike(true);
+    try {
+      await periballon.mystika.svise('llm_api_key');
+      setKleidiApi('');
+      setExeiVaultKleidi(false);
+      await apothiki.allaxe_rytheseis({ exeiKleidiLlm: false });
+      setDokimiApotelesma(null);
+      setApothikefthike(true);
+    } catch (sfalmaDiagrafis) {
+      setApothikefthike(false);
+      setDokimiApotelesma({
+        epitixia: false,
+        minima:
+          sfalmaDiagrafis instanceof Error
+            ? sfalmaDiagrafis.message
+            : 'Η διαγραφή του κλειδιού από το vault απέτυχε.',
+      });
+    }
   }
 
   return (

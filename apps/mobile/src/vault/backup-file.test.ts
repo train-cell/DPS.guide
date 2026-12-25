@@ -27,7 +27,7 @@ vi.mock('@capacitor/filesystem', () => ({
 
 vi.mock('@capacitor/share', () => ({ Share: { share: filesystem.share } }));
 
-import { deliverEncryptedBackup } from './backup-file.js';
+import { deliverEncryptedBackup, deliverPlaintextExport } from './backup-file.js';
 
 const CHUNK_BYTES = 256 * 1024;
 
@@ -116,5 +116,48 @@ describe('deliverEncryptedBackup', () => {
     } finally {
       capacitor.isNativePlatform = isNative;
     }
+  });
+});
+
+describe('native ετικέτες κοινοποίησης: ο χρήστης πρέπει να ξέρει αν το αρχείο είναι κρυπτογραφημένο', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('η απλή εξαγωγή δηλώνεται ρητά ΜΗ κρυπτογραφημένη και γράφει τα αυτούσια bytes', async () => {
+    await deliverPlaintextExport(new Blob(['BEGIN:VCALENDAR']), 'programma.ics');
+
+    expect(filesystem.share).toHaveBeenCalledExactlyOnceWith({
+      title: 'Εξαγωγή μη κρυπτογραφημένου αρχείου DPS.guide',
+      dialogTitle: 'Εξαγωγή μη κρυπτογραφημένου αρχείου',
+      files: ['file:///private/cache/backup.dpsbackup'],
+    });
+    expect(JSON.stringify(filesystem.share.mock.calls)).not.toMatch(/Κρυπτογραφημένο|encrypted/);
+    expect(filesystem.writeFile).toHaveBeenCalledExactlyOnceWith({
+      path: 'programma.ics',
+      directory: 'CACHE',
+      data: btoa('BEGIN:VCALENDAR'),
+    });
+    expect(filesystem.deleteFile).toHaveBeenCalledExactlyOnceWith({ path: 'programma.ics', directory: 'CACHE' });
+  });
+
+  it('με δικό του τίτλο, το παράθυρο κοινοποίησης συνεχίζει να λέει «μη κρυπτογραφημένου»', async () => {
+    await deliverPlaintextExport(new Blob(['{}']), 'log.json', 'Αρχείο διάγνωσης');
+
+    expect(filesystem.share).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: 'Αρχείο διάγνωσης',
+        dialogTitle: 'Εξαγωγή μη κρυπτογραφημένου αρχείου',
+      }),
+    );
+  });
+
+  it('το κρυπτογραφημένο backup δηλώνεται κρυπτογραφημένο', async () => {
+    await deliverEncryptedBackup(new Blob(['x']), 'a.dpsbackup');
+
+    expect(filesystem.share).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: 'Κρυπτογραφημένο backup DPS.guide',
+        dialogTitle: 'Αποθήκευση encrypted backup',
+      }),
+    );
   });
 });

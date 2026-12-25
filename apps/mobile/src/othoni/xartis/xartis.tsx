@@ -379,6 +379,7 @@ export default function XartisEnotiton() {
     return () => {
       abortRef.current?.abort();
       abortRef.current = null;
+      setDimiourgeitai(false); // η ακυρωμένη ανάλυση δεν κλειδώνει το νέο μάθημα
     };
   }, [apothiki.kodikosMathimatos, profilId]);
 
@@ -453,6 +454,7 @@ export default function XartisEnotiton() {
           if (controller.signal.aborted) return;
           setStadioAnalisis(3);
           setKatastasi(result.ok ? { katastasi: 'etimo', dedomena: result.timi } : sfalma(result.sfalma));
+          if (result.ok) await apothiki.ananeose?.(); // νέος χάρτης = νέο πλάνο και υπενθυμίσεις
         },
         { courseCode, selectedModel, selectedProvider }
       );
@@ -469,7 +471,7 @@ export default function XartisEnotiton() {
         setDimiourgeitai(false);
       }
     }
-  }, [apothiki.kodikosMathimatos, periballon, privacy.authorizeGeneration, profilId, selectedEndpoint, selectedModel, selectedProvider]);
+  }, [apothiki.kodikosMathimatos, apothiki.ananeose, periballon, privacy.authorizeGeneration, profilId, selectedEndpoint, selectedModel, selectedProvider]);
 
   return (
     <div className="episkefsi" data-testid="xartis-ekran">

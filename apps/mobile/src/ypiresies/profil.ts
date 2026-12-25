@@ -414,3 +414,41 @@ export async function metavasi_palaiou_vault_se_profil(
   await enimerose_kai_energopoiise_profil(apothiki, legacyProfile);
   return legacyProfile;
 }
+
+/** Η απάντηση του χρήστη για δεδομένα που δεν αντιστοιχίστηκαν με βεβαιότητα σε LMS. */
+export type ApantisiEpivevaiosis = 'anikei' | 'topiko';
+
+/**
+ * Κλείνει την εκκρεμή επιβεβαίωση του ενεργού προφίλ. «anikei»: τα δεδομένα είναι όντως του LMS που αναγράφεται.
+ * «topiko»: αποσυνδέονται από κάθε διεύθυνση και μένουν διαθέσιμα μόνο για ανάγνωση στη συσκευή.
+ * Σε καμία περίπτωση δεν μετακινούνται ή διαγράφονται αρχεία.
+ */
+export async function epivevaiose_energo_profil(
+  apothiki: ApothikiPyli,
+  apantisi: ApantisiEpivevaiosis,
+): Promise<Apotelesma<ProfilLms>> {
+  const arxeio = await fortose_profila(apothiki);
+  const energo = arxeio.profila.find((p) => p.id === arxeio.energoProfilId);
+  if (energo === undefined) return apotyxia('DEN_VRETHIKE', 'Δεν βρέθηκε ενεργό προφίλ για επιβεβαίωση.');
+  if (apantisi === 'anikei' && energo.origin === '') {
+    return apotyxia('MI_EGKYRO_SXIMA', 'Δεν υπάρχει διεύθυνση LMS για επιβεβαίωση. Σύνδεσε ξανά το ίδρυμά σου.');
+  }
+  const neo: ProfilLms = apantisi === 'anikei'
+    ? { ...energo, xreiazetaiEpivevaiosi: false }
+    : {
+        ...energo,
+        xreiazetaiEpivevaiosi: false,
+        onoma: 'Τοπικό αρχείο μαθημάτων',
+        origin: '',
+        basePath: '',
+        baseUrl: '',
+        connector: 'offline',
+        troposAuth: 'none',
+        apothikevmenaDiapistevtiria: false,
+      };
+  const saved = await grapse_profila(apothiki, {
+    ...arxeio,
+    profila: arxeio.profila.map((p) => (p.id === neo.id ? neo : p)),
+  });
+  return saved.ok ? ok(neo) : saved;
+}

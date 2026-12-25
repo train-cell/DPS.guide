@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localBridgePlugin } from './bridge/local-bridge.js';
+import { precachePlugin } from './pwa/precache.js';
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -47,7 +48,7 @@ stageOfflineOcrAssets();
 stageOfflinePdfExtractWorker();
 
 export default defineConfig({
-  plugins: [react(), localBridgePlugin()],
+  plugins: [react(), localBridgePlugin(), precachePlugin(resolve(appRoot, 'dist'))],
   server: {
     port: 5173,
     host: '127.0.0.1',

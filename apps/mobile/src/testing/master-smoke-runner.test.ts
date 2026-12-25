@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,10 +10,15 @@ import type {
   Checkin,
   EisodosProgrammatos,
   Enotita,
+  HttpAitima,
+  HttpApantisi,
+  HttpPyli,
   Mathima,
   MathimaProgrammatos,
 } from '@dps/core';
 import {
+  apotyxia,
+  ok,
   fere_ola_ta_panepistimia,
   filtrare_panepistimia,
   ftiaxe_programma,
@@ -24,6 +31,7 @@ import {
 } from '@dps/core';
 import { FakeMystika, MnimiApothiki, MockLlm } from '@dps/core/testing';
 
+import { ParoxeApothekisis } from '../apothiki/aperixirto.js';
 import {
   EncryptedMystikaPyli,
   createEncryptedBackup,
@@ -58,6 +66,14 @@ import RythmiseisProgrammatos, {
 } from '../programma/programma.js';
 import { PROEDAFO_TEMPLATE } from '../programma/programma-vohthia.js';
 import {
+  epanasygxronise_mathimata_apo_apothiki,
+  syndesi_kai_anaktisi_mathimaton,
+} from '../ypiresies/syndesi-eclass.js';
+import {
+  katharise_diapistevtiria_synedrias,
+  profil_riza,
+} from '../ypiresies/profil.js';
+import {
   LEKIKIA_TMIMATON,
   analise_odigo_md,
 } from '../ypiresies/odigos.js';
@@ -70,6 +86,7 @@ import {
 } from '../othoni/odigos/odigos.js';
 import {
   fortose_proodho,
+  fortose_rytheseis,
   katagrapse_checkin,
   katagrapse_leitner_apantisi,
   ypologismos_seri_meletis,
@@ -102,6 +119,8 @@ import { ftiaxe_periballon_test } from '../../test-fixtures/ftiaxe-test-periball
 import { pseudos_xartis } from '../../test-fixtures/pseudomata/index.js';
 
 describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () => {
+  afterEach(cleanup);
+
   // ─────────────────────────────────────────────────────────────────────────────
   // 1. Onboarding & University Registry
   // ─────────────────────────────────────────────────────────────────────────────
@@ -313,21 +332,194 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
       ];
 
       await apothiki.grapse_keimeno(diadromi_eurethriou('PLI201'), JSON.stringify(arxeia));
-      const periballon = ftiaxe_periballon_test({ apothiki });
+      render(
+        me_periballon_test(
+          createElement(MemoryRouter, null, createElement(DentroArxeionMathimatos, { mathima })),
+          ftiaxe_periballon_test({ apothiki })
+        )
+      );
 
-      const html = renderToStaticMarkup(
+      const dentro = await screen.findByTestId('mathima-dentro-arxeion-PLI201');
+      expect(within(dentro).getByText('Έγγραφα & Αρχεία (1)')).toBeTruthy();
+      const syndesmos = within(dentro).getByTestId('arxeio-pdf-link');
+      expect(syndesmos.getAttribute('href')).toBe('/provoli/arx-1/1');
+      expect(syndesmos.textContent).toContain('theoria.pdf');
+      expect(syndesmos.textContent).toContain('512.0 KB');
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 3β. Πραγματικό LMS login & sync πάνω σε κρυπτογραφημένο vault
+  // ─────────────────────────────────────────────────────────────────────────────
+  describe('3β. LMS login & sync (πραγματική ροή, κρυπτογραφημένο vault)', () => {
+    const BASE = 'https://lms.synthetiko.example';
+    const XRISTIS = 'foititis';
+    const KODIKOS = 'synthetikos-kodikos-lms';
+    const SIMEIOSEIS = 'Η στοίβα λειτουργεί με πολιτική LIFO και κάθε ώθηση κοστίζει O(1).';
+
+    /**
+     * Συνθετικό Open eClass πίσω από το μοναδικό όριο δικτύου της εφαρμογής (`HttpPyli`).
+     * Κρατά κατάσταση: χωρίς το σωστό POST και το cookie της συνεδρίας δεν δίνει τίποτα.
+     */
+    class SynthetikoLms implements HttpPyli {
+      readonly aitimata: HttpAitima[] = [];
+      synedriaLigmeni = false;
+
+      async aitima(a: HttpAitima) {
+        this.aitimata.push(a);
+        const { pathname, origin } = new URL(a.url);
+        if (origin !== BASE) return apotyxia<HttpApantisi>('DIKTYO', `Αίτημα εκτός LMS: ${origin}`);
+        const selida = (keimeno: string, teliko = a.url, kefalides: Record<string, string> = {}) =>
+          ok<HttpApantisi>({
+            katastasi: 200,
+            teliko_url: teliko,
+            kefalides: { 'content-type': 'text/html; charset=utf-8', ...kefalides },
+            ...(a.typos_apantisis === 'dyadiko'
+              ? { dyadiko: new TextEncoder().encode(keimeno) }
+              : { keimeno }),
+          });
+        const forma =
+          '<form method="post" action="/main/login_form.php"><input name="uname"><input type="password" name="pass"></form>';
+
+        if (a.methodos === 'POST') {
+          return a.soma_forma?.uname === XRISTIS && a.soma_forma.pass === KODIKOS
+            ? selida('Καλώς ήρθες', `${BASE}/main/portfolio.php`, { 'set-cookie': 'PHPSESSID=s1; Path=/' })
+            : selida(`<div class="alert alert-danger">Λάθος κωδικός</div>${forma}`);
+        }
+        const syndedemenos = Object.entries(a.kefalides ?? {}).some(
+          ([kleidi, timi]) => kleidi.toLowerCase() === 'cookie' && timi.includes('PHPSESSID=s1')
+        );
+        if (pathname === '/main/login_form.php' || !syndedemenos) return selida(forma);
+        if (pathname === '/main/portfolio.php') return selida('<a href="/courses/CS101/">Δομές Δεδομένων</a>');
+        if (pathname === '/courses/CS101/document/') {
+          return selida(
+            '<table><tr><td><a href="/files/simeioseis.txt">σημειώσεις.txt</a></td><td>-</td><td>2026-10-02</td></tr></table>'
+          );
+        }
+        if (pathname === '/files/simeioseis.txt') {
+          if (this.synedriaLigmeni) return selida(forma);
+          return ok<HttpApantisi>({
+            katastasi: 200,
+            teliko_url: a.url,
+            kefalides: { 'content-type': 'text/plain; charset=utf-8' },
+            dyadiko: new TextEncoder().encode(SIMEIOSEIS),
+          });
+        }
+        return ok<HttpApantisi>({ katastasi: 404, teliko_url: a.url, kefalides: {}, keimeno: '' });
+      }
+    }
+
+    afterEach(() => katharise_diapistevtiria_synedrias());
+
+    /** Ο «δίσκος» κάτω από το vault: καταγράφει ΚΑΘΕ εγγραφή, όπου κι αν γίνει, με τα bytes της. */
+    class DiskosMeKatagrafi extends MnimiApothiki {
+      readonly grammena = new Map<string, Uint8Array>();
+
+      override grapse_keimeno(diadromi: string, periexomeno: string) {
+        this.grammena.set(diadromi, new TextEncoder().encode(periexomeno));
+        return super.grapse_keimeno(diadromi, periexomeno);
+      }
+
+      override grapse_dyadiko(diadromi: string, dedomena: Uint8Array) {
+        this.grammena.set(diadromi, dedomena.slice());
+        return super.grapse_dyadiko(diadromi, dedomena);
+      }
+    }
+
+    async function xekina() {
+      const akatergasto = new DiskosMeKatagrafi();
+      const { session } = await createVault(akatergasto, 'Master-Smoke-Password-2026!');
+      const lms = new SynthetikoLms();
+      const periballon = ftiaxe_periballon_test(
+        {
+          apothiki: session.storage,
+          mystika: new EncryptedMystikaPyli(new FakeMystika(), session.dataKey),
+          http: lms,
+        },
+        { deigma: false }
+      );
+      const syndesi = (kodikos: string) =>
+        syndesi_kai_anaktisi_mathimaton({
+          periballon,
+          base_url: BASE,
+          onoma_xristi: XRISTIS,
+          kodikos,
+          panepistimio_id: 'custom',
+        });
+      return { akatergasto, session, lms, periballon, syndesi };
+    }
+
+    it('login → μαθήματα → λήψη → εξαγωγή → εμφάνιση στο δέντρο αρχείων, με όλα κρυπτογραφημένα', async () => {
+      const { akatergasto, session, periballon, syndesi } = await xekina();
+
+      const apotelesma = await syndesi(KODIKOS);
+
+      if (!apotelesma.ok) throw new Error(`${apotelesma.sfalma.kodikos}: ${apotelesma.sfalma.minima}`);
+      expect(apotelesma.timi).toMatchObject([
+        { kodikos: 'CS101', titlos: 'Δομές Δεδομένων', katastasi_sygxronismou: 'Συγχρονισμένο' },
+      ]);
+
+      const { energoProfilId } = await fortose_rytheseis(session.storage);
+      const eurethrio = await fortose_eurethrio(session.storage, 'CS101', energoProfilId);
+      if (!eurethrio.ok) throw new Error(eurethrio.sfalma.minima);
+      const [arxeio] = eurethrio.timi;
+      expect(arxeio?.diadromi).toContain('σημειώσεις.txt');
+      const riza = `${profil_riza(energoProfilId ?? '')}/CS101`;
+      const lifthen = await session.storage.diavase_keimeno(`${riza}/arxeia/σημειώσεις.txt`);
+      expect(lifthen).toEqual({ ok: true, timi: SIMEIOSEIS });
+      const keimeno = await session.storage.diavase_keimeno(`${riza}/.spoudes/keimeno/${arxeio?.id}.json`);
+      expect(keimeno.ok && keimeno.timi).toContain('πολιτική LIFO');
+
+      // Στον πραγματικό δίσκο δεν υπάρχει ούτε το υλικό, ούτε ο κωδικός, ούτε το όνομα χρήστη.
+      expect(akatergasto.grammena.size).toBeGreaterThan(3);
+      for (const [diadromi, bytes] of akatergasto.grammena) {
+        const periexomeno = new TextDecoder().decode(bytes);
+        for (const mystiko of ['LIFO', KODIKOS, XRISTIS, 'Δομές Δεδομένων', 'σημειώσεις']) {
+          expect(`${diadromi}\n${periexomeno}`).not.toContain(mystiko);
+        }
+      }
+
+      render(
         me_periballon_test(
           createElement(
-            MemoryRouter,
+            ParoxeApothekisis,
             null,
-            createElement(DentroArxeionMathimatos, { mathima })
+            createElement(
+              MemoryRouter,
+              null,
+              createElement(DentroArxeionMathimatos, { mathima: apotelesma.timi[0]! })
+            )
           ),
           periballon
         )
       );
+      const syndesmos = await screen.findByTestId('arxeio-pdf-link');
+      expect(syndesmos.textContent).toContain('σημειώσεις.txt');
+      expect(syndesmos.getAttribute('href')).toBe(`/provoli/${arxeio?.id}/1`);
+    });
 
-      // Στο πρώτο render σε SSR φορτώνει ασύγχρονα, αλλά η δομή του component είναι έτοιμη
-      expect(html === '' || html.includes('mathima-dentro-arxeion')).toBe(true);
+    it('λάθος κωδικός → AUTH_APOTYXIA, ένα μόνο POST και καμία εγγραφή στον δίσκο', async () => {
+      const { akatergasto, lms, syndesi } = await xekina();
+      akatergasto.grammena.clear();
+
+      const apotelesma = await syndesi('lathos');
+
+      expect(apotelesma).toMatchObject({ ok: false, sfalma: { kodikos: 'AUTH_APOTYXIA' } });
+      expect(lms.aitimata.filter((a) => a.methodos === 'POST')).toHaveLength(1);
+      expect([...akatergasto.grammena.keys()]).toEqual([]);
+    });
+
+    it('αν το LMS δώσει σελίδα login αντί για αρχείο, το ήδη αποθηκευμένο υλικό δεν χάνεται', async () => {
+      const { session, lms, periballon, syndesi } = await xekina();
+      expect((await syndesi(KODIKOS)).ok).toBe(true);
+      const { energoProfilId } = await fortose_rytheseis(session.storage);
+      const diadromi = `${profil_riza(energoProfilId ?? '')}/CS101/arxeia/σημειώσεις.txt`;
+      lms.synedriaLigmeni = true;
+
+      const apotelesma = await epanasygxronise_mathimata_apo_apothiki(periballon);
+
+      expect(apotelesma).toMatchObject({ ok: false, sfalma: { kodikos: 'AUTH_APOTYXIA' } });
+      expect(await session.storage.diavase_keimeno(diadromi)).toEqual({ ok: true, timi: SIMEIOSEIS });
     });
   });
 
@@ -584,6 +776,8 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
       // Η ενότητα en-2 (+40 μονάδες) προηγείται της en-1 (+15 μονάδες)
       expect(html).toContain('+40 μονάδες');
       expect(html).toContain('+15 μονάδες');
+      const systasi = html.slice(html.indexOf('data-testid="programma-systasi-proteraiotitas"'));
+      expect(systasi.indexOf('+40 μονάδες')).toBeLessThan(systasi.indexOf('+15 μονάδες'));
     });
   });
 
@@ -759,6 +953,8 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
 
     it('διατηρεί το strict fallback όταν δεν υπάρχει τοπικό υλικό χωρίς περιττές κλήσεις LLM', async () => {
       const mockLlm = new MockLlm();
+      const kliseisJson = vi.spyOn(mockLlm, 'parage_json');
+      const kliseisKeimenou = vi.spyOn(mockLlm, 'parage_keimeno');
       const periballon = ftiaxe_periballon_test({ llm: mockLlm });
 
       const apantisi = await apantisi_me_llm_i_topika(
@@ -771,6 +967,8 @@ describe('DPS.guide — Ενοποιημένος Master Smoke Test Runner', () =
       );
 
       expect(apantisi.keimeno).toBe(APANTISI_YPARXEIS_STO_YLIKO);
+      expect(kliseisJson).not.toHaveBeenCalled();
+      expect(kliseisKeimenou).not.toHaveBeenCalled();
     });
   });
 

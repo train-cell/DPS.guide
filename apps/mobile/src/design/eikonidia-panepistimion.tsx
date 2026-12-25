@@ -60,6 +60,8 @@ export interface PanepistimioDedomena {
   readonly baseEclass: string;
   readonly katigoria: KatigoriaPanepistimiou;
   readonly perigrafi: string;
+  /** Πόλη του τμήματος, για την αναζήτηση· λείπει στις γενικές επιλογές. */
+  readonly poli?: string;
   readonly lms: 'open-eclass' | 'moodle' | 'unsupported' | 'auto';
 }
 
@@ -155,6 +157,7 @@ export const PANEPISTIMIA_LISTA: readonly PanepistimioDedomena[] = Object.freeze
       baseEclass,
       katigoria: katigoria_apo_core(p.id, p.perioxh),
       perigrafi,
+      poli: p.poli,
       lms: lms_apo_core(p.id, p.typos_lms),
     };
   }),

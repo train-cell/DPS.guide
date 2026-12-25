@@ -50,6 +50,8 @@ export interface OraEidopoiseonProps {
   readonly onoma: string;
   /** Προαιρετική εναλλαγή ιδιωτικών τίτλων (απόκρυψη μαθήματος/ενότητας - D13). */
   readonly allaze_idiotikous_titlous?: (energo: boolean) => void;
+  /** Αληθές όσο η αλλαγή γράφεται ακόμη στο κρυπτογραφημένο vault. */
+  readonly apothikevetai?: boolean;
   /** Προαιρετικός συγχρονισμός υπενθυμίσεων από το κοινό πρόγραμμα μελέτης (D13). */
   readonly sygxronise_plano?: () => void;
 }
@@ -67,6 +69,7 @@ export function OraEidopoiseon({
   apotel,
   onoma,
   allaze_idiotikous_titlous,
+  apothikevetai = false,
   sygxronise_plano,
 }: OraEidopoiseonProps) {
   const adiaEinaiGranted = einai_chorigimeni(adia ?? 'prompt');
@@ -134,6 +137,7 @@ export function OraEidopoiseon({
                   type="button"
                   role="switch"
                   aria-checked={rytheseis.idiotikoiTitloi === true}
+                  aria-busy={apothikevetai}
                   aria-label="Ιδιωτικοί τίτλοι ειδοποιήσεων"
                   className={`pilegma${rytheseis.idiotikoiTitloi === true ? ' pilegma-entono' : ''}`}
                   data-testid="eidopoiseis-idiotikoi-titloi"

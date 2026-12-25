@@ -227,10 +227,7 @@ async function createVaultUnlocked(
   const saved = await storage.grapse_keimeno(HEADER_PATH, JSON.stringify(header));
   if (!saved.ok) throw new VaultError('Δεν ήταν δυνατή η αποθήκευση της ρύθμισης του vault.');
 
-  const initialIndex: VaultIndex = { version: 1, files: {} };
-  const initialCipher = await encrypt(dataKey, new TextEncoder().encode(JSON.stringify(initialIndex)), 'dps.vault.v1/index');
-  const indexSaved = await storage.grapse_dyadiko(INDEX_PATH, new TextEncoder().encode(JSON.stringify(initialCipher)));
-  if (!indexSaved.ok) throw new VaultError('Δεν ήταν δυνατή η αποθήκευση της ρύθμισης του vault.');
+  if (!(await writeEmptyIndex(storage, dataKey))) throw new VaultError('Δεν ήταν δυνατή η αποθήκευση της ρύθμισης του vault.');
 
   return { session: { storage: new EncryptedApothiki(storage, dataKey), dataKey }, recoveryKey };
 }
@@ -249,11 +246,13 @@ export async function unlockVault(
   ] as const) {
     try {
       const dataKey = await unwrapDataKey(envelope, credential, aad);
+      await ensureLegacyEmptyIndex(storage, dataKey);
       return { storage: new EncryptedApothiki(storage, dataKey), dataKey };
     } catch {
       if (aad === 'dps.vault.v1/recovery' && cleaned !== credential) {
         try {
           const dataKey = await unwrapDataKey(envelope, cleaned, aad);
+          await ensureLegacyEmptyIndex(storage, dataKey);
           return { storage: new EncryptedApothiki(storage, dataKey), dataKey };
         } catch {
           // Αποτυχία αυτού του διαπιστευτηρίου· δοκίμασε το επόμενο envelope.
@@ -262,6 +261,26 @@ export async function unlockVault(
     }
   }
   throw new VaultError('Ο κύριος κωδικός ή το recovery key δεν είναι σωστό.');
+}
+
+async function writeEmptyIndex(storage: ApothikiPyli, dataKey: CryptoKey): Promise<boolean> {
+  const index: VaultIndex = { version: 1, files: {} };
+  const cipher = await encrypt(dataKey, new TextEncoder().encode(JSON.stringify(index)), 'dps.vault.v1/index');
+  return (await storage.grapse_dyadiko(INDEX_PATH, new TextEncoder().encode(JSON.stringify(cipher)))).ok;
+}
+
+/**
+ * Παλιό vault που δεν έγραψε ποτέ αρχείο δεν έχει κατάλογο και χωρίς αυτόν δεν δέχεται καμία εγγραφή.
+ * Τον δημιουργεί ΜΟΝΟ όταν είναι βέβαιο ότι δεν υπάρχουν αντικείμενα· αλλιώς δεν αγγίζει τίποτα και
+ * κάθε λειτουργία συνεχίζει να αποτυγχάνει κλειστά.
+ */
+async function ensureLegacyEmptyIndex(storage: ApothikiPyli, dataKey: CryptoKey): Promise<void> {
+  await withVaultStorageLock(async () => {
+    const stored = await storage.diavase_dyadiko(INDEX_PATH);
+    if (stored.ok || stored.sfalma.kodikos !== 'DEN_VRETHIKE') return;
+    const objects = await storage.lista(OBJECTS_PATH);
+    if (objects.ok && objects.timi.length === 0) await writeEmptyIndex(storage, dataKey);
+  });
 }
 
 export async function vaultExists(storage: ApothikiPyli): Promise<boolean> {
@@ -618,16 +637,99 @@ async function restoreEncryptedBackupUnlocked(
   if (backupPassword.trim().length < 12) throw new VaultError('Ο κωδικός backup πρέπει να έχει τουλάχιστον 12 χαρακτήρες.');
   if (backup.size < 40 || backup.size > 2 * 1024 * 1024 * 1024) throw new VaultError('Το μέγεθος του αρχείου backup δεν είναι έγκυρο.');
 
-  const reader = new BackupStreamReader(createBackupReader(backup));
+  // Το κλειδί παράγεται μία φορά και ισχύει και για τα δύο περάσματα του ίδιου αρχείου.
+  let kleidi: CryptoKey | undefined;
+  const pare_kleidi = async (salt: Uint8Array, iterations: number): Promise<CryptoKey> =>
+    (kleidi ??= await deriveWrappingKey(backupPassword, salt, iterations));
+
   const writtenPaths = new Set<string>();
-  const writtenSecrets = new Set<(typeof BACKUP_SECRET_KEYS)[number]>();
-  const stagedFiles = new Map<string, Uint8Array>();
-  const stagedSecrets = new Map<(typeof BACKUP_SECRET_KEYS)[number], string>();
+  const writtenSecrets = new Set<BackupSecretKey>();
+  try {
+    // Πέρασμα 1 — μόνο έλεγχος: κανένα byte στη συσκευή πριν επαληθευτεί ΟΛΟ το αρχείο έως το τελικό MAC.
+    const paths = new Set<string>();
+    const importedSecrets = new Set<string>();
+    await readBackupRecords(backup, pare_kleidi, async (record) => {
+      if (record.kind === 0) {
+        if (!validateBackupPath(record.path) || paths.has(record.path)) {
+          throw new VaultError('Το backup περιέχει άκυρη ή διπλή διαδρομή.');
+        }
+        if (record.path === HEADER_PATH && !validHeaderBytes(record.data)) {
+          throw new VaultError('Το backup δεν περιέχει έγκυρη ρύθμιση vault.');
+        }
+        if (record.path === INDEX_PATH && !validSecretEnvelope(new TextDecoder().decode(record.data))) {
+          throw new VaultError('Το backup δεν περιέχει έγκυρο κατάλογο αρχείων του vault.');
+        }
+        paths.add(record.path);
+        return;
+      }
+      const key = backupSecretKey(record.path);
+      if (key === null || importedSecrets.has(key) || !validSecretEnvelope(new TextDecoder().decode(record.data))) {
+        throw new VaultError('Το backup περιέχει μη έγκυρο κρυπτογραφημένο μυστικό.');
+      }
+      importedSecrets.add(key);
+    });
+    if (!paths.has(HEADER_PATH)) throw new VaultError('Το backup δεν περιέχει πλήρες vault.');
+    // Τα vaults πριν τις 18/11/2026 δεν είχαν κατάλογο όσο ήταν άδεια· με αρχεία, η απουσία του είναι βλάβη.
+    if (!paths.has(INDEX_PATH) && [...paths].some((path) => path.startsWith(`${OBJECTS_PATH}/`))) {
+      throw new VaultError('Το backup δεν περιέχει τον κατάλογο αρχείων του vault και δεν μπορεί να επαναφερθεί.');
+    }
+
+    // Επαναληπτικός έλεγχος κενού χώρου πριν από το commit (εντός του storage lock)
+    const recheck = await storage.lista('.dps-vault');
+    if (!recheck.ok || recheck.timi.length > 0) {
+      throw new VaultError('Η συσκευή περιέχει ήδη δεδομένα vault. Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή και καθαρή εγκατάσταση.');
+    }
+
+    // Πέρασμα 2 — εγγραφή: κάθε αρχείο πηγαίνει κατευθείαν στον δίσκο, άρα η μνήμη δεν εξαρτάται από το
+    // μέγεθος του backup. Το header γράφεται τελευταίο: χωρίς αυτό δεν υπάρχει vault για ξεκλείδωμα.
+    const grapse = async (path: string, data: Uint8Array): Promise<void> => {
+      writtenPaths.add(path);
+      const saved = await storage.grapse_dyadiko(path, data);
+      if (!saved.ok) throw new VaultError('Δεν ήταν δυνατή η εγγραφή των δεδομένων στο vault.');
+    };
+    let header: Uint8Array | undefined;
+    await readBackupRecords(backup, pare_kleidi, async (record) => {
+      if (record.kind === 0) {
+        if (record.path === HEADER_PATH) header = record.data;
+        else await grapse(record.path, record.data);
+        return;
+      }
+      const key = backupSecretKey(record.path);
+      if (key === null) throw new VaultError('Το backup περιέχει μη έγκυρο κρυπτογραφημένο μυστικό.');
+      writtenSecrets.add(key);
+      await secrets.vale(key, new TextDecoder().decode(record.data));
+    });
+    if (header === undefined) throw new VaultError('Το backup δεν περιέχει πλήρες vault.');
+    await grapse(HEADER_PATH, header);
+    if (!(await vaultExists(storage))) throw new VaultError('Το backup δεν περιέχει πλήρες vault.');
+  } catch (reason) {
+    // Κάθε βήμα της αναίρεσης είναι ανεξάρτητο: μια αποτυχία δεν αφήνει πίσω τα υπόλοιπα.
+    for (const path of writtenPaths) await storage.diagrafi(path).catch(() => undefined);
+    for (const key of writtenSecrets) await secrets.svise(key).catch(() => undefined);
+    throw reason instanceof VaultError ? reason : new VaultError('Δεν ήταν δυνατή η ανάγνωση του encrypted backup.');
+  }
+}
+
+type BackupSecretKey = (typeof BACKUP_SECRET_KEYS)[number];
+
+function backupSecretKey(path: string): BackupSecretKey | null {
+  const name = path.startsWith('secret:') ? path.slice('secret:'.length) : '';
+  return BACKUP_SECRET_KEYS.find((key) => key === name) ?? null;
+}
+
+/**
+ * Διατρέχει ένα ολόκληρο backup (v1 ή v2): ελέγχει κάθε τμήμα, τη σειρά και το τελικό MAC,
+ * και δίνει μία-μία τις εγγραφές. Κρατά στη μνήμη το πολύ ένα αρχείο.
+ */
+async function readBackupRecords(
+  backup: Blob,
+  pare_kleidi: (salt: Uint8Array, iterations: number) => Promise<CryptoKey>,
+  consume: (record: RestoreRecord) => Promise<void>,
+): Promise<void> {
+  const reader = new BackupStreamReader(createBackupReader(backup));
   try {
     const prefix = await reader.readExact(24);
-    if (prefix === null) {
-      throw new VaultError('Το αρχείο δεν είναι έγκυρο DPS.guide encrypted backup.');
-    }
+    if (prefix === null) throw new VaultError('Το αρχείο δεν είναι έγκυρο DPS.guide encrypted backup.');
     const magic = new TextDecoder().decode(prefix.subarray(0, 8));
     let backupVersion: 1 | 2;
     let kdfIterations: number;
@@ -646,38 +748,9 @@ async function restoreEncryptedBackupUnlocked(
     } else {
       throw new VaultError('Το αρχείο δεν είναι έγκυρο DPS.guide encrypted backup.');
     }
-    const wrappingKey = await deriveWrappingKey(backupPassword, prefix.subarray(8, 24), kdfIterations);
+    const wrappingKey = await pare_kleidi(prefix.subarray(8, 24), kdfIterations);
     const backupAadPrefix = `dps.backup.v${backupVersion}`;
-    let hasHeader = false;
-    const importedSecretKeys = new Set<string>();
-    const parser = new BackupPlaintextReader(async (record) => {
-      if (record.kind === 0) {
-        if (!validateBackupPath(record.path) || stagedFiles.has(record.path)) {
-          throw new VaultError('Το backup περιέχει άκυρη ή διπλή διαδρομή.');
-        }
-        if (record.path === HEADER_PATH) {
-          if (!validHeaderBytes(record.data)) {
-            throw new VaultError('Το backup δεν περιέχει έγκυρη ρύθμιση vault.');
-          }
-          hasHeader = true;
-        }
-        stagedFiles.set(record.path, record.data);
-        return;
-      }
-
-      const keyName = record.path.startsWith('secret:') ? record.path.slice('secret:'.length) : '';
-      if (
-        !(BACKUP_SECRET_KEYS as readonly string[]).includes(keyName) ||
-        importedSecretKeys.has(keyName) ||
-        !validSecretEnvelope(new TextDecoder().decode(record.data))
-      ) {
-        throw new VaultError('Το backup περιέχει μη έγκυρο κρυπτογραφημένο μυστικό.');
-      }
-      const key = keyName as (typeof BACKUP_SECRET_KEYS)[number];
-      const value = new TextDecoder().decode(record.data);
-      stagedSecrets.set(key, value);
-      importedSecretKeys.add(keyName);
-    });
+    const parser = new BackupPlaintextReader(consume);
 
     let index = 0;
     let hasFinal = false;
@@ -712,31 +785,6 @@ async function restoreEncryptedBackupUnlocked(
       }
     }
     if (await reader.hasTrailingBytes()) throw new VaultError('Το backup περιέχει δεδομένα μετά την τελική υπογραφή.');
-    if (!hasHeader) throw new VaultError('Το backup δεν περιέχει πλήρες vault.');
-
-    // Επαναληπτικός έλεγχος κενού χώρου πριν από το commit (εντός του storage lock)
-    const recheck = await storage.lista('.dps-vault');
-    if (!recheck.ok || recheck.timi.length > 0) {
-      throw new VaultError('Η συσκευή περιέχει ήδη δεδομένα vault. Η επαναφορά επιτρέπεται μόνο σε κενή συσκευή και καθαρή εγκατάσταση.');
-    }
-
-    // Commit staged data only after full stream & MAC verification
-    for (const [path, data] of stagedFiles) {
-      const saved = await storage.grapse_dyadiko(path, data);
-      if (!saved.ok) throw new VaultError('Δεν ήταν δυνατή η εγγραφή των δεδομένων στο vault.');
-      writtenPaths.add(path);
-    }
-    for (const [key, value] of stagedSecrets) {
-      await secrets.vale(key, value);
-      writtenSecrets.add(key);
-    }
-
-    if (!(await vaultExists(storage))) throw new VaultError('Το backup δεν περιέχει πλήρες vault.');
-    await readHeader(storage);
-  } catch (reason) {
-    for (const path of writtenPaths) await storage.diagrafi(path);
-    for (const key of writtenSecrets) await secrets.svise(key);
-    throw reason instanceof VaultError ? reason : new VaultError('Δεν ήταν δυνατή η ανάγνωση του encrypted backup.');
   } finally {
     reader.release();
   }

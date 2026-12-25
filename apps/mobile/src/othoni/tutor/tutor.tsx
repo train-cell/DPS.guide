@@ -278,7 +278,7 @@ export default function TutorChat() {
   const [searchParams] = useSearchParams();
   const sectionId = searchParams.get('enotita') ?? '';
   const periballon = xrisiPeriballontos();
-  const { kodikosMathimatos, rytheseis } = xrisiApothekisis();
+  const { kodikosMathimatos, rytheseis, proodhos } = xrisiApothekisis();
   const [course, setCourse] = useState<Mathima | null>(null);
   const [courseContext, setCourseContext] = useState<TutorCourseContext | null>(null);
   const [history, setHistory] = useState<readonly GrammiImerrologiou[]>([]);
@@ -310,12 +310,27 @@ export default function TutorChat() {
     return () => {
       abortRef.current?.abort();
       abortRef.current = null;
+      // Ακυρωμένη ή ανεπιβεβαίωτη ερώτηση δεν κλειδώνει ούτε μεταφέρεται στο επόμενο μάθημα.
+      setSending(false);
+      setPendingQuestion(null);
     };
   }, [kodikosMathimatos, sectionId, profilId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [allMessages, sending]);
+
+  // Νέο υλικό ή χάρτης από άλλη καρτέλα: ξαναφορτώνει, εκτός αν ο φοιτητής βρίσκεται μέσα σε συζήτηση.
+  const [ekdosiYlikou, setEkdosiYlikou] = useState(0);
+  const teleftaiaProodhos = useRef(proodhos);
+  const seSyzitisi = useRef(false);
+  seSyzitisi.current =
+    sending || pendingQuestion !== null || input.trim() !== '' || extraMessages.some((m) => m.rolos === 'xristis');
+  useEffect(() => {
+    if (teleftaiaProodhos.current === proodhos) return;
+    teleftaiaProodhos.current = proodhos;
+    if (!seSyzitisi.current) setEkdosiYlikou((palia) => palia + 1);
+  }, [proodhos]);
 
   useEffect(() => {
     let active = true;
@@ -354,7 +369,7 @@ export default function TutorChat() {
       }
     });
     return () => { active = false; };
-  }, [periballon, kodikosMathimatos, sectionId, profilId]);
+  }, [periballon, kodikosMathimatos, sectionId, profilId, ekdosiYlikou]);
 
   async function persistConversation(messages: readonly GrammiImerrologiou[]): Promise<void> {
     if (course === null) return;

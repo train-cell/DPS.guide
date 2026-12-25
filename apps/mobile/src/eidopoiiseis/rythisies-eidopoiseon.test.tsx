@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import RythisiesEidopoiseon from './rythisies-eidopoiseon.js';
@@ -484,43 +484,60 @@ describe('RythisiesEidopoiseon — δοχείο με πύλα (RTL)', () => {
 });
 
 describe('EidopoiisiYpiresies — συμβατότητα της πύλας', () => {
-  it('η δοχείο δέχεται οποιαδήποτε υλοποίηση της πύλας', () => {
+  it('η οθόνη δείχνει την άδεια όπως την απαντά οποιαδήποτε υλοποίηση της πύλας', async () => {
     const adies: readonly KatastasiAdieas[] = ['granted', 'denied', 'prompt', 'prompt-with-rationale'];
     for (const adia of adies) {
-      const pugi: EidopoiisiYpiresies = {
+      const pili: EidopoiisiYpiresies = {
         zitise_adia: async () => ({ ok: true, timi: adia }),
         zitisi_adias: async () => ({ ok: true, timi: adia }),
-        programmatise_dokimi: async () => ({ ok: true, timi: proedri('en-1', 1) }),
+        programmatise_dokimi: async () => ({ ok: true, timi: proedri('dps-dokimi', 1) }),
         akiro_ol: async () => ({ ok: true, timi: undefined }),
-        lista: async () => ({ ok: true, timi: [proedri('en-1', 1)] }),
+        lista: async () => ({ ok: true, timi: [] }),
       };
-      expect(typeof pugi.zitise_adia).toBe('function');
-      expect(typeof pugi.programmatise_dokimi).toBe('function');
-      expect(typeof pugi.akiro_ol).toBe('function');
-      expect(typeof pugi.lista).toBe('function');
-      expect(typeof pugi.zitisi_adias).toBe('function');
+      const { container, unmount } = render(
+        <MemoryRouter>
+          <RythisiesEidopoiseon ypiresies={pili} />
+        </MemoryRouter>
+      );
+      await waitFor(() => expect(container.textContent).toContain(keimeno_adias(adia)));
+      const diakopths = container.querySelector('[data-testid="eidopoiseis-enaktopoieseis"]');
+      const dokimi = container.querySelector('[data-testid="eidopoiseis-dokimi"]') as HTMLButtonElement | null;
+      // Μόνο το 'granted' κάνει τον διακόπτη ενεργό και ανοίγει τη δοκιμή.
+      expect(diakopths?.getAttribute('aria-checked')).toBe(adia === 'granted' ? 'true' : 'false');
+      expect(dokimi?.disabled).toBe(adia !== 'granted');
+      unmount();
     }
   });
 
-  it('η πύλα επιστρέφει πάντα Apotelesma — ποτέ throw, ποτέ ψευδή επιτυχία', async () => {
-    const pugi: EidopoiisiYpiresies = {
+  it('η πύλα που επιστρέφει πάντα αποτυχία δεν δείχνει ποτέ επιτυχία', async () => {
+    const pili: EidopoiisiYpiresies = {
       zitise_adia: async () => ({ ok: false, sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'x' } }),
       zitisi_adias: async () => ({ ok: false, sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'x' } }),
       programmatise_dokimi: async () => ({ ok: false, sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'x' } }),
       akiro_ol: async () => ({ ok: false, sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'x' } }),
       lista: async () => ({ ok: false, sfalma: { kodikos: 'MI_YPOSTIRIZOMENO', minima: 'x' } }),
     };
-    for (const amitosa of [
-      pugi.zitise_adia(),
-      pugi.zitisi_adias(),
-      pugi.programmatise_dokimi(new Date(), 30),
-      pugi.akiro_ol(),
-      pugi.lista(),
-    ]) {
-      const a = await amitosa;
-      expect(a.ok).toBe(false);
-      if (!a.ok) expect(a.sfalma.kodikos).toBe('MI_YPOSTIRIZOMENO');
-    }
+    const { container } = render(
+      <MemoryRouter>
+        <RythisiesEidopoiseon ypiresies={pili} />
+      </MemoryRouter>
+    );
+    // Η αποτυχία της άδειας φτάνει στην οθόνη ως μήνυμα σφάλματος.
+    await waitFor(() => expect(container.textContent).toContain(MINIMA_SFALMA));
+    // Ο διακόπτης αποτυγχάνει και μένει ανενεργός.
+    fireEvent.click(container.querySelector('[data-testid="eidopoiseis-enaktopoieseis"]')!);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('[data-testid="eidopoiseis-enaktopoieseis"]')?.getAttribute('aria-checked')).toBe('false');
+    // Η μαζική ακύρωση αποτυγχάνει: κανένα μήνυμα επιτυχίας.
+    fireEvent.click(container.querySelector('[data-testid="eidopoiseis-akiro-oles"]')!);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.textContent).not.toContain('Ακυρώθηκαν όλες οι υπενθυμίσεις.');
+    expect(container.textContent).not.toContain('μπήκε σε αναμονή');
+    expect(container.textContent).toContain(MINIMA_SFALMA);
   });
 });
 

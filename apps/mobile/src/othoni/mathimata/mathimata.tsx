@@ -15,7 +15,11 @@ import {
   epanasygxronise_mathimata_apo_apothiki,
   type ProodosSygxronismouEvent,
 } from '../../ypiresies/syndesi-eclass.js';
-import { fortose_eurethrio } from '../../provoli-pdf/provoli-ypiresies.js';
+import {
+  fortose_eurethrio,
+  fortose_simeioseis_arxeion,
+  type SimeiosiArxeiou,
+} from '../../provoli-pdf/provoli-ypiresies.js';
 import { katagrapse_tilemetria, me_tilemetria } from '../../tilemetria/tilemetria.js';
 import { FwnitikiKarta } from './fwnitiki-karta.js';
 
@@ -42,12 +46,17 @@ export function DentroArxeionMathimatos({
   const { rytheseis } = xrisiApothekisis();
   const profilId = rytheseis.energoProfilId;
   const [arxeia, setArxeia] = useState<readonly Arxeio[]>([]);
+  const [simeioseis, setSimeioseis] = useState<ReadonlyMap<string, SimeiosiArxeiou>>(new Map());
   const [fortonei, setFortonei] = useState(true);
 
   useEffect(() => {
     let active = true;
-    void fortose_eurethrio(periballon.apothiki, mathima.kodikos, profilId).then((apotelema) => {
+    void Promise.all([
+      fortose_eurethrio(periballon.apothiki, mathima.kodikos, profilId),
+      fortose_simeioseis_arxeion(periballon.apothiki, mathima.kodikos, profilId),
+    ]).then(([apotelema, neesSimeioseis]) => {
       if (active) {
+        setSimeioseis(neesSimeioseis);
         if (apotelema.ok) {
           setArxeia(apotelema.timi);
         }
@@ -57,7 +66,7 @@ export function DentroArxeionMathimatos({
     return () => {
       active = false;
     };
-  }, [periballon.apothiki, mathima.kodikos, profilId]);
+  }, [periballon.apothiki, mathima, profilId]);
 
   if (fortonei || arxeia.length === 0) {
     return null;
@@ -69,6 +78,7 @@ export function DentroArxeionMathimatos({
       <ul className="dentro-arxeion-lista">
         {arxeia.map((arxeio) => {
           const onomaArxeiou = arxeio.diadromi.split('/').pop() || arxeio.id;
+          const simeiosi = simeioseis.get(arxeio.id);
           return (
             <li key={arxeio.id} className="dentro-arxeio-stoixeio">
               <Link
@@ -79,6 +89,12 @@ export function DentroArxeionMathimatos({
                 <span className="arxeio-onoma">📄 {onomaArxeiou}</span>
                 <span className="arxeio-megethos">{morfopoiise_megethos_arxeiou(arxeio.megethos)}</span>
               </Link>
+              {simeiosi && (
+                <p className="arxeio-simeiosi" data-testid="arxeio-simeiosi">
+                  {simeiosi.katastasi === 'apotyxia' ? '⚠️ Δεν διαβάστηκε' : 'Χωρίς ανάλυση κειμένου'}
+                  {simeiosi.aitia ? `: ${simeiosi.aitia}` : ''}
+                </p>
+              )}
             </li>
           );
         })}
@@ -262,7 +278,27 @@ export default function Mathimata() {
     readonly ennoia: string;
     readonly lexeisKleidia: readonly string[];
   } | null>(null);
+  const [sfalmaFwnitikis, setSfalmaFwnitikis] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  const katagrapse_fwnitiki = async (ennoia: string, sosto: boolean): Promise<void> => {
+    if (!kodikosMathimatos) return;
+    setSfalmaFwnitikis(null);
+    try {
+      const res = await katagrapse_leitner_apantisi(
+        periballon.apothiki,
+        kodikosMathimatos,
+        ennoia,
+        sosto,
+        topiki_imerominia_iso(periballon.rologi.tora()),
+        profilId,
+      );
+      if (res.ok) await ananeose?.();
+      else setSfalmaFwnitikis(res.sfalma.minima);
+    } catch (aitia) {
+      setSfalmaFwnitikis(aitia instanceof Error ? aitia.message : 'άγνωστη αιτία');
+    }
+  };
 
   useEffect(() => {
     if (!emfanisiFwnitikis || !kodikosMathimatos) {
@@ -446,28 +482,8 @@ export default function Mathimata() {
               stoxosApantisi={fwnitikiErwtisi.apantisi}
               lexeisKleidia={fwnitikiErwtisi.lexeisKleidia}
               ennoia={fwnitikiErwtisi.ennoia}
-              onEpityxia={() => {
-                if (!kodikosMathimatos) return;
-                void katagrapse_leitner_apantisi(
-                  periballon.apothiki,
-                  kodikosMathimatos,
-                  fwnitikiErwtisi.ennoia,
-                  true,
-                  topiki_imerominia_iso(periballon.rologi.tora()),
-                  profilId,
-                );
-              }}
-              onApotyxia={() => {
-                if (!kodikosMathimatos) return;
-                void katagrapse_leitner_apantisi(
-                  periballon.apothiki,
-                  kodikosMathimatos,
-                  fwnitikiErwtisi.ennoia,
-                  false,
-                  topiki_imerominia_iso(periballon.rologi.tora()),
-                  profilId,
-                );
-              }}
+              onEpityxia={() => void katagrapse_fwnitiki(fwnitikiErwtisi.ennoia, true)}
+              onApotyxia={() => void katagrapse_fwnitiki(fwnitikiErwtisi.ennoia, false)}
             />
           ) : (
             <div data-testid="mathimata-voice-empty">
@@ -477,6 +493,11 @@ export default function Mathimata() {
               />
             </div>
           )
+        )}
+        {emfanisiFwnitikis && sfalmaFwnitikis !== null && (
+          <p role="alert" data-testid="mathimata-voice-sfalma">
+            Η απάντησή σου δεν αποθηκεύτηκε: {sfalmaFwnitikis}
+          </p>
         )}
         {sygxronizetai && (
           <ProodosSygxronismou
