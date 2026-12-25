@@ -73,9 +73,9 @@ const KENO = '';
 
 /** Ενεργοποιεί το κουμπί δημιουργίας (επιλογή Gemini + κλικ) σε οθόνη με κενή κάρτα. */
 async function energopoiisi_dimiourgias(result: ReturnType<typeof render>): Promise<void> {
-  await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+  await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
   fireEvent.click(result.getByTestId('odigos-gemini-optin'));
-  await waitFor(() => expect(result.getByTestId('odigos-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+  await waitFor(() => expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
   fireEvent.click(result.getByTestId('odigos-dimiourgia'));
 }
 
@@ -126,7 +126,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         </MemoryRouter>
       )
     );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0];
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0] as HTMLButtonElement;
     fireEvent.click(koumpi);
     expect(koumpi.disabled).toBe(false);
     // χωρίς onApantisi το ypovoli επανέρχεται άμεσα· το δεύτερο κλικ επαναλαμβάνει τη δράση
@@ -146,7 +146,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         </MemoryRouter>
       )
     );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0];
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0] as HTMLButtonElement;
     fireEvent.click(koumpi);
     await waitFor(() => expect(koumpi.disabled).toBe(false), { timeout: 1000 });
   });
@@ -163,10 +163,10 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         </MemoryRouter>
       )
     );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi');
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi') as HTMLButtonElement[];
     // Το δεύτερο κουμπί είναι η λανθασμένη απάντηση (Χρειάζομαι επανάληψη)
-    fireEvent.click(koumpi[1]);
-    await waitFor(() => expect(koumpi[1].disabled).toBe(false), { timeout: 1000 });
+    fireEvent.click(koumpi[1]!);
+    await waitFor(() => expect(koumpi[1]!.disabled).toBe(false), { timeout: 1000 });
   });
 
   it('επιστρέφει νωρίς όταν η απάντηση είναι ήδη υπό υποβολή (ypovoli)', async () => {
@@ -181,11 +181,10 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
             ennoia="Εννοία"
             onApantisi={async () => new Promise((resolve) => setTimeout(resolve, 300))}
           />
-        </MemoryRouter>
-      ),
+        </MemoryRouter>,
       periballon
-    );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0];
+    ));
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0] as HTMLButtonElement;
     fireEvent.click(koumpi);
     expect(koumpi.disabled).toBe(true);
     // ο browser δεν στέλνει κλικ σε απενεργοποιημένο κουμπί· το αβγώνουμε με的人工
@@ -209,13 +208,12 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
             kodikosMathimatos="CS101"
             enotitaId="en-1"
           />
-        </MemoryRouter>
-      ),
+        </MemoryRouter>,
       periballon
-    );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi');
-    fireEvent.click(koumpi[0]);
-    await waitFor(() => expect(koumpi[0].disabled).toBe(false), { timeout: 1000 });
+    ));
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi') as HTMLButtonElement[];
+    fireEvent.click(koumpi[0]!);
+    await waitFor(() => expect(koumpi[0]!.disabled).toBe(false), { timeout: 1000 });
   });
 
   it('δεν ενημερώνει τα κουτιά όταν η καταγραφή επιστρέφει ok false', async () => {
@@ -229,13 +227,12 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
             kodikosMathimatos="CS101"
             enotitaId="en-1"
           />
-        </MemoryRouter>
-      ),
+        </MemoryRouter>,
       periballon
-    );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi');
-    fireEvent.click(koumpi[0]);
-    await waitFor(() => expect(koumpi[0].disabled).toBe(false), { timeout: 1000 });
+    ));
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi') as HTMLButtonElement[];
+    fireEvent.click(koumpi[0]!);
+    await waitFor(() => expect(koumpi[0]!.disabled).toBe(false), { timeout: 1000 });
   });
 
   it('φορτώνει προηγουμένως καταγεγραμμένες απαντήσεις από την αποθήκη', async () => {
@@ -281,9 +278,9 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         periballon
       )
     );
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi');
-    fireEvent.click(koumpi[0]);
-    await waitFor(() => expect(koumpi[0].disabled).toBe(false), { timeout: 1000 });
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi') as HTMLButtonElement[];
+    fireEvent.click(koumpi[0]!);
+    await waitFor(() => expect(koumpi[0]!.disabled).toBe(false), { timeout: 1000 });
   });
 
   it('αποδίδει την οθόνη χωρίς id ενότητας', async () => {
@@ -325,6 +322,10 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
   });
 
   it('απορρίπτει τη φόρτωση όταν απομακρύνεται πριν ολοκληρωθεί', async () => {
+    let resolveLoad: ((value: { katastasi: 'adeio' }) => void) | null = null;
+    (fortose_odigo_apo_apothiki as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      () => new Promise<{ katastasi: 'adeio' }>((resolve) => { resolveLoad = resolve; })
+    );
     const periballon = ftiaxe_periballon_test();
     const result = render(
       me_periballon_test(
@@ -338,8 +339,11 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         periballon
       )
     );
+    await waitFor(() => expect(resolveLoad).not.toBeNull(), { timeout: 1000 });
     result.unmount();
-    await waitFor(() => expect(true).toBe(true), { timeout: 500 });
+    resolveLoad!({ katastasi: 'adeio' });
+    await Promise.resolve();
+    expect(result.container.innerHTML).toBe('');
   });
 
   it('δεν ξεκινά δημιουργία με κενό κωδικό μαθήματος', async () => {
@@ -365,7 +369,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
 
   it('επιλέγει το προεπιλεγμένο μοντέλο όταν η ρύθμιση είναι κενή', async () => {
     // η αποθήκη κρατάει το onomaMontelou όπως το έβαλε η οθόνη ρυθμίσεων
-    function KleiMonoToMontelo(): JSX.Element | null {
+    function KleiMonoToMontelo() {
       const apothiki = xrisiApothekisis();
       const navigate = useNavigate();
       useEffect(() => {
@@ -406,7 +410,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     );
     const optin = await waitFor(
       () => {
-        const el = result.getByTestId('odigos-gemini-optin');
+        const el = result.getByTestId('odigos-gemini-optin') as HTMLInputElement;
         expect(el.disabled).toBe(false);
         return el;
       },
@@ -414,7 +418,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     );
     fireEvent.click(optin);
     await waitFor(
-      () => expect(result.getByTestId('odigos-dimiourgia').disabled).toBe(false),
+      () => expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false),
       { timeout: 2000 }
     );
     // κενό enotitaId → νωρίς
@@ -474,7 +478,8 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     );
     await waitFor(() => expect(result.getByTestId('odigos-dimiourgia')).not.toBeNull(), { timeout: 1000 });
     fireEvent.click(result.getByTestId('odigos-tool-exam'));
-    await waitFor(() => expect(result.queryByTestId('odigos-start-mock-exam')).not.toBeNull(), { timeout: 1000 });
+    await waitFor(() => expect(result.getByText('Δεν υπάρχουν ακόμη ερωτήσεις εξέτασης')).not.toBeNull(), { timeout: 1000 });
+    expect(result.queryByTestId('odigos-start-mock-exam')).toBeNull();
     result.unmount();
   });
 
@@ -498,7 +503,11 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     result.unmount();
   });
 
-  it('απορρίπτει τη φόρτωση όταν απομακρύνεται πριν ολοκληρωθεί', async () => {
+  it('καθαρίζει το DOM όταν απομακρύνεται πριν ολοκληρωθεί η δεύτερη φόρτωση', async () => {
+    let resolveLoad: ((value: { katastasi: 'adeio' }) => void) | null = null;
+    (fortose_odigo_apo_apothiki as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      () => new Promise<{ katastasi: 'adeio' }>((resolve) => { resolveLoad = resolve; })
+    );
     const periballon = ftiaxe_periballon_test();
     const result = render(
       me_periballon_test(
@@ -512,7 +521,11 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         periballon
       )
     );
+    await waitFor(() => expect(resolveLoad).not.toBeNull(), { timeout: 1000 });
     result.unmount();
+    resolveLoad!({ katastasi: 'adeio' });
+    await Promise.resolve();
+    expect(result.container.innerHTML).toBe('');
   });
 
   it(
@@ -564,7 +577,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         periballon
       )
     );
-    await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('odigos-gemini-optin'));
     await waitFor(() => expect(result.queryByText('Δεν αποθηκεύτηκε η επιλογή.')).not.toBeNull(), { timeout: 2000 });
     result.unmount();
@@ -595,7 +608,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         periballon
       )
     );
-    await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('odigos-gemini-optin'));
     await waitFor(() => expect(result.queryByText('Δεν αποθηκεύτηκε η επιλογή.')).not.toBeNull(), { timeout: 2000 });
     result.unmount();
@@ -618,7 +631,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
         periballon
       )
     );
-    await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('odigos-gemini-optin'));
     await waitFor(() => expect(result.queryByText('Δεν αποθηκεύτηκε η επιλογή Gemini.')).not.toBeNull(), { timeout: 2000 });
     result.unmount();
@@ -644,7 +657,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
       )
     );
     await waitFor(() => expect(result.getByText('Χαλασμένο σχήμα')).not.toBeNull(), { timeout: 2000 });
-    await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('odigos-gemini-optin'));
     await waitFor(() => expect(result.queryByText('Δεν αποθηκεύτηκε η επιλογή Gemini.')).not.toBeNull(), { timeout: 2000 });
     result.unmount();
@@ -720,7 +733,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
   it('καλύπτει τα στάδια ανάλυσης με το διάστημα', async () => {
     // η αποθήκη διαβάζει τον γραμμένο οδηγό· επιστρέφει έτοιμο σχήμα
     (fortose_odigo_apo_apothiki as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      async (apothiki: { diavase_keimeno: (diadromi: string) => Promise<unknown> }, kodikos: string, enotita: string) => {
+      async (apothiki: { diavase_keimeno: (diadromi: string) => Promise<unknown> }, _kodikos: string, _enotita: string) => {
         const apotelesma = await apothiki.diavase_keimeno(`ΠΛΗ201/.spoudes/odigoi/en-1.md`);
         if (!(apotelesma as { ok: boolean }).ok) {
           return { katastasi: 'adeio' };
@@ -729,7 +742,7 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
       }
     );
     (generateCourseGuide as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      async (periballon: unknown, kodikosMathimatos: string, enotitaId: string) => {
+      async (periballon: unknown, _kodikosMathimatos: string, _enotitaId: string) => {
         // η παραγωγή γράφει τον οδηγό στην αποθήκη· ο επαναφορτωμένος οδηγός είναι έτοιμος
         await (periballon as { apothiki: { grapse_keimeno: (diadromi: string, periexomeno: string) => Promise<void> } }).apothiki
           .grapse_keimeno(`ΠΛΗ201/.spoudes/odigoi/en-1.md`, '# Τίτλος ενότητας en-1\n\n');
@@ -769,10 +782,10 @@ describe('odigos — κάλυψη κλάδων (branch coverage)', () => {
     );
     await waitFor(() => expect(result.queryAllByTestId('odigos-dimiourgia').length).toBeGreaterThan(0), { timeout: 2000 });
     await energopoiisi_dimiourgias(result);
-    // το διάστημα κάνει tick όλα τα στάδια πριν ολοκληρωθεί η παραγωγή
-    await waitFor(() => expect(result.queryAllByTestId('odigos-proodos-pososto')).toHaveLength(1), { timeout: 1000 });
-    // ολοκλήρωση παραγωγής· το διάστημα σταματά
-    await waitFor(() => expect(result.queryAllByTestId('odigos-proodos-pososto')).toHaveLength(0), { timeout: 6000 });
+    // D04: ειλικρινής ένδειξη ανάλυσης χωρίς ψεύτικα ποσοστά setInterval
+    await waitFor(() => expect(result.queryAllByTestId('odigos-proodos-analisis')).toHaveLength(1), { timeout: 1000 });
+    // ολοκλήρωση παραγωγής· η ένδειξη εξαφανίζεται
+    await waitFor(() => expect(result.queryAllByTestId('odigos-proodos-analisis')).toHaveLength(0), { timeout: 6000 });
     result.unmount();
   });
 

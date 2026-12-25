@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { type ApothikiPyli, etimo } from '@dps/core';
 import { MockLlm, MnimiApothiki } from '@dps/core/testing';
 import { ParoxeApothekisis } from '../../apothiki/aperixirto.js';
 import { grapse_rytheseis, proedapes_rytheseis } from '../../apothiki/apothiki-ypiresies.js';
@@ -10,11 +9,11 @@ import { write_course_gemini_opt_in } from '../../ypiresies/ai-policy.js';
 import { ftiaxe_periballon_test } from '../../../test-fixtures/ftiaxe-test-periballon.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 import TutorChat from './tutor.js';
-import type { PylesPeriballontos } from '../../periballon/periballon.js';
+import type { Periballon } from '../../periballon/periballon.js';
 import type { Enotita, Selida } from '@dps/core';
 
 const KODIKOS = 'ΠΛΗ201';
-const MATHIMA = { kodikos: KODIKOS, titlos: 'Προγραμματισμός' };
+const MATHIMA = { kodikos: KODIKOS, titlos: 'Προγραμματισμός', url: '', epilegmeno: false };
 const ENOTITA = () =>
   ({
     id: 'en-1',
@@ -29,7 +28,7 @@ const ENOTITA = () =>
 
 /** Δοκιμαστική σελίδα. */
 function selida(arxeio_id: string, arithmos: number, keimeno: string): Selida {
-  return { arxeio_id, arithmos, keimeno };
+  return { arxeio_id, arithmos, keimeno, lekseis: keimeno.split(/\s+/).length, xoris_keimeno: false };
 }
 
 /** Γράφει τα αρχεία υλικού στο memory vault. */
@@ -43,6 +42,10 @@ async function grapse_yplika(apothiki: MnimiApothiki, options: { readonly xartis
   if (options.makri) {
     selides.push(selida('arx-2', 3, 'x'.repeat(30_000)));
   }
+  await apothiki.grapse_keimeno(
+    `${KODIKOS}/.spoudes/eurethrio-arxeion.json`,
+    JSON.stringify([{ id: 'arx-1', kodikos_mathimatos: KODIKOS, diadromi: 'arx-1.pdf', url: '', megethos: 100, imerominia: null, etag: null, sha256: 'abc', diplotypo_tou: null }]),
+  );
   await apothiki.grapse_keimeno(`${KODIKOS}/.spoudes/keimeno/arx-1.json`, JSON.stringify(selides));
 }
 
@@ -64,7 +67,7 @@ function xronio_apothiki(apothiki: MnimiApothiki, delay: Record<string, number> 
 }
 
 /** Σχεδίαση της οθόνης μέσα στον πάροχο αποθήκευσης. */
-function me_tutor(kodikosMathimatos: string, periballon: PylesPeriballontos) {
+function me_tutor(kodikosMathimatos: string, periballon: Periballon) {
   return render(
     me_periballon_test(
       <ParoxeApothekisis periballon={periballon} kodikosMathimatos={kodikosMathimatos}>
@@ -118,6 +121,13 @@ describe('tutor — φόρτωση πλαισίου μαθήματος', () => {
 
   it('περνάει όλες τις γραμμές ανάγνωσης ακόμη και όταν μια αποτυγχάνει', async () => {
     const apothiki = new MnimiApothiki();
+    await apothiki.grapse_keimeno(
+      `${KODIKOS}/.spoudes/eurethrio-arxeion.json`,
+      JSON.stringify([
+        { id: 'arx-1', diadromi: 'a1.pdf' },
+        { id: 'arx-2', diadromi: 'a2.pdf' },
+      ]),
+    );
     await apothiki.grapse_keimeno(`${KODIKOS}/.spoudes/keimeno/arx-1.json`, JSON.stringify([selida('arx-1', 1, 'Κείμενο 1.')]));
     await apothiki.grapse_keimeno(`${KODIKOS}/.spoudes/keimeno/arx-2.json`, JSON.stringify([selida('arx-2', 1, 'Κείμενο 2.')]));
     const original = apothiki.diavase_keimeno.bind(apothiki);
@@ -169,6 +179,10 @@ describe('tutor — φόρτωση πλαισίου μαθήματος', () => {
 
   it('δίνει έγκυρες σελίδες με όλα τα πεδία', async () => {
     const apothiki = new MnimiApothiki();
+    await apothiki.grapse_keimeno(
+      `${KODIKOS}/.spoudes/eurethrio-arxeion.json`,
+      JSON.stringify([{ id: 'arx-1', diadromi: 'a1.pdf' }]),
+    );
     await apothiki.grapse_keimeno(`${KODIKOS}/.spoudes/keimeno/arx-1.json`, JSON.stringify([
       'όχι αντικείμενο',
       null,
@@ -188,6 +202,10 @@ describe('tutor — φόρτωση πλαισίου μαθήματος', () => {
 
   it('δεν περιλαμβάνει σελίδες με άδειο κείμενο', async () => {
     const apothiki = new MnimiApothiki();
+    await apothiki.grapse_keimeno(
+      `${KODIKOS}/.spoudes/eurethrio-arxeion.json`,
+      JSON.stringify([{ id: 'arx-1', diadromi: 'a1.pdf' }]),
+    );
     await apothiki.grapse_keimeno(`${KODIKOS}/.spoudes/keimeno/arx-1.json`, JSON.stringify([
       selida('arx-1', 1, ''),
       selida('arx-1', 2, 'Κείμενο εδώ.'),
@@ -331,6 +349,8 @@ describe('tutor — οθόνη με μάθημα', () => {
     const apothiki = new MnimiApothiki();
     await grapse_yplika(apothiki);
     await write_course_gemini_opt_in(apothiki, KODIKOS, true);
+    // D09: ρητή επιλογή παρόχου χωρίς σιωπηλό fallback — αλλιώς η αποστολή ακυρώνεται.
+    await grapse_rytheseis(apothiki, { ...proedapes_rytheseis(), paroxosLlm: 'gemini', onomaMontelou: 'gemini-2.5-flash' });
     const periballon = ftiaxe_periballon_test({ apothiki, llm });
     const result = me_tutor(KODIKOS, periballon);
     await stathero(result);

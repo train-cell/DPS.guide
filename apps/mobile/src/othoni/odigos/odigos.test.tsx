@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
@@ -37,6 +36,7 @@ import OdigosMeletis, {
   lezanta_leitner_koutioy,
 } from './odigos.js';
 import { EPKEFALIDES_TMIMATON, LEKIKIA_TMIMATON } from '../../ypiresies/index.js';
+import type { OdigosEnotitas } from '../../ypiresies/index.js';
 import { ODIGOI_PSEUDOI } from '../../../test-fixtures/pseudomata/index.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 
@@ -393,9 +393,9 @@ async function apoidefsi_karos(statos: 'adeio' | 'sfalma'): Promise<ReturnType<t
 
 /** Ενεργοποιεί την επιλογή Gemini χωρίς την οποία το κουμπί παραγωγής μένει αδρανές. */
 export async function epilexe_optin(result: ReturnType<typeof render>): Promise<void> {
-  await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+  await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
   fireEvent.click(result.getByTestId('odigos-gemini-optin'));
-  await waitFor(() => expect(result.getByTestId('odigos-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+  await waitFor(() => expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
 }
 
 /** Αποδίδει την οθόνη με ορισμένες διαδρομές (χάρτης, tutor) για δοκιμές πλοήγησης. */
@@ -439,14 +439,14 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     // εξαρτώνται από κωδικό μαθήματος· εδώ το παρέχουμε μέσω του ParoxeApothekisis
     expect(result.queryByText('Επίλεξε και συγχρόνισε πρώτα ένα μάθημα.')).toBeNull();
     // η επιλογή Gemini δεν έχει ενεργοποιηθεί· το κουμπί μένει αδρανές
-    expect(result.getByTestId('odigos-dimiourgia').disabled).toBe(true);
+    expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('δείχνει την κάρτα σφάλματος όταν ο οδηγός είναι χαλασμένο σχήμα', async () => {
     const result = await apoidefsi_karos('sfalma');
     expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull();
     expect(result.getByText('Ο οδηγός δεν έχει όλα τα επτά υποχρεωμένα τμήματα.')).not.toBeNull();
-    expect(result.getByText('Δημιουργία ξανά').disabled).toBe(true);
+    expect((result.getByText('Δημιουργία ξανά') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('δείχνει τον οδηγό με όλες τις ενότητες και τις παραπομπές', async () => {
@@ -492,7 +492,7 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
 
     const toolP2p = result.getByTestId('odigos-tool-p2p');
     fireEvent.click(toolP2p);
-    expect(result.queryByText(/Κάρτες Μελέτης: en-1/)).not.toBeNull();
+    expect(result.queryByText(/Κάρτες Μελέτης:/)).not.toBeNull();
 
     // επαναγωγή στο κανονικό
     fireEvent.click(tool);
@@ -556,10 +556,10 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     expect(result.queryByText(/Κείμενο τμήματος autoelegchos/)).not.toBeNull();
     expect(result.getByText('Απόκρυψη')).not.toBeNull();
 
-    const apantisi = result.getAllByTestId('autoelegchos-apantisi-koumpi');
-    fireEvent.click(apantisi[0]);
-    expect(apantisi[0].disabled).toBe(true);
-    fireEvent.click(apantisi[1]);
+    const apantisi = result.getAllByTestId('autoelegchos-apantisi-koumpi') as HTMLButtonElement[];
+    fireEvent.click(apantisi[0]!);
+    expect(apantisi[0]!.disabled).toBe(true);
+    fireEvent.click(apantisi[1]!);
   });
 
   it('είναι επιβεβαιωμένο το opt-in Gemini όταν υπάρχει επιλογή', async () => {
@@ -568,9 +568,9 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     expect(checkbox).not.toBeNull();
     expect(result.getByText(/Επιτρέπω στο Gemini να λαμβάνει το υλικό/)).not.toBeNull();
     // μη ενεργοποιημένο· το κουμπί παραγωγής μένει αδρανές
-    expect(result.getByTestId('odigos-dimiourgia').disabled).toBe(true);
+    expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('odigos-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('odigos-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
   });
 
   it('επαναφέρει την κατάσταση με το κουμπί επανάληψης', async () => {
@@ -580,7 +580,7 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
 
   it('πλοηγείται στη προβολή PDF όταν πατηθεί μία παραπομπή', async () => {
     const result = await apoidefsi_odigos_pliros('en-1');
-    const parapompi = result.getAllByTestId('odigos-parapompi')[0];
+    const parapompi = result.getAllByTestId('odigos-parapompi')[0] as HTMLButtonElement;
     fireEvent.click(parapompi);
     await waitFor(
       () => expect(result.queryByTestId('alilos-provoli')).not.toBeNull(),
@@ -662,7 +662,7 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     await waitFor(() => expect(result.container.querySelector('.odigos-autoelegchos-lista')).not.toBeNull(), {
       timeout: 2000,
     });
-    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0];
+    const koumpi = result.getAllByTestId('autoelegchos-apantisi-koumpi')[0] as HTMLButtonElement;
     fireEvent.click(koumpi);
     await waitFor(() => expect(koumpi.disabled).toBe(true), { timeout: 2000 });
     /** σωστή απάντηση: το κουτί ανεβαίνει 2 → 3 */
@@ -674,10 +674,10 @@ describe('odigos — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_karos('sfalma');
     expect(result.getByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull();
     // μη ενεργοποιημένο· το κουμπί παραγωγής μένει αδρανές
-    expect(result.getByText('Δημιουργία ξανά').disabled).toBe(true);
-    await waitFor(() => expect(result.getByTestId('odigos-gemini-optin').disabled).toBe(false), { timeout: 2000 });
+    expect((result.getByText('Δημιουργία ξανά') as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect((result.getByTestId('odigos-gemini-optin') as HTMLInputElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('odigos-gemini-optin'));
-    await waitFor(() => expect(result.getByText('Δημιουργία ξανά').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByText('Δημιουργία ξανά') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByText('Δημιουργία ξανά'));
     // η οθόνη περνά στη φόρτωση και επιστρέφει στο σφάλμα όταν δεν παράγεται οδηγός
     await waitFor(() => expect(result.queryByText('Δεν φορτώθηκε ο οδηγός')).not.toBeNull(), {

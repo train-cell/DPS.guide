@@ -58,16 +58,13 @@ export async function odigos_mathimatos(
   const uparxei_meta = await p.apothiki.yparxei(
     me_riza(p.riza, arxeio_meta_odigou(kodikos_mathimatos, enotita_id))
   );
+  let paliaMeta: OdigosMeta | null = null;
   if (uparxei_md && uparxei_meta) {
     const palia = await diavase_meta_odigou(p, kodikos_mathimatos, enotita_id);
     if (!palia.ok) {
       return palia;
     }
-    p.katagrafi.pliroforia('odigos: ο οδηγός υπάρχει ήδη (lazy, χωρίς κλήση LLM)', {
-      kodikos_mathimatos,
-      enotita_id,
-    });
-    return palia;
+    paliaMeta = palia.timi;
   }
 
   const selides = await fere_selides_pigon(p, kodikos_mathimatos, enotita.timi.piges);
@@ -87,6 +84,29 @@ export async function odigos_mathimatos(
       enotita_id,
     });
     return apotyxia('MI_YPOSTIRIZOMENO', minima);
+  }
+
+  const trexwnHash = hash_eisodou(selides.timi);
+  if (
+    paliaMeta !== null &&
+    paliaMeta.hash_eisodou === trexwnHash &&
+    paliaMeta.montelo === p.llm.montelo &&
+    paliaMeta.ekdosi_prompt === aitisi.ekdosi_prompt
+  ) {
+    const palioMd = await p.apothiki.diavase_keimeno(
+      me_riza(p.riza, arxeio_odigou(kodikos_mathimatos, enotita_id))
+    );
+    if (palioMd.ok && epikyrose_odigo(palioMd.timi, enotita.timi.piges).ok) {
+      p.katagrafi.pliroforia('odigos: ο οδηγός είναι ενημερωμένος (lazy, χωρίς κλήση LLM)', {
+        kodikos_mathimatos,
+        enotita_id,
+      });
+      return ok(paliaMeta);
+    }
+    p.katagrafi.proeidopoiisi('odigos: ο αποθηκευμένος οδηγός δεν περνά επικύρωση· αναγεννάται', {
+      kodikos_mathimatos,
+      enotita_id,
+    });
   }
 
   const apantisi = await p.llm.parage_json({

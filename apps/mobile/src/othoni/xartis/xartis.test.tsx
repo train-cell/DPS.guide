@@ -152,7 +152,7 @@ describe('xartis — οθόνη χάρτη ενοτήτων', () => {
 
 /** Αργή θύρα αποθήκευσης: αργεί μόνο τις φορτώσεις χάρτη/απόδοσης, όχι την αρχική φόρτωση. */
 class ArghiApothiki extends MnimiApothiki {
-  async diavase_keimeno(diadromi: string): Promise<Apotelesma<string>> {
+  override async diavase_keimeno(diadromi: string): Promise<Apotelesma<string>> {
     if (diadromi.endsWith('xartis.json') || diadromi.endsWith('apodosi.json')) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
@@ -162,7 +162,7 @@ class ArghiApothiki extends MnimiApothiki {
 
 /** Αργή και σφαλματοφόρα θύρα: αποτυγχάνει μόνο τις φορτώσεις χάρτη/απόδοσης. */
 class DokimiApothiki extends MnimiApothiki {
-  async diavase_keimeno(diadromi: string): Promise<Apotelesma<string>> {
+  override async diavase_keimeno(diadromi: string): Promise<Apotelesma<string>> {
     if (diadromi.endsWith('xartis.json') || diadromi.endsWith('apodosi.json')) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       throw new Error('ΔΟΚΙΜΗ ΣΦΑΛΜΑΤΟΣ ΑΠΟΘΗΚΗΣ');
@@ -220,7 +220,7 @@ async function energopoiise_optin(result: ReturnType<typeof render>): Promise<vo
   fireEvent.click(result.getByTestId('xartis-gemini-optin'));
   await waitFor(
     () => {
-      expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false);
+      expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false);
     },
     { timeout: 2000 }
   );
@@ -295,7 +295,7 @@ function analysi_meyxronisi(
 
   it('πατάει το κουμπί επανάληψης μετά από αποτυχία ανάλυσης', async () => {
     const result = await apodosi_xarti_kenou();
-    analysi_meyxronisi({ ok: false, sfalma: { kodikos: 'ΔΟΚΙΜΗ', minima: 'Απέτυχε η ανάλυση' } });
+    analysi_meyxronisi({ ok: false, sfalma: { kodikos: 'ΔΟΚΙΜΗ' as never, minima: 'Απέτυχε η ανάλυση' } });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(
       () => {
@@ -572,7 +572,6 @@ describe('xartis — απόδοση ενοτήτων και badges θεμάτω�
 
     it('αποδίδει το πρώτο στάδιο όταν δεν δίνεται ποσοστό', () => {
       const html = renderToStaticMarkup(<ProodosDimiourgiasXarti stadio={1} />);
-    console.log('NO_POSOSTO_RENDER', html);
       expect(html).toContain('data-testid="xartis-proodos-analisis"');
       expect(html).toContain('33%');
       expect(html).toContain('Επεξεργασία διαφανειών...');
@@ -709,7 +708,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
 
   it('πηγαίνει στη διαδρομή οδηγού όταν πατηθεί μια συνάρτηση DAG', async () => {
     const result = await apoidefsi_xarti();
-    const syndesi = result.getAllByTestId('xartis-dag-syndesi')[0];
+    const syndesi = result.getAllByTestId('xartis-dag-syndesi')[0]!;
     fireEvent.click(syndesi);
     await waitFor(() => expect(result.queryByTestId('alilos-odigos')).not.toBeNull(), { timeout: 2000 });
   });
@@ -736,7 +735,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(() => expect(result.queryAllByTestId('xartis-proodos-analisis')).toHaveLength(1), { timeout: 4000 });
     await waitFor(() => expect(result.queryAllByTestId('katastasi-fortosi')).not.toBeNull(), { timeout: 4000 });
@@ -785,9 +784,9 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     expect(checkbox).not.toBeNull();
-    expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(true);
+    expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
   });
 
   it('αναφέρει σφάλμα όταν αποτύχει η ανάλυση υλικού', async () => {
@@ -795,7 +794,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(() => expect(result.queryByText('Αδυναμία ανάλυσης')).not.toBeNull(), { timeout: 4000 });
   });
@@ -807,7 +806,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     const koumpi = result.getByTestId('xartis-dimiourgia');
     fireEvent.click(koumpi);
     await waitFor(() => expect(result.queryAllByTestId('xartis-proodos-analisis')).toHaveLength(1), { timeout: 1000 });
@@ -818,21 +817,22 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     expect(result.queryAllByTestId('xartis-enotita')).toHaveLength(0);
   });
 
-  it('περνάει από όλα τα στάδια ανάλυσης όσο ανεβαίνει το ποσοστό', async () => {
+  it('δείχνει ειλικρινή πρόοδο ανάλυσης χωρίς ψεύτικο ποσοστό timer και αποδίδει τον χάρτη μόλις ολοκληρωθεί', async () => {
+    let finish!: (val: { ok: true; timi: ReturnType<typeof pseudos_xartis> }) => void;
     (generateCourseMap as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ ok: true, timi: pseudos_xartis() }), 5000))
+      () => new Promise((resolve) => { finish = resolve; })
     );
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(() => expect(result.getByTestId('xartis-proodos-analisis')).not.toBeNull(), { timeout: 1000 });
-    await waitFor(() => expect(result.getByTestId('xartis-proodos-pososto').textContent).toContain('50%'), { timeout: 3000 });
-    await waitFor(() => expect(result.getByTestId('xartis-proodos-pososto').textContent).toContain('80%'), { timeout: 3000 });
-    await waitFor(() => expect(result.getByTestId('xartis-proodos-pososto').textContent).toContain('95%'), { timeout: 3000 });
-    await waitFor(() => expect(result.queryAllByTestId('xartis-enotita').length).toBe(4), { timeout: 6000 });
-  }, 30000);
+    // Χωρίς ψεύτικο timer ποσοστού (D04)
+    expect(result.queryByTestId('xartis-proodos-pososto')).toBeNull();
+    finish({ ok: true, timi: pseudos_xartis() });
+    await waitFor(() => expect(result.queryAllByTestId('xartis-enotita').length).toBe(4), { timeout: 5000 });
+  });
 
   it('αναφέρει σφάλμα δικτύου όταν αποτυγχάνει η φόρτωση των δεδομένων', async () => {
     const apothiki = new MnimiApothiki();
@@ -896,7 +896,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
 
   it('δεν καλεί τη δημιουργία όταν ο κωδικός μαθήματος λείπει', async () => {
     const result = await apoidefsi_xarti_keno();
-    const koumpi = result.getByTestId('xartis-dimiourgia');
+    const koumpi = result.getByTestId('xartis-dimiourgia') as HTMLButtonElement;
     expect(koumpi.disabled).toBe(true);
     koumpi.removeAttribute('disabled');
     fireEvent.click(koumpi);
@@ -914,7 +914,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(() => expect(result.queryByText('Αδυναμία ανάλυσης υλικού')).not.toBeNull(), { timeout: 4000 });
   });
@@ -924,7 +924,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const result = await apoidefsi_xarti_keno_kodikou();
     const checkbox = result.getByTestId('xartis-gemini-optin');
     fireEvent.click(checkbox);
-    await waitFor(() => expect(result.getByTestId('xartis-dimiourgia').disabled).toBe(false), { timeout: 2000 });
+    await waitFor(() => expect((result.getByTestId('xartis-dimiourgia') as HTMLButtonElement).disabled).toBe(false), { timeout: 2000 });
     fireEvent.click(result.getByTestId('xartis-dimiourgia'));
     await waitFor(() => expect(result.queryByText(MINIMA_SFALMATOS_XARTI)).not.toBeNull(), { timeout: 4000 });
   });
@@ -933,7 +933,7 @@ describe('xartis — οθόνη σε πραγματικό DOM', () => {
     const periballon = ftiaxe_periballon_test();
     const enotita = {
       ...pseudos_xartis().enotites[1]!,
-      proapaitoumenes: [{ enotita_id: '\\\\evil.example', isxys: 'isxyri' }],
+      proapaitoumenes: [{ enotita_id: '\\\\evil.example', isxys: 'isxyri' as const }],
     };
     const result = render(
       me_periballon_test(

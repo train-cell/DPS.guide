@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as GeventoPedomati } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonProgressBar } from '@ionic/react';
@@ -17,8 +17,8 @@ import { fortosi, sfalma } from '../../kathstasi/index.js';
 import { fortose_apodosi, fortose_xartis_apo_apothiki, pososto_aristeias } from '../../ypiresies/index.js';
 import { useCourseAiPrivacy } from '../../ypiresies/ai-generation-approval.js';
 import { generateCourseMap } from '../../ypiresies/pipeline-analisis.js';
-import { PROEPILOGI_GEMINI_MONTELO } from '../../ypiresies/ai-models.js';
 import { entopise_paroxo_montelou } from '../../ypiresies/ai-providers.js';
+import { DEFAULT_OLLAMA_ENDPOINT, GEMINI_ENDPOINT } from '../../vault/runtime.js';
 import { diadromi_odigou } from '../../navigasi/dromoi.js';
 import { katagrapse_tilemetria, me_tilemetria } from '../../tilemetria/tilemetria.js';
 
@@ -54,15 +54,21 @@ export const STADIA_DIMIOURGIAS_XARTI: readonly string[] = [
 export interface ProodosDimiourgiasXartiProps {
   readonly stadio?: number;
   readonly pososto?: number;
+  readonly aoristo?: boolean;
 }
 
-/** Component πολυσταδιακής προόδου δημιουργίας χάρτη μαθήματος. */
+/** Component πολυσταδιακής προόδου δημιουργίας χάρτη μαθήματος (χωρίς ψεύτικο timer). */
 export function ProodosDimiourgiasXarti({
   stadio = 1,
   pososto,
+  aoristo = false,
 }: ProodosDimiourgiasXartiProps) {
   const trexonStadio = Math.max(1, Math.min(STADIA_DIMIOURGIAS_XARTI.length, stadio));
-  const telikoPososto = pososto ?? Math.round((trexonStadio / STADIA_DIMIOURGIAS_XARTI.length) * 100);
+  const telikoPososto = pososto !== undefined
+    ? Math.max(0, Math.min(100, Math.round(pososto)))
+    : aoristo
+      ? undefined
+      : Math.round((trexonStadio / STADIA_DIMIOURGIAS_XARTI.length) * 100);
   const trexonKeimeno = STADIA_DIMIOURGIAS_XARTI[trexonStadio - 1];
 
   return (
@@ -76,9 +82,11 @@ export function ProodosDimiourgiasXarti({
         <span className="proodos-analisis-titlos">
           Ανάλυση Ύλης Μαθήματος (Στάδιο {trexonStadio}/{STADIA_DIMIOURGIAS_XARTI.length})
         </span>
-        <span className="proodos-analisis-pososto" data-testid="xartis-proodos-pososto">
-          {telikoPososto}%
-        </span>
+        {telikoPososto !== undefined && (
+          <span className="proodos-analisis-pososto" data-testid="xartis-proodos-pososto">
+            {telikoPososto}%
+          </span>
+        )}
       </div>
 
       <div
@@ -89,7 +97,11 @@ export function ProodosDimiourgiasXarti({
         aria-valuemax={100}
         aria-label={trexonKeimeno}
       >
-        <IonProgressBar value={telikoPososto / 100} />
+        {telikoPososto === undefined ? (
+          <IonProgressBar type="indeterminate" />
+        ) : (
+          <IonProgressBar value={telikoPososto / 100} />
+        )}
       </div>
 
       <div className="proodos-analisis-trexon-keimeno">
@@ -344,22 +356,35 @@ export default function XartisEnotiton() {
   const periballon = xrisiPeriballontos();
   const [katastasi, setKatastasi] = useState<Katastasi<XartisMathimatos>>(fortosi<XartisMathimatos>());
   const [apodosi, setApodosi] = useState<Record<string, number>>({});
-  const [prospatheies, setProspatheies] = useState(0);
+  const [prospatheies] = useState(0);
   const [dimiourgeitai, setDimiourgeitai] = useState(false);
   const [stadioAnalisis, setStadioAnalisis] = useState(1);
-  const [posostoAnalisis, setPosostoAnalisis] = useState(20);
+  const profilId = apothiki.rytheseis.energoProfilId ?? '';
   const privacy = useCourseAiPrivacy(
     periballon.apothiki,
     apothiki.kodikosMathimatos,
     apothiki.kodikosMathimatos,
+    profilId,
   );
   const selectedModel = apothiki.rytheseis.onomaMontelou;
   const selectedProvider = entopise_paroxo_montelou(selectedModel, apothiki.rytheseis.paroxosLlm);
+  const selectedEndpoint = selectedProvider === 'gemini'
+    ? GEMINI_ENDPOINT
+    : (apothiki.rytheseis.urlOllama || DEFAULT_OLLAMA_ENDPOINT);
   const geminiSelected = selectedProvider === 'gemini';
+
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, [apothiki.kodikosMathimatos, profilId]);
 
   useEffect(() => {
     let zontas = true;
-    void fortose_xartis_apo_apothiki(periballon.apothiki, apothiki.kodikosMathimatos)
+    void fortose_xartis_apo_apothiki(periballon.apothiki, apothiki.kodikosMathimatos, profilId || undefined)
       .then((apothike) => {
         if (zontas) {
           setKatastasi(apothike);
@@ -378,7 +403,7 @@ export default function XartisEnotiton() {
       });
 
     if (apothiki.kodikosMathimatos) {
-      void fortose_apodosi(periballon.apothiki, apothiki.kodikosMathimatos)
+      void fortose_apodosi(periballon.apothiki, apothiki.kodikosMathimatos, profilId || undefined)
         .then((dedomenaApodosis) => {
           if (zontas) {
             setApodosi(dedomenaApodosis);
@@ -400,33 +425,18 @@ export default function XartisEnotiton() {
     return () => {
       zontas = false;
     };
-  }, [periballon.apothiki, apothiki.kodikosMathimatos, prospatheies]);
+  }, [periballon.apothiki, apothiki.kodikosMathimatos, profilId, prospatheies]);
 
   const sygxronismena = apothiki.rytheseis.mathimataSynch;
 
   const dimiourgia_xarti = useCallback(async (): Promise<void> => {
     const courseCode = apothiki.kodikosMathimatos;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setDimiourgeitai(true);
     setStadioAnalisis(1);
-    setPosostoAnalisis(20);
     setKatastasi(fortosi<XartisMathimatos>());
-
-    const xronodiakoptis = setInterval(() => {
-      setPosostoAnalisis((palio) => {
-        if (palio < 45) {
-          return palio + 10;
-        }
-        if (palio < 75) {
-          setStadioAnalisis(2);
-          return palio + 10;
-        }
-        if (palio < 95) {
-          setStadioAnalisis(3);
-          return palio + 5;
-        }
-        return palio;
-      });
-    }, 400);
 
     try {
       await me_tilemetria(
@@ -438,23 +448,28 @@ export default function XartisEnotiton() {
             selectedModel,
             privacy.authorizeGeneration,
             selectedProvider,
+            { ...(profilId ? { profilId } : {}), endpoint: selectedEndpoint, signal: controller.signal },
           );
+          if (controller.signal.aborted) return;
           setStadioAnalisis(3);
-          setPosostoAnalisis(100);
           setKatastasi(result.ok ? { katastasi: 'etimo', dedomena: result.timi } : sfalma(result.sfalma));
         },
         { courseCode, selectedModel, selectedProvider }
       );
     } catch (reason) {
-      setKatastasi(sfalma({
-        kodikos: KODIKOS_SFALMATOS_DIKTYOU,
-        minima: reason instanceof Error ? reason.message : MINIMA_SFALMATOS_XARTI,
-      }));
+      if (!controller.signal.aborted) {
+        setKatastasi(sfalma({
+          kodikos: KODIKOS_SFALMATOS_DIKTYOU,
+          minima: reason instanceof Error ? reason.message : MINIMA_SFALMATOS_XARTI,
+        }));
+      }
     } finally {
-      clearInterval(xronodiakoptis);
-      setDimiourgeitai(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setDimiourgeitai(false);
+      }
     }
-  }, [apothiki.kodikosMathimatos, dimiourgeitai, periballon, privacy.authorizeGeneration, selectedModel, selectedProvider]);
+  }, [apothiki.kodikosMathimatos, periballon, privacy.authorizeGeneration, profilId, selectedEndpoint, selectedModel, selectedProvider]);
 
   return (
     <div className="episkefsi" data-testid="xartis-ekran">
@@ -536,7 +551,7 @@ export default function XartisEnotiton() {
       {dimiourgeitai && (
         <ProodosDimiourgiasXarti
           stadio={stadioAnalisis}
-          pososto={posostoAnalisis}
+          aoristo
         />
       )}
       {privacy.dialog}

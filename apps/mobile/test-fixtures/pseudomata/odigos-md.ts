@@ -922,6 +922,21 @@ function vreis_enotita(enotita_id: string, kodikos?: string): Enotita | undefine
 }
 
 /**
+ * Κανονικοποιεί την παραπομπή μιας ενότητας στην πρώτη πηγή του μαθήματος,
+ * με σελίδα μέσα στο έγκυρο εύρος [apo, eos] (D08: οι παραπομπές επικυρώνονται
+ * απέναντι στις σελίδες που πράγματι δίνονται στο υλικό).
+ */
+function kanonikopoihse_parapompi(
+  parapompi: string,
+  pigi: { readonly arxeio_id: string; readonly apo: number; readonly eos: number },
+): string {
+  const vrema = /\[\[[^:\]]+:\s*(?:σελ\.?|σ\.?)?\s*(\d+)/.exec(parapompi);
+  const zhitoumeni = vrema === null ? pigi.apo : Number.parseInt(vrema[1] as string, 10);
+  const selida = Math.min(Math.max(Number.isFinite(zhitoumeni) ? zhitoumeni : pigi.apo, pigi.apo), pigi.eos);
+  return `[[${pigi.arxeio_id}: σ. ${selida}]]`;
+}
+
+/**
  * Γράφει τον ψεύτικο οδηγό μιας ενότητας ως Markdown του §5.3, ώστε ο σπόρος να γράφει
  * ακριβώς τον δρόμο που διαβάζει η οθόνη. Άγνωστη ενότητα δίνει null.
  */
@@ -931,10 +946,12 @@ export function pseudos_odigos_md(enotita_id: string, kodikos?: string): string 
   if (odigos === undefined || enotita === undefined) {
     return null;
   }
+  const pigi = enotita.piges[0];
   const tmimata = LEKIKIA_TMIMATON.map((kleidi) => {
     const tmima = odigos.tmimata[kleidi];
     const keimena = tmima.keimena.map((keimeno) => `${PROTHEMA_KEIMENOU}${keimeno}`).join('\n');
-    return `## ${EPKEFALIDES_TMIMATON[kleidi]}\n\n${keimena}\n\n${tmima.parapompi}`;
+    const parapompi = pigi === undefined ? tmima.parapompi : kanonikopoihse_parapompi(tmima.parapompi, pigi);
+    return `## ${EPKEFALIDES_TMIMATON[kleidi]}\n\n${keimena}\n\n${parapompi}`;
   });
   return `# ${enotita.titlos}\n\n${tmimata.join('\n\n')}\n`;
 }

@@ -22,8 +22,9 @@ const YPOXREOTIKES_ENOTITES_ODIGOU = [
   'Αυτοέλεγχος',
 ] as const;
 
-/** Μορφή παραπομπής `[[arxeio_id:σελίδα]]` (§7.1 P3). */
-const PATTERN_PARAPOMPIS = /\[\[([^:[\]]+):(\d+)\]\]/g;
+/** Μορφή παραπομπής `[[arxeio_id:σελίδα]]` ή `[[arxeio_id: σ. N–M]]` (§7.1 P3 / D08). */
+const PATTERN_PARAPOMPIS =
+  /\[\[\s*([^:[\]]+?)\s*:\s*(?:(?:σελ\.?|σ\.?)\s*)?(\d+)(?:\s*[\u2013\u2014-]\s*(\d+))?\s*\]\]/g;
 
 /** Επικυρωμένο περίγραμμα με τις επισκευές και τις προειδοποιήσεις τους. */
 export interface EpikyromenoPerigramma {
@@ -172,28 +173,87 @@ export function epikyrose_odigo(
     return apotyxia('MI_EGKYRO_SXIMA', 'Ο οδηγός πρέπει να είναι κείμενο Markdown.');
   }
 
-  const grammikes = markdown.split('\n');
-  const kefalides = grammikes
-    .filter((g) => g.trimStart().startsWith('#'))
-    .map((g) => g.replace(/^#+\s*/, ''));
-  const leipei = YPOXREOTIKES_ENOTITES_ODIGOU.filter(
-    (enotita) => !kefalides.some((k) => k.includes(enotita))
-  );
+  const grammikes = markdown.split(/\r?\n/);
+  const tmimata = new Map<string, { keimenoGrammes: number; parapompes: number }>();
+  let trexonTmima: string | null = null;
+
+  for (const arxiki of grammikes) {
+    const grammi = arxiki.trim();
+    if (grammi.length === 0) continue;
+    if (grammi.startsWith('###')) continue;
+    if (grammi.startsWith('## ')) {
+      const kefalida = grammi.slice(3).trim();
+      const matched = YPOXREOTIKES_ENOTITES_ODIGOU.find((enotita) => kefalida.includes(enotita)) ?? null;
+      trexonTmima = matched;
+      if (matched !== null && !tmimata.has(matched)) {
+        tmimata.set(matched, { keimenoGrammes: 0, parapompes: 0 });
+      }
+      continue;
+    }
+    if (trexonTmima === null) continue;
+    const entry = tmimata.get(trexonTmima);
+    if (!entry) continue;
+
+    const citationsInLine = [...grammi.matchAll(PATTERN_PARAPOMPIS)].length;
+    entry.parapompes += citationsInLine;
+    const xorisParapompes = grammi
+      .replace(PATTERN_PARAPOMPIS, '')
+      .replace(/^[-*•]\s+/, '')
+      .replace(/^\d+[.)]\s+/, '')
+      .trim();
+    if (xorisParapompes.length > 0) {
+      entry.keimenoGrammes += 1;
+    }
+  }
+
+  const leipei = YPOXREOTIKES_ENOTITES_ODIGOU.filter((enotita) => !tmimata.has(enotita));
   if (leipei.length > 0) {
     return apotyxia('MI_EGKYRO_SXIMA', `Λείπουν ενότητες οδηγού: ${leipei.join(', ')}.`);
   }
 
+  const xorisKeimeno = YPOXREOTIKES_ENOTITES_ODIGOU.filter(
+    (enotita) => (tmimata.get(enotita)?.keimenoGrammes ?? 0) === 0
+  );
+  if (xorisKeimeno.length > 0) {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      `Κενές ενότητες οδηγού χωρίς περιεχόμενο: ${xorisKeimeno.join(', ')}.`
+    );
+  }
+
+  const xorisParapompi = YPOXREOTIKES_ENOTITES_ODIGOU.filter(
+    (enotita) => (tmimata.get(enotita)?.parapompes ?? 0) === 0
+  );
+  if (xorisParapompi.length > 0) {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      `Ενότητες οδηγού χωρίς τεκμηριωμένη παραπομπή [[arxeio_id:σελίδα]]: ${xorisParapompi.join(', ')}.`
+    );
+  }
+
   const parapompes: Parapompi[] = [];
   for (const match of markdown.matchAll(PATTERN_PARAPOMPIS)) {
-    const arxeio_id = match[1] as string;
+    const arxeio_id = (match[1] as string).trim();
     const selida = Number.parseInt(match[2] as string, 10);
+    const eosStr = match[3];
+    const eos = eosStr !== undefined ? Number.parseInt(eosStr, 10) : selida;
+    if (!Number.isFinite(selida) || selida < 1 || !Number.isFinite(eos) || eos < selida) {
+      return apotyxia('MI_EGKYRO_SXIMA', `Μη έγκυρο εύρος παραπομπής [[${arxeio_id}:${selida}]].`);
+    }
     const entos = epitrepomenes.some(
-      (p) => p.arxeio_id === arxeio_id && p.apo <= selida && selida <= p.eos
+      (p) => p.arxeio_id === arxeio_id && p.apo <= selida && eos <= p.eos
     );
     if (!entos) {
       return apotyxia('DEN_VRETHIKE', `Παραπομπή εκτός πηγών [[${arxeio_id}:${selida}]].`);
     }
     parapompes.push({ arxeio_id, selida });
+  }
+
+  if (parapompes.length === 0) {
+    return apotyxia(
+      'MI_EGKYRO_SXIMA',
+      'Ο οδηγός δεν περιέχει καμία τεκμηριωμένη παραπομπή πηγής [[arxeio_id:σελίδα]].'
+    );
   }
 
   return ok({ parapompes });

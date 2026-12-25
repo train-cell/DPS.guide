@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { type ApothikiPyli, etimo, adeio, sfalma } from '@dps/core';
 import { MockLlm } from '@dps/core/testing';
+import type { Apotelesma } from '@dps/core';
 import {
   apodhosi_keimenou_me_parapompes,
   pagesForSection,
@@ -35,8 +35,8 @@ function enotita(id: string, titlos: string, piges: { arxeio_id: string; apo: nu
 /** Δοκιμαστικές σελίδες. */
 function selides(): import('@dps/core').Selida[] {
   return [
-    { arxeio_id: 'arx-1', arithmos: 1, keimeno: 'Η στοίβα ακολουθεί LIFO.' },
-    { arxeio_id: 'arx-1', arithmos: 2, keimeno: 'Οι ενέργειες push και pop.' },
+    { arxeio_id: 'arx-1', arithmos: 1, keimeno: 'Η στοίβα ακολουθεί LIFO.', lekseis: 5, xoris_keimeno: false },
+    { arxeio_id: 'arx-1', arithmos: 2, keimeno: 'Οι ενέργειες push και pop.', lekseis: 6, xoris_keimeno: false },
   ];
 }
 
@@ -73,14 +73,14 @@ describe('tutor — βοηθητικές συναρτήσεις', () => {
 
   it('δέχεται απάντηση από το μοντέλο', async () => {
     const llm = new MockLlm();
-    llm.parage_keimeno = vi.fn(() => Promise.resolve({ ok: true, timi: 'Η απάντηση.' }));
+    llm.parage_keimeno = vi.fn((): Promise<Apotelesma<string>> => Promise.resolve({ ok: true, timi: 'Η απάντηση.' }));
     const result = await apantisi_me_llm_i_topika('Ερώτηση', { llm } as never, 'ΠΛΗ201', null, [], 'Υλικό');
     expect(result.keimeno).toBe('Η απάντηση.');
   });
 
   it('πετάει όταν αποτύχει το μοντέλο', async () => {
     const llm = new MockLlm();
-    llm.parage_keimeno = vi.fn(() => Promise.resolve({ ok: false, sfalma: { kodikos: 'LLM_ERR', minima: 'όχι' } }));
+    llm.parage_keimeno = vi.fn((): Promise<Apotelesma<string>> => Promise.resolve({ ok: false, sfalma: { kodikos: 'LLM_ERR', minima: 'όχι' } } as unknown as Apotelesma<string>));
     await expect(
       apantisi_me_llm_i_topika('Ερώτηση', { llm } as never, 'ΠΛΗ201', null, [], 'Υλικό')
     ).rejects.toThrow('όχι');
@@ -123,7 +123,7 @@ describe('tutor — οθόνη', () => {
   afterEach(() => cleanup());
 
   /** Η οθόνη πρέπει να φτάσει στην τελική κατάσταση πριν γίνει κάθε έλεγχος. */
-  async function apoidefsi_ekran(kodikosMathimatos: string, periballon: import('../../periballon/periballon.js').PylesPeriballontos) {
+  async function apoidefsi_ekran(kodikosMathimatos: string, periballon: import('../../periballon/periballon.js').Periballon) {
     const result = render(
       me_periballon_test(
         <ParoxeApothekisis periballon={periballon} kodikosMathimatos={kodikosMathimatos}>

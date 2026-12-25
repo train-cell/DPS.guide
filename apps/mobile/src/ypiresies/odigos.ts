@@ -1,5 +1,6 @@
 import type { ApothikiPyli } from '@dps/core';
 import { adeio, etimo, sfalma, type Katastasi } from '../kathstasi/index.js';
+import { diadromi_sto_profil } from './profil.js';
 
 /** Οι επτά υποχρεωτικές ενότητες ενός οδηγού μελέτης, με τη σειρά του προϊόντος (§7.1 P3). */
 export const LEKIKIA_TMIMATON = [
@@ -39,9 +40,6 @@ export const EPKEFALIDES_TMIMATON: Readonly<Record<KleidiTmimatos, string>> = {
   autoelegchos: '✅ Αυτοέλεγχος',
 };
 
-/** Πρόθεμμα γραμμής περιεχομένου μέσα σε ένα τμήμα. */
-const PROTHEMA_KEIMENOU = '- ';
-
 /** Πρόθεμμα υποεπικεφαλίδας, της οποίας το περιεχόμενο είναι δευτερεύον και αγνοείται. */
 const PROTHEMA_YPOKEFALIDAS = '###';
 
@@ -51,6 +49,30 @@ const KLEIDIA_APO_EPKEFALIDA: Readonly<Record<string, KleidiTmimatos>> = Object.
     LEKIKIA_TMIMATON.map((kleidi) => [EPKEFALIDES_TMIMATON[kleidi], kleidi] as const)
   ) as Record<string, KleidiTmimatos>
 );
+
+/** Μοτίβο παραπομπής μέσα σε γραμμή ή αυτόνομα (ενιαίο με prompt_odigou και epikyrose_odigo - D08). */
+const MOTIVO_PARAPOMPIS_ODIGOU =
+  /\[\[\s*[^:[\]]+?\s*:\s*(?:(?:σελ\.?|σ\.?)\s*)?\d+(?:\s*[\u2013\u2014-]\s*\d+)?\s*\]\]/;
+
+const LEKSEIS_KLEIDIA_TMIMATON: readonly (readonly [KleidiTmimatos, string])[] = [
+  ['stoxoi', 'Στόχοι'],
+  ['eli5', 'ELI5'],
+  ['theoria', 'Θεωρία'],
+  ['paradeigma', 'Λυμένο παράδειγμα'],
+  ['pagides', 'Παγίδες'],
+  ['syndeseis', 'Συνδέσεις'],
+  ['autoelegchos', 'Αυτοέλεγχος'],
+];
+
+function entopise_kleidi_epkefalidas(epkefalida: string): KleidiTmimatos | null {
+  const kathari = epkefalida.trim();
+  const akribes = KLEIDIA_APO_EPKEFALIDA[kathari];
+  if (akribes !== undefined) return akribes;
+  for (const [kleidi, lexi] of LEKSEIS_KLEIDIA_TMIMATON) {
+    if (kathari.includes(lexi)) return kleidi;
+  }
+  return null;
+}
 
 /** Αναλύει το Markdown ενός οδηγού στα επτά υποχρεωμένα τμήματα· null αν δεν είναι πλήρης. */
 export function analise_odigo_md(enotita_id: string, md: string): OdigosEnotitas | null {
@@ -69,14 +91,17 @@ export function analise_odigo_md(enotita_id: string, md: string): OdigosEnotitas
     tmimata[trexon] = { keimena: [...keimena], parapompi };
   };
 
-  for (const grammi of grammes) {
+  for (const arxikiGrammi of grammes) {
+    const grammi = arxikiGrammi.trim();
+    if (grammi.length === 0) {
+      continue;
+    }
     if (grammi.startsWith(PROTHEMA_YPOKEFALIDAS)) {
       continue;
     }
     if (grammi.startsWith('## ')) {
       kleise_trexon();
-      const kleidi = KLEIDIA_APO_EPKEFALIDA[grammi.slice(3).trim()];
-      trexon = kleidi ?? null;
+      trexon = entopise_kleidi_epkefalidas(grammi.slice(3));
       keimena.length = 0;
       parapompi = null;
       continue;
@@ -84,12 +109,32 @@ export function analise_odigo_md(enotita_id: string, md: string): OdigosEnotitas
     if (trexon === null) {
       continue;
     }
-    if (grammi.startsWith(PROTHEMA_KEIMENOU)) {
-      keimena.push(grammi.slice(PROTHEMA_KEIMENOU.length).trim());
+
+    const tairiasmaParapompis = MOTIVO_PARAPOMPIS_ODIGOU.exec(grammi);
+    if (tairiasmaParapompis !== null && parapompi === null) {
+      parapompi = tairiasmaParapompis[0].trim();
+    }
+
+    // Αυτόνομη γραμμή παραπομπής (π.χ. "[[arx-1: σ. 3]]") — δεν προστίθεται ως παράγραφος κειμένου.
+    const xorisParapompes = grammi
+      .replace(new RegExp(MOTIVO_PARAPOMPIS_ODIGOU, 'g'), '')
+      .replace(/^[-*•]\s+/, '')
+      .replace(/^\d+[.)]\s+/, '')
+      .trim();
+    if (xorisParapompes.length === 0) {
+      if (grammi.includes('[[') && parapompi === null) {
+        parapompi = grammi;
+      }
       continue;
     }
-    if (grammi.includes('[[') && parapompi === null) {
-      parapompi = grammi.trim();
+
+    // Αν η γραμμή είναι bullet (- / *), αριθμημένη λίστα (1. ) ή κανονική παράγραφος P3, κρατάμε το καθαρό περιεχόμενο.
+    const katharoKeimeno = grammi
+      .replace(/^[-*•]\s+/, '')
+      .replace(/^\d+[.)]\s+/, '')
+      .trim();
+    if (katharoKeimeno.length > 0) {
+      keimena.push(katharoKeimeno);
     }
   }
   kleise_trexon();
@@ -100,9 +145,13 @@ export function analise_odigo_md(enotita_id: string, md: string): OdigosEnotitas
   return { enotita_id, titlos, tmimata: tmimata as Readonly<Record<KleidiTmimatos, TmimaOdigou>> };
 }
 
-/** Διαδρομή του οδηγού μιας ενότητας στο layout §5.3. */
-export function diadromi_odigou(kodikos_mathimatos: string, enotita_id: string): string {
-  return `${kodikos_mathimatos}/.spoudes/odigoi/${enotita_id}.md`;
+/** Διαδρομή του οδηγού μιας ενότητας, απομονωμένη ανά προφίλ. */
+export function diadromi_odigou(
+  kodikos_mathimatos: string,
+  enotita_id: string,
+  profilId?: string,
+): string {
+  return diadromi_sto_profil(`${kodikos_mathimatos}/.spoudes/odigoi/${enotita_id}.md`, profilId);
 }
 
 /**
@@ -112,9 +161,10 @@ export function diadromi_odigou(kodikos_mathimatos: string, enotita_id: string):
 export async function fortose_odigo_apo_apothiki(
   apothiki: ApothikiPyli,
   kodikos_mathimatos: string,
-  enotita_id: string
+  enotita_id: string,
+  profilId?: string,
 ): Promise<Katastasi<OdigosEnotitas>> {
-  const diavase = await apothiki.diavase_keimeno(diadromi_odigou(kodikos_mathimatos, enotita_id));
+  const diavase = await apothiki.diavase_keimeno(diadromi_odigou(kodikos_mathimatos, enotita_id, profilId));
   if (!diavase.ok) {
     return adeio<OdigosEnotitas>();
   }

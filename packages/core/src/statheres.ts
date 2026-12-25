@@ -48,6 +48,14 @@ export const EPITREPOMENES_EPEKTASEIS = [
   'zip',
 ] as const;
 
+/** Επεκτάσεις για τις οποίες υπάρχει πραγματική τοπική εξαγωγή κειμένου (@dps/extract). */
+export const EXAGOGESIMES_EPEKTASEIS = [
+  'pdf',
+  'pptx',
+  'docx',
+  'txt',
+] as const;
+
 // §9 L03 & L05 & P3
 export const ANOXI_EPIKALYPSIS_SELIDON = 1;
 export const ELAXISTES_LEKSEIS_SELIDAS = 5;

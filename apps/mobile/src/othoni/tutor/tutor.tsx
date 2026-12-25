@@ -18,6 +18,8 @@ import { PROEPILOGI_GEMINI_MONTELO } from '../../ypiresies/ai-models.js';
 import { entopise_paroxo_montelou } from '../../ypiresies/ai-providers.js';
 import { createAuthorizedCourseLlm } from '../../ypiresies/pipeline-analisis.js';
 import { katagrapse_tilemetria } from '../../tilemetria/tilemetria.js';
+import { diadromi_sto_profil } from '../../ypiresies/profil.js';
+import { DEFAULT_OLLAMA_ENDPOINT, GEMINI_ENDPOINT } from '../../vault/runtime.js';
 
 export const APANTISI_YPARXEIS_STO_YLIKO = 'Δεν υπάρχει στο υλικό.';
 
@@ -48,7 +50,8 @@ export const DRASEIS_TUTOR = [
 const MAX_CONTEXT_CHARACTERS = 24_000;
 const MAX_HISTORY_MESSAGES = 10;
 const GREETING = 'Έχω φορτώσει τοπικά το κείμενο των αρχείων αυτού του μαθήματος. Ρώτησέ με κάτι που τεκμηριώνεται σε αυτό.';
-const REGEX_PARAPOMPIS_TUTOR = /\[\[([^:]+?):(?:\s*σ\.\s*)?(\d+)\]\]/g;
+const REGEX_PARAPOMPIS_TUTOR =
+  /\[\[\s*([^:[\]]+?)\s*:\s*(?:(?:σελ\.?|σ\.?)\s*)?(\d+)(?:\s*[\u2013\u2014-]\s*(\d+))?\s*\]\]/g;
 
 /**
  * Μετατρέπει τις παραπομπές τύπου [[arxeio_id:selida]] σε διαδραστικούς συνδέσμους προβολής PDF.
@@ -93,28 +96,102 @@ function safeCourseSegment(value: string): string {
 
 export function pagesForSection(pages: readonly Selida[], section: Enotita | null): Selida[] {
   if (section === null || section.piges.length === 0) return [...pages];
-  const ranges = new Map(section.piges.map((source) => [source.arxeio_id, source]));
+  // Ένωση ΟΛΩΝ των διαστημάτων ανά arxeio_id (όχι επικάλυψη του προηγούμενου διαστήματος - D06).
+  const rangesByFile = new Map<string, Array<{ readonly apo: number; readonly eos: number }>>();
+  for (const source of section.piges) {
+    const existing = rangesByFile.get(source.arxeio_id);
+    if (existing) {
+      existing.push({ apo: source.apo, eos: source.eos });
+    } else {
+      rangesByFile.set(source.arxeio_id, [{ apo: source.apo, eos: source.eos }]);
+    }
+  }
   return pages.filter((page) => {
-    const range = ranges.get(page.arxeio_id);
-    return range !== undefined && page.arithmos >= range.apo && page.arithmos <= range.eos;
+    const ranges = rangesByFile.get(page.arxeio_id);
+    if (!ranges) return false;
+    return ranges.some((range) => page.arithmos >= range.apo && page.arithmos <= range.eos);
   });
+}
+
+/**
+ * Φιλτράρει τις παραπομπές της απάντησης του Tutor ώστε να παραμένουν ΜΟΝΟ όσες
+ * αντιστοιχούν σε (arxeio_id, σελίδα) που πράγματι στάλθηκαν στο `courseText` (D06).
+ */
+export function epikyrose_parapompes_tutor(apantisi: string, courseText: string): string {
+  const epitrepomenes = new Set<string>();
+  const ctxRegex = new RegExp(REGEX_PARAPOMPIS_TUTOR);
+  let match: RegExpExecArray | null;
+  while ((match = ctxRegex.exec(courseText)) !== null) {
+    const arxeioId = match[1]?.trim() ?? '';
+    const selida = Number(match[2]);
+    if (arxeioId && Number.isFinite(selida)) {
+      epitrepomenes.add(`${arxeioId}:${selida}`);
+    }
+  }
+
+  let afairesan = false;
+  const katharismeno = apantisi.replace(
+    new RegExp(REGEX_PARAPOMPIS_TUTOR),
+    (olokliro, rawId: string, rawApo: string, rawEos?: string) => {
+      const id = rawId.trim();
+      const apo = Number(rawApo);
+      const eos = rawEos !== undefined ? Number(rawEos) : apo;
+      if (!Number.isFinite(apo) || !Number.isFinite(eos) || eos < apo || eos - apo > 200) {
+        afairesan = true;
+        return '';
+      }
+      for (let sel = apo; sel <= eos; sel += 1) {
+        if (!epitrepomenes.has(`${id}:${sel}`)) {
+          afairesan = true;
+          return '';
+        }
+      }
+      return olokliro;
+    },
+  );
+  if (!afairesan) return apantisi;
+  return katharismeno
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .trim();
 }
 
 export async function loadCourseContext(
   periballon: Periballon,
   course: Mathima,
   sectionId: string,
+  profilId?: string,
 ): Promise<TutorCourseContext> {
-  const chartState = await fortose_xartis_apo_apothiki(periballon.apothiki, course.kodikos);
+  const chartState = await fortose_xartis_apo_apothiki(periballon.apothiki, course.kodikos, profilId);
   const chart = chartState.katastasi === 'etimo' ? chartState.dedomena : null;
   const section = chart?.enotites.find((entry) => entry.id === sectionId) ?? null;
-  const directory = `${course.kodikos}/.spoudes/keimeno`;
-  const files = await periballon.apothiki.lista(directory);
-  if (!files.ok) {
+  const directory = diadromi_sto_profil(`${course.kodikos}/.spoudes/keimeno`, profilId);
+  const indexPath = diadromi_sto_profil(`${course.kodikos}/.spoudes/eurethrio-arxeion.json`, profilId);
+
+  // Αν υπάρχει τρέχον eurethrio-arxeion.json, φορτώνουμε ΑΠΟΚΛΕΙΣΤΙΚΑ τα ενεργά αρχεία του
+  // (αποκλείοντας ορφανά keimeno/*.json από διαγραμμένα/μετονομασμένα αρχεία - D06).
+  let candidatePaths: string[] = [];
+  const rawIndex = await periballon.apothiki.diavase_keimeno(indexPath);
+  if (rawIndex.ok) {
+    try {
+      const parsedIndex: unknown = JSON.parse(rawIndex.timi);
+      if (Array.isArray(parsedIndex)) {
+        const activeIds = parsedIndex
+          .filter((item): item is { id: string } =>
+            typeof item === 'object' && item !== null && 'id' in item && typeof item.id === 'string' && item.id.trim().length > 0)
+          .map((item) => item.id.trim());
+        candidatePaths = [...new Set(activeIds)].sort().map((id) => `${directory}/${id}.json`);
+      }
+    } catch {
+      candidatePaths = [];
+    }
+  } else {
+    // Χωρίς eurethrio-arxeion.json, δεν φορτώνουμε ορφανά keimeno/*.json (D06).
     return { course, section, pages: [], promptContext: '' };
   }
+
   const pages: Selida[] = [];
-  for (const path of files.timi.filter((file) => file.endsWith('.json')).sort()) {
+  for (const path of candidatePaths) {
     const loaded = await periballon.apothiki.diavase_keimeno(path);
     if (!loaded.ok) continue;
     try {
@@ -189,7 +266,10 @@ export async function apantisi_me_llm_i_topika(
     thermokrasia: 0.2,
   });
   if (!output.ok) throw new Error(output.sfalma.minima);
-  return { keimeno: output.timi.trim() || APANTISI_YPARXEIS_STO_YLIKO };
+  const rawAnswer = output.timi.trim();
+  if (!rawAnswer) return { keimeno: APANTISI_YPARXEIS_STO_YLIKO };
+  const validated = epikyrose_parapompes_tutor(rawAnswer, courseText);
+  return { keimeno: validated || APANTISI_YPARXEIS_STO_YLIKO };
 }
 
 type PendingQuestion = { readonly text: string };
@@ -210,15 +290,28 @@ export default function TutorChat() {
   const [pendingQuestion, setPendingQuestion] = useState<PendingQuestion | null>(null);
   const selectedModel = rytheseis.onomaMontelou || PROEPILOGI_GEMINI_MONTELO;
   const selectedProvider = entopise_paroxo_montelou(selectedModel, rytheseis.paroxosLlm);
+  const selectedEndpoint = selectedProvider === 'gemini'
+    ? GEMINI_ENDPOINT
+    : (rytheseis.urlOllama || DEFAULT_OLLAMA_ENDPOINT);
+  const profilId = rytheseis.energoProfilId ?? '';
   const geminiSelected = selectedProvider === 'gemini';
   const privacy = useCourseAiPrivacy(
     periballon.apothiki,
     course?.kodikos ?? '',
     course?.titlos ?? '',
+    profilId,
   );
   const activeSection = courseContext?.section ?? null;
   const allMessages = useMemo(() => [...history, ...extraMessages], [history, extraMessages]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, [kodikosMathimatos, sectionId, profilId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
@@ -232,7 +325,7 @@ export default function TutorChat() {
     setExtraMessages([]);
     setError(null);
     void (async () => {
-      const coursesState = await fortose_mathimata_apo_apothiki(periballon.apothiki);
+      const coursesState = await fortose_mathimata_apo_apothiki(periballon.apothiki, profilId || undefined);
       const courses = coursesState.katastasi === 'etimo' ? coursesState.dedomena : [];
       const selected = courses.find((entry) => entry.kodikos === kodikosMathimatos) ?? null;
       if (!active) return;
@@ -241,9 +334,14 @@ export default function TutorChat() {
         setLoading(false);
         return;
       }
-      const context = await loadCourseContext(periballon, selected, sectionId);
+      const context = await loadCourseContext(periballon, selected, sectionId, profilId || undefined);
       const threadId = safeCourseSegment(sectionId || 'genika');
-      const savedHistory = await fortose_synomilia_apo_apothiki(periballon.apothiki, selected.kodikos, threadId);
+      const savedHistory = await fortose_synomilia_apo_apothiki(
+        periballon.apothiki,
+        selected.kodikos,
+        threadId,
+        profilId || undefined,
+      );
       if (!active) return;
       setCourseContext(context);
       setHistory(savedHistory);
@@ -256,12 +354,12 @@ export default function TutorChat() {
       }
     });
     return () => { active = false; };
-  }, [periballon, kodikosMathimatos, sectionId]);
+  }, [periballon, kodikosMathimatos, sectionId, profilId]);
 
   async function persistConversation(messages: readonly GrammiImerrologiou[]): Promise<void> {
     if (course === null) return;
     const threadId = safeCourseSegment(sectionId || 'genika');
-    const path = diadromi_synomilias(course.kodikos, threadId);
+    const path = diadromi_synomilias(course.kodikos, threadId, profilId || undefined);
     const serialized = `${messages.map((message) => JSON.stringify(message)).join('\n')}\n`;
     const saved = await periballon.apothiki.grapse_keimeno(path, serialized);
     if (!saved.ok) throw new Error(saved.sfalma.minima);
@@ -292,6 +390,9 @@ export default function TutorChat() {
 
   async function generateAnswer(question: string): Promise<void> {
     if (course === null || courseContext === null) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSending(true);
     setError(null);
     try {
@@ -303,6 +404,13 @@ export default function TutorChat() {
           'Tutor με βάση το τοπικό υλικό του μαθήματος',
           privacy.authorizeGeneration,
           selectedProvider,
+          {
+            apothiki: periballon.apothiki,
+            profilId,
+            courseCode: course.kodikos,
+            endpoint: selectedEndpoint,
+            signal: controller.signal,
+          },
         ),
       };
       const answer = await apantisi_me_llm_i_topika(
@@ -313,20 +421,27 @@ export default function TutorChat() {
         allMessages,
         courseContext.promptContext,
       );
+      if (controller.signal.aborted) return;
       const pair = [
         ...allMessages,
         { rolos: 'xristis' as const, keimeno: question },
         { rolos: 'tutor' as const, keimeno: answer.keimeno },
       ];
       await persistConversation(pair);
+      if (controller.signal.aborted) return;
       setHistory(pair);
       setExtraMessages([]);
       setInput('');
       setPendingQuestion(null);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Η δημιουργία απάντησης απέτυχε.');
+      if (!controller.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : 'Η δημιουργία απάντησης απέτυχε.');
+      }
     } finally {
-      setSending(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setSending(false);
+      }
     }
   }
 
