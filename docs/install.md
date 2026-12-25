@@ -11,9 +11,9 @@ No paid Apple Developer account is required.
 
 ## Prerequisites
 
-- macOS 10.12+ (for the build) or a Mac with Xcode 16+
+- A Mac with Xcode 16+ (for the build), or an IPA built in CI
 - A free Apple ID (or a paid Apple Developer account)
-- An iPhone or iPad running iOS 7–27+
+- An iPhone or iPad running iOS/iPadOS 15 or later
 - USB connection, or the same Wi-Fi network for wireless sideloading
 
 ## Building the IPA
@@ -29,6 +29,31 @@ The build produces an unsigned IPA at
 `apps/mobile/native-artifacts/DPS.guide-unsigned.ipa`. This is done with
 `CODE_SIGNING_ALLOWED=NO`, so no signing keys or Apple credentials are needed or
 stored in the repository.
+
+## Testing from Xcode
+
+Use this path to try a build on a simulator or on your own device. Prepare the
+native project from the repository root:
+
+```bash
+pnpm install
+pnpm mobile:build
+pnpm --filter @dps/mobile exec cap sync ios
+node scripts/ios/configure-private-files.mjs apps/mobile/ios/App/App/Info.plist
+open apps/mobile/ios/App/App.xcodeproj
+```
+
+1. Select the **App** scheme and a simulator, then press **⌘R**. Press **⌘U** to
+   run the `AppTests` target.
+2. For your own device, open **App → Signing & Capabilities** and choose your
+   **Team** first. The repository does not contain a team or any signing key; do
+   not commit that change.
+
+Repeat `pnpm mobile:build` and `cap sync ios` after every change to the web code.
+Without them, Xcode runs the previous version of the app.
+
+If the device already has DPS.guide with real data, export an encrypted backup
+from Settings before you install a test build.
 
 ## Installing Sideloadly
 
@@ -57,8 +82,10 @@ Finder for your device.
 1. Open **Settings** on the device and go to **General → VPN & Device
    Management**.
 2. Trust the Apple ID developer certificate.
-3. Open DPS.guide and complete the onboarding: base URL, LMS credentials and
-   your Gemini API key.
+3. Open DPS.guide and create the vault with a master password of at least 12
+   characters. Store the recovery key that appears in a safe place.
+4. Complete the onboarding: choose your institution and sign in to the LMS, or
+   continue offline. A Gemini API key is optional and is added in Settings.
 
 The app icon will reappear after each refresh. The automatic refresh runs in the
 background and re-signs the app before the 7-day certificate expires; you can
@@ -70,7 +97,7 @@ configure the refresh schedule in Sideloadly's settings.
   again to re-install.
 - **Build fails on Mac:** Xcode 16+ is required for Capacitor 8; the GitHub
   workflow uses `macos-15` (Xcode 16). The workflow is `ios-unsigned-ipa.yml`,
-  triggered manually to conserve macOS minutes.
+  triggered manually.
 - **Wi-Fi install fails:** verify both devices are on the same network and the
   first USB install completed.
 - **Trust prompt missing:** disconnect and reconnect the device, then retry the
@@ -80,5 +107,4 @@ configure the refresh schedule in Sideloadly's settings.
 
 For builds without a local Mac, the `ios-unsigned-ipa.yml` workflow builds the
 unsigned IPA on `macos-15` with Xcode 16. It is triggered manually
-(`workflow_dispatch`) only, because macOS runner minutes count for double in a
-private repository (PLAN.md §2, D8).
+(`workflow_dispatch`) only (PLAN.md §2, D8).

@@ -26,7 +26,16 @@ Data is per installation and per device. There is no automatic synchronization
 between devices. The PWA opens only on the computer running it; to use it from a
 phone, install the Android or iOS app. The browser keeps reliable reminders only
 while the app stays active; native apps can schedule local notifications in the
-background.
+background. There, once you grant permission, reminders update automatically when
+the plan or the settings change.
+
+### Offline use
+
+The native apps contain all their files. On the first visit, the production PWA
+stores every screen, the local OCR and the PDF viewer (about 20 MB) and then
+opens without a connection. If the browser has data saving enabled, the OCR/PDF
+files are downloaded on first use. LMS synchronization and Gemini always need a
+network; in the PWA, every LMS or AI call also needs the local server running.
 
 ## Supported LMS
 
@@ -40,6 +49,9 @@ background.
 
 - By default, LMS credentials are kept in memory for the current session only. Persisting credentials in the vault for future sync requires explicit user opt-in and can be revoked at any time in Settings.
 - Credentials are strictly bound to the normalized HTTPS origin, base path, connector, institution, and profile; changing URL or institution requires re-authentication and isolates all course data per profile.
+- Credential headers and LMS cookies are removed on redirects to another origin.
+- If the LMS returns an HTML page instead of a file (usually an expired session), the download is rejected and the stored file does not change.
+- If courses from an older version cannot be matched to an LMS with certainty, the app asks for confirmation. They are not synchronized until you answer.
 
 For some Moodle downloads, the LMS requires the token in the temporary download
 URL. The token is not stored in the app's index, but the Moodle server or an
@@ -57,6 +69,12 @@ intermediate proxy may log the URL.
 - Text extraction and PDF OCR are done locally. Scanned PDFs are recognized with
   local Greek and English models.
 
+## Card decks
+
+In the guide of each unit, the "P2P Decks" tool exchanges card decks with fellow
+students. The decks you import are stored in the vault and listed under
+«Τα πακέτα μου» (My decks). Your answers update the course's Leitner review.
+
 ## Storage and data protection
 
 The vault encrypts data and course files with AES-256-GCM before storing them in
@@ -69,7 +87,11 @@ Store it separately and securely; it is an alternative unlock method. Encrypted
 backups use a separate password and are restored only to a clean installation.
 Backup restore is the manual way to transfer data between devices. Biometric
 keys are not included in the backup. Existing vaults and older backups remain
-compatible.
+compatible. A restore checks the whole backup before it writes anything.
+
+If iOS finds a second vault from an older installation, Settings offers to
+recover what is missing with that vault's password. No current file is replaced
+and the old files stay on the device.
 
 In native apps, credentials and API keys are kept in Keychain/Keystore, files
 stay in the app's private storage and cloud/device backups are excluded. On iOS,
@@ -83,6 +105,13 @@ key in the device's memory; this protection does not cover a compromised or
 modified operating system, malicious browser extensions, keyboard logging or
 physical access to an unlocked device. The optional CLI is a separate tool and
 stores files without the vault.
+
+### Diagnostics
+
+Diagnostic events stay in the device's memory and are never sent anywhere. Only
+fields from a strict allowlist are recorded; everything else is replaced with
+`[REDACTED]`. An export happens only when you ask for it and produces plain,
+unencrypted text.
 
 ### Local bridge of the browser
 
@@ -147,8 +176,10 @@ pnpm mobile:ios
 ```
 
 An unsigned IPA is produced at `apps/mobile/native-artifacts/DPS.guide-unsigned.ipa`,
-for local signing and sideload with a tool such as Sideloadly. Signing keys and
-Apple credentials must stay outside the repository.
+for local signing and sideload with a tool such as Sideloadly. The
+[installation guide](docs/install.md) covers the build, the sideload, the
+automatic refresh and [testing from Xcode](docs/install.md#testing-from-xcode).
+Signing keys and Apple credentials must stay outside the repository.
 
 ## Development and checks
 
@@ -157,11 +188,30 @@ pnpm typecheck
 pnpm typecheck:tests
 pnpm lint
 pnpm test
+pnpm test:smoke
 pnpm test:e2e
 pnpm check:ownership --lane W0
 pnpm mobile:build
 pnpm audit --prod
 ```
+
+Before the first `pnpm test:e2e`, install the browsers with
+`pnpm exec playwright install chromium webkit`. The E2E suite runs on desktop
+Chromium and on an iPhone profile with WebKit.
+
+Checks of the native projects, after `pnpm mobile:build` and `cap sync`:
+
+```bash
+# Android (from apps/mobile/android)
+./gradlew testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest
+
+# iOS, on a Mac with Xcode (from the root)
+xcodebuild test -project apps/mobile/ios/App/App.xcodeproj -scheme App \
+  -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
+```
+
+The first command builds the Android instrumentation tests but does not run them;
+running them needs a device or an emulator.
 
 Mocks and fixtures are used only by tests. LMS fixtures are synthetic; their
 success does not replace a live connection check at every institution.
@@ -173,7 +223,7 @@ success does not replace a live connection check at every institution.
 - `apps/cli`: optional CLI without an encrypted vault.
 - `packages/core`: domain models, contracts and deterministic computations.
 - `packages/eclass`: Open eClass and Moodle connectors.
-- `packages/extract`: PDF/Office content extraction.
+- `packages/extract`: PDF, Office and TXT content extraction.
 - `packages/pipeline`: synchronization and course analysis.
 - `packages/ai`: Gemini and Ollama adapters.
 - `packages/adapters-capacitor`, `packages/adapters-node`: platform adapters.
