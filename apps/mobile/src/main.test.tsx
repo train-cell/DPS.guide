@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -93,7 +92,6 @@ describe('main.tsx — είσοδος εφαρμογής', () => {
     pdfjs.GlobalWorkerOptions.workerSrc = '';
     await import('./main.js');
     expect(pdfjs.GlobalWorkerOptions.workerSrc).toBe('/pdf/pdf-extract.worker.mjs');
-    // Το asset πρέπει να υπάρχει στο public/ ώστε ο browser να το φορτώσει από τον ίδιο server.
-    expect(existsSync(resolve(dirname(fileURLToPath(import.meta.url)), '../public/pdf/pdf-extract.worker.mjs'))).toBe(true);
+    // Ότι το build βάζει πράγματι το αρχείο σε αυτή τη διαδρομή το ελέγχει το `pwa/pdf-worker-asset.test.ts`.
   });
 });

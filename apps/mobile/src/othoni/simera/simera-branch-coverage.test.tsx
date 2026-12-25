@@ -3,7 +3,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Checkin, Exetasi, Mathima, XartisMathimatos } from '@dps/core';
-import { topiki_imerominia_iso } from '@dps/core';
+import { add_imeres, parse_meri, topiki_imerominia_iso } from '@dps/core';
 import { proedapes_rytheseis } from '../../apothiki/apothiki-ypiresies.js';
 import { me_periballon_test } from '../../../test-fixtures/periballon-test-provider.js';
 import { pare_xarti_mathimatos, pseudos_mathimata, pseudos_xartis } from '../../../test-fixtures/pseudomata/index.js';
@@ -16,6 +16,13 @@ import Simera from './simera.js';
 const SHIMERINA = topiki_imerominia_iso(new Date());
 /** Η χθεσινή τοπική ημερομηνία με βάση το ίδιο χρονικό σημείο. */
 const EITA = topiki_imerominia_iso(new Date(Date.now() - 86400000));
+
+/** Ημερομηνία `imeres` ημερολογιακές μέρες μετά τη σημερινή, σωστή και τα μεσάνυχτα και στην αλλαγή ώρας. */
+function se_imeres(imeres: number): string {
+  const meri = parse_meri(SHIMERINA);
+  if (meri === null) throw new Error(`Μη έγκυρη σημερινή ημερομηνία: ${SHIMERINA}`);
+  return add_imeres(meri, imeres);
+}
 
 /** Πλαστική καταγραφή check-in· η πραγματική γράφει στο proodhos.json. */
 const mocks = vi.hoisted(() => ({ katagrapse_checkin: vi.fn() }));
@@ -422,7 +429,7 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
   });
 
   it('δείχνει την επόμενη εξέταση με τις ημέρες που απομένουν', async () => {
-    const mellontikiImerominia = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+    const mellontikiImerominia = se_imeres(9);
     const exetaseis: Exetasi[] = [
       { kodikos_mathimatos: 'ΠΛΗ201', imerominia: mellontikiImerominia, tropos: 'kleista_vivlia' },
     ];
@@ -506,8 +513,8 @@ describe('simera — εξέταση, μάθημα και φιλτραρίσμα�
   });
 
   it('διαχειρίζεται δύο εξετάσεις και τις ταξινομεί', async () => {
-    const d1 = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-    const d2 = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const d1 = se_imeres(5);
+    const d2 = se_imeres(2);
     const exetaseis: Exetasi[] = [
       { kodikos_mathimatos: 'ΠΛΗ201', imerominia: d1, tropos: 'kleista_vivlia' },
       { kodikos_mathimatos: 'ΠΛΗ101', imerominia: d2, tropos: 'anoixta_vivlia' },

@@ -41,7 +41,8 @@ For native changes, run the Android and iOS checks listed in the [README](README
 
 - Every `expect(...)` needs a matcher; an assertion that cannot fail is a bug.
 - Do not skip or remove tests, and do not use `@ts-ignore` or `@ts-nocheck`, to get a green run.
-- Build dates in tests with `topiki_imerominia_iso` (Europe/Athens), not with `toISOString().slice(0, 10)`, which is one day behind after midnight in Greece.
+- Take today's date in tests from `topiki_imerominia_iso` (Europe/Athens), not from `toISOString().slice(0, 10)`, which is one day behind after midnight in Greece. Add days with `add_imeres`, not with multiples of 24 hours, which break when the clocks change.
+- Tests must pass in a clean clone. Files that the build generates, such as those in `apps/mobile/public/pdf/`, are not there when CI runs the tests.
 - Never regenerate the frozen backups in `apps/mobile/test-fixtures/backups/`. If they fail, the change breaks existing user backups.
 
 ## How to Contribute

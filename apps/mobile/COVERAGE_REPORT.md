@@ -18,7 +18,7 @@
 
 Coverage shows which code ran, not whether a test would notice a defect. For the second question see the mutation results in the [hardening report](../../docs/requests/REPORT-HARDENING-20261225.md).
 
-This run finished with 1507 passed and 1 failed: the known time-of-day defect of one test, described in the same report. The run was made between 00:00 and 02:00 Greek time.
+This run finished with 1507 passed and 1 failed: a time-of-day defect of one test, fixed later the same day and described in the same report.
 
 ## Files with the most uncovered statements
 
