@@ -307,10 +307,10 @@ test.describe('End-to-end student journeys (real production bundle + HTTPS synth
     await expect(programma).toBeVisible({ timeout: 10_000 });
     await expect(programma.getByTestId('programma-xronodiagramma')).toBeVisible();
 
-    // Keyboard focus check
+    // Keyboard focus check: πρώτα τελειώνει η μετάβαση, αλλιώς το Tab μένει στο μενού της οθόνης που κρύβεται.
+    await expect(page.locator('[data-testid="simera-ekran"]:visible')).toHaveCount(0, { timeout: 10_000 });
     await page.keyboard.press('Tab');
-    const focusedTag = await page.evaluate(() => document.activeElement?.tagName ?? 'BODY');
-    expect(focusedTag).not.toBe('BODY');
+    expect(await programma.evaluate((othoni) => othoni.contains(document.activeElement))).toBe(true);
 
     // 9. Reload & επανάνοιγμα offline (με κλείδωμα/ξεκλείδωμα vault)
     await page.reload();
